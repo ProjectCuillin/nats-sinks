@@ -33,6 +33,8 @@ def _disconnected_replay_enabled() -> bool:
 
 pytestmark = [
     pytest.mark.integration,
+    pytest.mark.filterwarnings("ignore:.*ScalarMapContainer.*:DeprecationWarning"),
+    pytest.mark.filterwarnings("ignore:.*MessageMapContainer.*:DeprecationWarning"),
     pytest.mark.skipif(
         not _coherence_enabled(),
         reason="set NATS_SINKS_COHERENCE_INTEGRATION=1 to run Oracle Coherence CE e2e tests",

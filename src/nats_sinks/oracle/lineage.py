@@ -399,7 +399,7 @@ def build_oracle_lineage_query(
     received_column = validate_identifier(columns.received_at_epoch_ns)
     sequence_column = validate_identifier(columns.stream_sequence)
     sql = (
-        f"select {select_sql} from {table_name} "  # noqa: S608  # nosec B608
+        f"select {select_sql} from {table_name} "  # noqa: S608  # nosec
         f"where {where_expression} = :lineage_value "
         f"order by {received_column} nulls last, {sequence_column} nulls last "
         f"fetch first {bounded_limit} rows only"

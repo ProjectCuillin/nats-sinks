@@ -15,6 +15,10 @@ from types import ModuleType
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SMOKE_SCRIPT = REPO_ROOT / "scripts" / "run-oracle-coherence-container-smoke.py"
+KNOWN_COHERENCE_WARNING_FILTERS = (
+    "ignore:.*ScalarMapContainer.*:DeprecationWarning",
+    "ignore:.*MessageMapContainer.*:DeprecationWarning",
+)
 
 
 class CoherenceSinkE2eError(RuntimeError):
@@ -72,7 +76,18 @@ def _run_pytest(*, address: str, cache_name: str) -> None:
     env["NATS_SINKS_COHERENCE_CACHE_NAME"] = cache_name
     env["NATS_SINKS_COHERENCE_DISCONNECTED_REPLAY"] = "1"
     completed = subprocess.run(  # noqa: S603,RUF100 - fixed pytest argv list, no shell.
-        [sys.executable, "-m", "pytest", "tests/integration/test_coherence_sink_e2e.py", "-q"],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            *[
+                option
+                for warning_filter in KNOWN_COHERENCE_WARNING_FILTERS
+                for option in ("-W", warning_filter)
+            ],
+            "tests/integration/test_coherence_sink_e2e.py",
+        ],
         check=False,
         cwd=REPO_ROOT,
         env=env,
