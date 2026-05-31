@@ -23,6 +23,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   fake events through the production `HttpSink`, verify captured HTTP envelope
   and idempotency evidence, document the workflow, and include the runner in
   the opt-in full container-backed sink e2e gate.
+- Added the first-party Oracle Linux 9 slim FIPS NATS JetStream test-service
+  image for issue #379. The local Docker smoke runner can now build the
+  repository-owned image, verify the pinned NATS Server release checksum during
+  image construction, run the file-sink smoke flow against it, or keep using
+  the public NATS image fallback for ordinary developer convenience.
 - Added disconnected backend spool-and-replay certification for issue #334.
   The reusable helper and deterministic unit test exercise the `1001 + 1001 +
   1001` message pattern, proving direct backend writes, fail-closed outage
@@ -54,6 +59,15 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Fixed
 
+- Fixed Docker local smoke runner bug #381 so Docker image-build timeouts are
+  reported as concise smoke-test failures instead of uncaught tracebacks. The
+  runner now supports a bounded build timeout and can skip rebuilding the
+  project image when validating a prebuilt local image with the first-party
+  NATS JetStream FIPS test service.
+- Fixed NATS JetStream FIPS test-service image bug #382 by removing the
+  conflicting `curl-minimal` install from the Oracle Linux 9 slim FIPS
+  Dockerfile while preserving checksum-verified download of the pinned NATS
+  Server release.
 - Fixed HTTP sink NGINX FIPS endpoint test bugs #345, #346, and #347 found
   during live container validation. The endpoint entrypoint now recreates
   tmpfs-backed NGINX and capture directories before startup, NGINX temp paths

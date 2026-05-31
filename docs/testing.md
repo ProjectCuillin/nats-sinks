@@ -267,6 +267,23 @@ The focused static unit tests run without Docker:
 pytest tests/unit/test_http_nginx_test_container.py
 ```
 
+## NATS JetStream FIPS Test Service
+
+The local Docker smoke test can use a repository-owned NATS JetStream test
+service built from Oracle Linux 9 slim FIPS:
+
+```bash
+python scripts/run-docker-local-smoke.py --build-first-party-nats-image
+```
+
+The public `nats:2.10` image remains the default developer path. Use the
+first-party image when release evidence or a controlled local environment
+requires the NATS test service to follow the same base-image policy as other
+repository-built test containers. See
+[NATS JetStream FIPS Test Service](nats-jetstream-test-container.md) for the
+image construction, checksum verification, architecture support, and
+limitations.
+
 ## Palantir Foundry Mock Certification
 
 The experimental Palantir Foundry sink is certified locally with a fake

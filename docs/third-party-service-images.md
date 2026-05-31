@@ -30,7 +30,7 @@ Use these rules when deciding whether to replace an external service image:
 
 | Service image | Used by | Current decision | Follow-up |
 | --- | --- | --- | --- |
-| `nats:2.10` | Local Docker smoke stack and standalone NATS Compose example. | Feasible candidate for a first-party Oracle Linux 9 slim FIPS test-service image. Keep the public image as the broad developer default until a replacement is implemented and certified. | Issue #379 tracks the narrower implementation. |
+| `nats:2.10` | Default local Docker smoke stack and standalone NATS Compose example. | Retain as the broad developer default, but use the first-party Oracle Linux 9 slim FIPS NATS JetStream test-service image for controlled local release evidence when desired. | Issue #379 adds the opt-in first-party image and smoke-test selector. |
 | `ghcr.io/oracle/nosql:latest-ce` | Oracle NoSQL Database KVLite smoke and sink e2e helpers. | Retain as an external Oracle-provided developer image. It is the documented local KVLite path used by the Oracle NoSQL test backend. A custom rebuild is not planned under this review because it would require a separate supported Oracle NoSQL packaging strategy. | No replacement issue created. Revisit only if a supported first-party build path becomes available or a controlled deployment requires a mirrored image. |
 | `gvenzl/oracle-free:23-slim` | Legacy Oracle Database Compose example for ad hoc local labs. | Retain only as a legacy developer convenience, not as release evidence or controlled-environment support evidence. Oracle Database version support should move to an explicit container matrix that separates Oracle-supported images, operator-built images, licensing requirements, and excluded versions. | Issue #377 tracks the Oracle Database compatibility matrix. |
 
@@ -40,6 +40,7 @@ The following repository-built images already use Oracle Linux 9 slim FIPS and
 are outside the retained third-party service-image list:
 
 - root `nats-sinks` container image;
+- NATS JetStream FIPS test service;
 - Oracle MySQL Database test container;
 - Oracle Coherence Community Edition test backend;
 - HTTP sink NGINX FIPS test endpoint; and

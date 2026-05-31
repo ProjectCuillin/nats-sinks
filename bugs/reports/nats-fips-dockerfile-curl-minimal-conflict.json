@@ -1,0 +1,35 @@
+{
+  "id": "nats-fips-dockerfile-curl-minimal-conflict",
+  "title": "[Bug]: NATS FIPS test image Dockerfile installs conflicting curl-minimal package",
+  "area": "Testing",
+  "severity": "medium",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": [
+    "bug",
+    "deployment",
+    "testing"
+  ],
+  "summary": "The new Oracle Linux 9 slim FIPS NATS JetStream test-service Dockerfile tried to install curl-minimal even though the base image already provides curl.",
+  "observed": "During issue #379 validation, the NATS test-service image build failed during microdnf dependency resolution because curl-minimal conflicts with the curl package already present in the Oracle Linux 9 slim FIPS base image.",
+  "expected": "The Dockerfile should avoid installing a conflicting curl-minimal package and should use the curl binary already available in the base image for the checksum-verified NATS Server download.",
+  "reproduction": "Run docker build --pull -f examples/nats-jetstream-fips-test/Dockerfile -t nats-sinks-nats-jetstream-fips-test:local examples/nats-jetstream-fips-test before removing curl-minimal from the package list.",
+  "failing_test": "Add a focused Docker asset assertion that the NATS FIPS test Dockerfile does not request curl-minimal while still using curl with SHA-256 verification.",
+  "impact": "The defect blocks building the new local NATS JetStream FIPS test-service image. It does not affect production sink delivery semantics, durable sink writes, DLQ behavior, or JetStream ACK decisions.",
+  "delivery_semantics": "The failure occurs at image build time before any NATS service, sink runner, or ACK path exists.",
+  "security": "The fix must retain checksum verification for the downloaded NATS Server release archive and must not introduce unverified package or binary downloads.",
+  "acceptance": [
+    "The Dockerfile no longer installs curl-minimal.",
+    "The Dockerfile still downloads the pinned NATS Server archive with curl and verifies its SHA-256 checksum.",
+    "The focused Docker asset test covers the package conflict guard.",
+    "The NATS FIPS test-service image build can proceed past package installation."
+  ],
+  "tests": "Run the focused Docker asset checks and rerun the NATS FIPS test-service image build.",
+  "documentation": "No separate public documentation change is required beyond the issue #379 NATS FIPS test-service documentation.",
+  "closeout": "Mark completed after the Dockerfile assertion and image build validation pass on the issue #379 branch.",
+  "relationships": {
+    "related": [
+      "backlog:nats-jetstream-fips-test-service-image"
+    ]
+  }
+}
