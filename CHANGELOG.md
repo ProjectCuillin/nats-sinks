@@ -47,6 +47,10 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Extended read-only Oracle lineage query helpers for issue #369 with
+  allow-listed artifact, gateway, media, C2 object, tracking, schema, and event
+  timestamp metadata fields. Queries remain bounded, bind-variable based, and
+  limited to configured Oracle sink tables.
 - Changed first-party container assets for issue #374 to use Oracle Linux 9
   slim FIPS as the required base image. The root `nats-sinks` image, Oracle
   MySQL Database test container, Oracle Coherence Community Edition test
