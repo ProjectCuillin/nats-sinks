@@ -1,0 +1,20 @@
+{
+  "profile": "nats-sinks.object-relationship.v1",
+  "object_id": "synthetic-object-1001",
+  "object_type": "synthetic-c2-object",
+  "object_version": "3",
+  "object_operation": "relationship_upsert",
+  "relationship_id": "synthetic-relationship-1001",
+  "relationship_type": "associated_with",
+  "source_object_id": "synthetic-object-1001",
+  "target_object_id": "synthetic-object-1002",
+  "source_system": "synthetic-c2-adapter",
+  "schema_profile": "synthetic-c2-object",
+  "schema_version": "1",
+  "event_time": "2026-05-31T10:21:00Z",
+  "data_quality": {
+    "completeness": 0.95,
+    "confidence": 0.88,
+    "quality_source": "synthetic-adapter"
+  }
+}

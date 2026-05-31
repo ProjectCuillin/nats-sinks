@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from nats_sinks.core.errors import ValidationError
 from nats_sinks.core.message_metadata import case_insensitive_header
+from nats_sinks.core.metadata_profiles import validate_standard_mission_metadata_profile
 from nats_sinks.core.subjects import matches_subject
 
 if TYPE_CHECKING:
@@ -214,6 +215,7 @@ def normalize_mission_metadata_object(
             raise ValidationError(
                 f"{source} profile must be one of the configured values: {allowed}"
             )
+    validate_standard_mission_metadata_profile(normalized, source=source)
     size = _serialized_size(normalized)
     if size > max_bytes:
         raise ValidationError(f"{source} exceeds the configured {max_bytes} byte limit")

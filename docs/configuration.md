@@ -1598,7 +1598,12 @@ nats pub mission.synthetic.sensor.track.0001 '{"event_id":"SYN-0001"}' \
 Mission metadata is validated before sink delivery. Invalid JSON, duplicate
 keys, secret-looking key names, unsupported value types, control characters,
 oversized objects, and profile allow-list violations are permanent validation
-failures and follow DLQ-before-ACK semantics when DLQ is configured.
+failures and follow DLQ-before-ACK semantics when DLQ is configured. Known
+first-party generic profiles such as `nats-sinks.artifact-reference.v1`,
+`nats-sinks.data-quality.v1`, `nats-sinks.geo-temporal-track-fix.v1`, and
+`nats-sinks.object-relationship.v1` receive additional bounded validation for
+required fields, hashes, URI schemes, timestamps, enum values, and numeric
+ranges.
 
 See [Mission Metadata](mission-metadata.md) for the full storage contract and
 [F2T2EA Event Phase Tagging](use-cases/defence/f2t2ea-event-phase-tagging.md)

@@ -1,0 +1,14 @@
+{
+  "profile": "nats-sinks.artifact-reference.v1",
+  "artifact_id": "doc-1001",
+  "uri": "s3://example-bucket/documents/doc-1001.json",
+  "media_type": "application/json",
+  "size_bytes": 2048,
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "created_at": "2026-05-31T10:15:00Z",
+  "source": "document-pipeline",
+  "relationship": "payload-reference",
+  "retention_category": "audit",
+  "classification": "internal",
+  "labels": ["document", "audit"]
+}

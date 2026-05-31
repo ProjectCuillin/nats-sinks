@@ -118,6 +118,9 @@ Mission metadata is treated as untrusted input:
 - control characters in keys and strings are rejected,
 - non-finite numbers are rejected,
 - configured `allowed_profiles` fail closed.
+- known first-party `nats-sinks.*.v1` profiles receive additional bounded
+  validation for required fields, hashes, URI schemes, timestamps, enum values,
+  and numeric ranges.
 
 Malformed mission metadata is a permanent validation failure. If a DLQ is
 configured, the runner publishes the message to the DLQ and ACKs the original
@@ -137,6 +140,109 @@ sequenceDiagram
     DLQ-->>R: Publish succeeds
     R->>JS: ACK original
 ```
+
+## First-Party Generic Profiles
+
+Mission metadata can remain fully deployment-defined. When the `profile` value
+matches one of the first-party generic profiles below, the core applies stricter
+profile-specific validation while preserving the same optional, destination-
+neutral storage model.
+
+| Profile | Purpose | Required fields | Typical use |
+| --- | --- | --- | --- |
+| `nats-sinks.artifact-reference.v1` | Stores a bounded reference to an external artifact instead of embedding large payloads. | `artifact_id`, `uri`, `media_type`, `sha256` | Documents, images, video segments, model artifacts, synthetic review packages. |
+| `nats-sinks.data-quality.v1` | Captures bounded data quality indicators. | none beyond `profile` | Commercial data pipelines, observability events, synthetic mission-support quality notes. |
+| `nats-sinks.geo-temporal-track-fix.v1` | Captures custody for time-based track or movement updates without implementing a protocol. | `track_id`, `source_system`, `event_time` | Fleet telemetry, asset tracking, synthetic friendly-force tracking custody. |
+| `nats-sinks.object-relationship.v1` | Captures object, relationship, version, and tombstone events. | `object_id`, `object_type`, `object_operation` | CMDB objects, supply-chain entities, digital twins, synthetic C2 object custody. |
+
+The profiles are generic by design. They do not implement Link 16, VMF,
+MIP4-IES, NFFI, FFTS, FMV, KLV, or any other domain protocol. External
+gateways, adapters, and normalizers remain responsible for authorization,
+sanitization, semantic validation, and domain-specific interpretation before
+publishing an event to JetStream.
+
+Artifact reference example:
+
+```json
+{
+  "profile": "nats-sinks.artifact-reference.v1",
+  "artifact_id": "doc-1001",
+  "uri": "s3://example-bucket/documents/doc-1001.json",
+  "media_type": "application/json",
+  "size_bytes": 2048,
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "created_at": "2026-05-31T10:15:00Z",
+  "source": "document-pipeline",
+  "relationship": "payload-reference",
+  "retention_category": "audit",
+  "classification": "internal",
+  "labels": ["document", "audit"]
+}
+```
+
+Data quality example:
+
+```json
+{
+  "profile": "nats-sinks.data-quality.v1",
+  "accuracy": 0.98,
+  "completeness": 1.0,
+  "consistency": 0.99,
+  "timeliness": 0.94,
+  "validity": 1.0,
+  "confidence": 0.97,
+  "quality_source": "synthetic-quality-gate",
+  "assessed_at": "2026-05-31T10:17:00Z"
+}
+```
+
+Track/fix example:
+
+```json
+{
+  "profile": "nats-sinks.geo-temporal-track-fix.v1",
+  "track_id": "asset-1001",
+  "source_system": "fleet-tracker",
+  "event_time": "2026-05-31T10:18:00Z",
+  "receive_time": "2026-05-31T10:18:02Z",
+  "position_kind": "coordinates",
+  "position_reference": {
+    "latitude": 52.0,
+    "longitude": 5.0
+  },
+  "position_quality": "gnss",
+  "speed": 12.5,
+  "heading": 180.0,
+  "precision_category": "full",
+  "redaction_level": "none",
+  "confidence": 0.91,
+  "synthetic": true
+}
+```
+
+Object/relationship example:
+
+```json
+{
+  "profile": "nats-sinks.object-relationship.v1",
+  "object_id": "server-1001",
+  "object_type": "configuration_item",
+  "object_version": "7",
+  "object_operation": "upsert",
+  "source_system": "cmdb",
+  "schema_profile": "cmdb-object",
+  "schema_version": "1",
+  "event_time": "2026-05-31T10:20:00Z",
+  "data_quality": {
+    "confidence": 0.9,
+    "quality_source": "cmdb-sync"
+  }
+}
+```
+
+Runnable JSON fixtures live under the repository
+[`examples/metadata-profiles/`](https://github.com/ProjectCuillin/nats-sinks/tree/main/examples/metadata-profiles)
+directory.
 
 ## Oracle Storage
 

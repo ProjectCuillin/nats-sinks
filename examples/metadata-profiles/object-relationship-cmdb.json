@@ -1,0 +1,16 @@
+{
+  "profile": "nats-sinks.object-relationship.v1",
+  "object_id": "server-1001",
+  "object_type": "configuration_item",
+  "object_version": "7",
+  "object_operation": "upsert",
+  "source_system": "cmdb",
+  "owner": "platform-team",
+  "schema_profile": "cmdb-object",
+  "schema_version": "1",
+  "event_time": "2026-05-31T10:20:00Z",
+  "data_quality": {
+    "confidence": 0.9,
+    "quality_source": "cmdb-sync"
+  }
+}

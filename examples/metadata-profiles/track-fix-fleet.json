@@ -1,0 +1,23 @@
+{
+  "profile": "nats-sinks.geo-temporal-track-fix.v1",
+  "track_id": "asset-1001",
+  "source_system": "fleet-tracker",
+  "event_time": "2026-05-31T10:18:00Z",
+  "receive_time": "2026-05-31T10:18:02Z",
+  "position_kind": "coordinates",
+  "position_reference": {
+    "latitude": 52.0,
+    "longitude": 5.0
+  },
+  "position_quality": "gnss",
+  "speed": 12.5,
+  "heading": 180.0,
+  "precision_category": "full",
+  "redaction_level": "none",
+  "confidence": 0.91,
+  "synthetic": true,
+  "data_quality": {
+    "confidence": 0.91,
+    "quality_source": "fleet-validator"
+  }
+}

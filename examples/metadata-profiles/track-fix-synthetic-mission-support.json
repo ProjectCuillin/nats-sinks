@@ -1,0 +1,19 @@
+{
+  "profile": "nats-sinks.geo-temporal-track-fix.v1",
+  "track_id": "synthetic-track-1001",
+  "source_system": "synthetic-tracking-adapter",
+  "event_time": "2026-05-31T10:19:00Z",
+  "receive_time": "2026-05-31T10:19:03Z",
+  "position_kind": "reference",
+  "position_reference": "synthetic-position-reference-1001",
+  "position_quality": "reduced",
+  "precision_category": "reference",
+  "redaction_level": "reference_only",
+  "confidence": 0.84,
+  "synthetic": true,
+  "data_quality": {
+    "timeliness": 0.9,
+    "confidence": 0.84,
+    "quality_source": "synthetic-adapter"
+  }
+}

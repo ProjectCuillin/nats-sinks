@@ -1,0 +1,14 @@
+{
+  "profile": "nats-sinks.artifact-reference.v1",
+  "artifact_id": "synthetic-review-package-1001",
+  "uri": "artifact://review-packages/synthetic-review-package-1001",
+  "media_type": "application/json",
+  "size_bytes": 4096,
+  "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "created_at": "2026-05-31T10:16:00Z",
+  "source": "synthetic-gateway",
+  "relationship": "source-payload-reference",
+  "retention_category": "mission-audit",
+  "classification": "synthetic",
+  "labels": ["synthetic", "mission-support"]
+}

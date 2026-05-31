@@ -44,6 +44,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   backend-specific hooks for the same recovery pattern, and the opt-in local
   container suite includes Oracle MySQL Database alongside the Oracle NoSQL
   Database and Oracle Coherence Community Edition runners.
+- Added optional first-party generic mission metadata profiles for issues #364,
+  #366, #370, and #371. Known profiles now cover artifact references, data
+  quality scores, geo-temporal track/fix custody, and object/relationship
+  events with bounded validation, safe examples, and documentation while
+  leaving deployment-defined mission metadata backward compatible.
 
 ### Changed
 

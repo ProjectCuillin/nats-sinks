@@ -1,0 +1,13 @@
+{
+  "profile": "nats-sinks.data-quality.v1",
+  "accuracy": 0.98,
+  "completeness": 1.0,
+  "consistency": 0.99,
+  "uniqueness": 1.0,
+  "timeliness": 0.94,
+  "validity": 1.0,
+  "granularity": 0.8,
+  "confidence": 0.97,
+  "quality_source": "synthetic-quality-gate",
+  "assessed_at": "2026-05-31T10:17:00Z"
+}
