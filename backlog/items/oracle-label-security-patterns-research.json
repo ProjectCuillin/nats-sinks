@@ -1,0 +1,31 @@
+{
+  "id": "oracle-label-security-patterns-research",
+  "title": "[Feature]: Research Oracle Label Security patterns for Oracle Database sink deployments",
+  "area": "Security",
+  "priority": "P4 - research or design needed",
+  "target_release": "v0.4.3",
+  "labels": ["security", "documentation", "sink-oracle", "backlog"],
+  "problem": "Oracle Database deployments that store classified, regulated, tenant-separated, or compartmented information may need stronger database-side row access controls than application metadata alone can provide. nats-sinks already preserves classification, labels, and structured security label metadata, but the project does not yet explain how Oracle Label Security could be used as a database enforcement layer for those labels. Without research, military and non-military users may either ignore Oracle Label Security entirely or incorrectly assume that nats-sinks metadata is itself an access-control boundary.",
+  "proposal": "Research how Oracle Label Security can be leveraged with nats-sinks Oracle Database persistence. The research should explain the boundary between nats-sinks security label preservation, Oracle Database row-label policy enforcement, and the external programme authority that defines classification, compartment, group, releasability, and user authorization rules. It should evaluate whether the project needs documentation blueprints, synthetic examples, test scripts, schema guidance, configuration validation, or optional Oracle sink code for row-label mapping. The research must keep nats-sinks generic and must support non-military use cases such as regulated data, tenant separation, confidential business data, and compartmented enterprise datasets.",
+  "users": "Oracle database operators, security architects, data stewards, defence and mission-support engineering teams, public-sector deployment teams, and maintainers deciding whether Oracle Label Security belongs in documentation, examples, tests, or first-party Oracle sink code.",
+  "delivery_semantics": "Oracle Label Security must not change the commit-then-ACK delivery invariant. The sink may ACK only after durable Oracle Database success. If a row-label mapping, database policy, privilege, or authorization failure prevents durable commit, the message must follow the existing retry, redelivery, or DLQ policy. Oracle Label Security enforcement is database-side access control after persistence, not a replacement for idempotency, DLQ handling, payload encryption, or ACK-after-commit semantics.",
+  "security": "The research must avoid real classifications, compartments, groups, mission labels, user authorizations, policy names, unit names, live schemas, credentials, endpoints, payloads, or deployment details. Examples must use placeholders and synthetic labels only. The research must state that actual Oracle Label Security policy vocabulary, clearance ranges, compartments, groups, and releasability rules must be defined by authorized programme teams and database security administrators. nats-sinks must not become the policy authority or grant elevated database privileges to ordinary sink users.",
+  "acceptance": [
+    "Research findings explain how Oracle Label Security row labels, policies, and user authorizations can complement nats-sinks classification and security label metadata.",
+    "Research clearly separates nats-sinks responsibilities from Oracle Database policy administration and external classification authority responsibilities.",
+    "Research identifies whether to build documentation, synthetic examples, tests, schema guidance, and optional Oracle sink row-label mapping support.",
+    "Follow-up GitHub issues are created for each recommended realization workstream.",
+    "Findings cover both military multi-level information handling and non-military regulated or tenant-separated data scenarios.",
+    "Findings preserve at-least-once commit-then-ACK delivery semantics and do not claim exactly-once delivery or formal accreditation."
+  ],
+  "tests": "For research-only work, run backlog validation and documentation checks for any added findings. Follow-up implementation issues should define deterministic tests for fixture validation, documentation builds, safe configuration validation, and any future Oracle Label Security mapping code. Live Oracle Label Security tests must be gated and must use synthetic policies only.",
+  "documentation": "Post sanitized research findings to the issue. Link follow-up documentation or feature issues from the research issue. Future documentation should link from Oracle sink, security label profile, defence and mission-support use cases, and deployment certification guidance where relevant.",
+  "closeout": "Close after the release containing the research findings and created follow-up issues is published. Include the release tag, follow-up issue numbers, documentation links, test evidence, and any explicit decision to defer runtime Oracle sink code until an Oracle Label Security test environment exists.",
+  "relationships": {
+    "related": [
+      "backlog:data-centric-security-label-profile",
+      "backlog:mission-event-metadata-profile",
+      "backlog:nats-least-privilege-permissions"
+    ]
+  }
+}

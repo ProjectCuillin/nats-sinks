@@ -80,6 +80,7 @@ represent the same need.
 - [MIP4-IES / MIM C2 Object Custody](mip4-ies-c2-object-custody.md)
 - [NFFI / FFTS Tracking Custody](nffi-ffts-tracking-custody.md)
 - [NATO-Style Data Governance Metadata](nato-data-governance-metadata.md)
+- [Oracle Label Security With Oracle Database](oracle-label-security.md)
 - [Mission-Support Deployment Certification Checklist](deployment-certification-checklist.md)
 - [Persisting LOGFAS-Related Mission Logistics Events To Oracle Database](logfas-logistics-oracle.md)
 - [Sensor Event Custody](sensor-event-custody.md)

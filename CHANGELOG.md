@@ -75,6 +75,12 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   concepts to nats-sinks support boundaries: supported today, external
   normalizer responsibility, future generic feature work, and intentionally
   out-of-scope protocol or tactical behavior.
+- Added Oracle Label Security research, a Defence And Mission Support
+  blueprint, and synthetic mapping fixtures for issues #397, #396, and #399.
+  The new guidance explains how Oracle Database row-label enforcement can
+  complement nats-sinks classification and security label metadata without
+  making the sink runtime an Oracle Label Security policy administrator or
+  changing commit-then-ACK delivery semantics.
 
 ### Changed
 

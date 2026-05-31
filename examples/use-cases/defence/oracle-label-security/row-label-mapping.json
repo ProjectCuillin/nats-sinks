@@ -1,0 +1,35 @@
+{
+  "schema": "nats_sinks.oracle_label_security_mapping.example.v1",
+  "synthetic": true,
+  "managed_by": "database-security-administrator",
+  "description": "Illustrative deployment-owned mapping from validated nats-sinks security label metadata to an Oracle Label Security row-label placeholder.",
+  "source_fields": {
+    "classification": "security_labels.classification",
+    "releasability": "security_labels.releasability",
+    "handling_caveats": "security_labels.handling_caveats",
+    "mapping_hint": "security_labels.extensions.ols_mapping_hint"
+  },
+  "mapping_rules": [
+    {
+      "when": {
+        "classification": "NATO SECRET",
+        "releasability_contains": "NATO",
+        "handling_caveats_contains": "MISSION",
+        "mapping_hint": "synthetic-secret-mission"
+      },
+      "oracle_label_security_row_label": "SYNTHETIC_SECRET_MISSION"
+    },
+    {
+      "when": {
+        "classification": "NATO UNCLASSIFIED",
+        "releasability_contains": "NATO"
+      },
+      "oracle_label_security_row_label": "SYNTHETIC_UNCLASSIFIED"
+    }
+  ],
+  "failure_behavior": {
+    "missing_required_label": "fail_closed_before_ack",
+    "unknown_mapping": "fail_closed_before_ack",
+    "database_policy_rejection": "retry_or_dlq_without_ack"
+  }
+}
