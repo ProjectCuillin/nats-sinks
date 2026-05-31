@@ -48,6 +48,7 @@ nav:
       - Oracle NoSQL Database Sink: oracle-nosql-sink.md
       - Oracle Coherence Community Edition Sink: coherence-sink.md
       - File Sink: file-sink.md
+      - Review Package Writer Sink: review-package-sink.md
       - Edge Spool Sink: spool-sink.md
       - HTTP Sink: http-sink.md
       - S3-Compatible Object Sink: s3-sink.md
@@ -59,6 +60,7 @@ nav:
       - Tamper-Evident Custody: tamper-evident-custody.md
       - Priority Lanes: priority-lanes.md
       - Mission Metadata: mission-metadata.md
+      - Catalogue Manifest Export: catalogue-manifest.md
       - Lineage Query Helpers: lineage-query-helpers.md
       - Security Label Profile: security-label-profile.md
   - Observability:

@@ -49,6 +49,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   quality scores, geo-temporal track/fix custody, and object/relationship
   events with bounded validation, safe examples, and documentation while
   leaving deployment-defined mission metadata backward compatible.
+- Added a redacted catalogue manifest export helper for issue #367 and an
+  opt-in review package writer sink for issue #368. The new CLI helper emits a
+  local data-product manifest from validated configuration without querying
+  destinations or exporting payloads, and the package writer creates
+  deterministic filesystem evidence packages only when explicitly enabled.
 
 ### Changed
 
