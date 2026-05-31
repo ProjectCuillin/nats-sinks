@@ -292,3 +292,10 @@ of the release workflow. The tracked Dockerfile and local smoke-test stack are
 ready for local and operator-controlled builds. Public registry publication,
 image signing, signed provenance, release-attached container SBOMs, and
 container-specific vulnerability-scan gates remain separate backlog work.
+
+Some local test workflows intentionally retain external service images for
+developer usability or vendor supportability. Those images are not covered by
+the repository-owned Oracle Linux 9 slim FIPS base-image invariant unless a
+specific first-party replacement image has been implemented and documented.
+The current service-image inventory and decisions are documented in
+[Third-Party Test Service Image Review](third-party-service-images.md).

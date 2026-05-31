@@ -45,7 +45,9 @@ Oracle NoSQL Database helper wraps Oracle's documented `ghcr.io/oracle/nosql`
 KVLite image, and the legacy Oracle Database Compose example uses a developer
 Oracle Database image for ad hoc local labs. Those service images are not
 rebuilt by this repository and should be reviewed separately before use in a
-controlled environment.
+controlled environment. The current inventory and replacement decisions are
+tracked in
+[Third-Party Test Service Image Review](third-party-service-images.md).
 
 ```mermaid
 flowchart LR
@@ -187,7 +189,9 @@ python -m pip install -e ".[oracle-nosql]"
 
 The helper intentionally wraps the official image instead of building a custom
 Oracle NoSQL image. It therefore does not make a local claim about the base OS
-layer of the Oracle-provided image. See
+layer of the Oracle-provided image. The current review decision is to retain
+this official image as an external Oracle developer dependency unless a future
+supported first-party build path becomes available. See
 [Oracle NoSQL Database Test Backend](oracle-nosql-test-container.md) for the
 image strategy, local-only security posture, JSON verification, expected
 output, and troubleshooting.

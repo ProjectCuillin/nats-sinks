@@ -113,14 +113,24 @@ def test_docker_documentation_declares_third_party_image_boundary() -> None:
     """Docs should distinguish first-party FIPS images from external services."""
 
     docker_docs = (REPO_ROOT / "docs" / "docker.md").read_text(encoding="utf-8")
+    service_review = (REPO_ROOT / "docs" / "third-party-service-images.md").read_text(
+        encoding="utf-8"
+    )
 
     assert FIPS_BASE_IMAGE in docker_docs
     assert "third-party service images" in docker_docs
+    assert "Third-Party Test Service Image Review" in docker_docs
     assert "external test" in docker_docs
     assert "public `nats` image" in docker_docs
     assert "`ghcr.io/oracle/nosql`" in docker_docs
     assert "developer" in docker_docs
     assert "Oracle Database image" in docker_docs
+
+    assert "`nats:2.10`" in service_review
+    assert "`ghcr.io/oracle/nosql:latest-ce`" in service_review
+    assert "`gvenzl/oracle-free:23-slim`" in service_review
+    assert "Issue #379" in service_review
+    assert "Issue #377" in service_review
 
 
 def test_dockerignore_excludes_private_and_generated_paths() -> None:

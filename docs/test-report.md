@@ -14,10 +14,10 @@ generated database passwords, or full raw logs from live systems.
 | Field | Value |
 | --- | --- |
 | Overall result | Pass |
-| Report generated | 2026-05-31 Oracle Linux 9 slim FIPS first-party container base-image audit for `v0.4.3` |
+| Report generated | 2026-05-31 third-party local service-image FIPS replacement review for `v0.4.3` |
 | Project version | `0.4.2` development tree for the next release |
 | Python version | 3.12.4 |
-| Git revision checked | Branch `issue-374-oracle-linux-fips-container-base-audit`, to be merged back into `release-v0.4.3` |
+| Git revision checked | Branch `issue-375-fips-third-party-service-images`, to be merged back into `release-v0.4.3` |
 | Live NATS details | Local Docker smoke test used a temporary NATS JetStream container; no service identifiers are recorded |
 | Live Oracle Database details | Environment-gated live tests skipped unless explicitly enabled |
 | Live Oracle MySQL details | Local Oracle MySQL test container smoke passed; generated credentials and identifiers are not recorded |
@@ -26,20 +26,15 @@ generated database passwords, or full raw logs from live systems.
 | Live S3-compatible object storage details | Environment-gated live tests skipped unless explicitly enabled |
 | Container e2e details | Root Docker smoke, Oracle MySQL container smoke, HTTP NGINX e2e, Oracle Coherence smoke, and PyPI artifact validation container checks passed locally |
 
-This refresh covers issue `#374`, which audits first-party container assets and
-migrates repository-built images to Oracle Linux 9 slim FIPS. The root
-`nats-sinks` image, Oracle MySQL Database test container, Oracle Coherence
-Community Edition test backend, HTTP NGINX FIPS test endpoint, and
-post-release PyPI validation image now share the same first-party FIPS
-base-image invariant.
-
-The documentation also records the boundary for third-party service images
-that this repository uses as external local test dependencies, including the
-public NATS image, Oracle's Oracle NoSQL Database KVLite image, and the legacy
-developer Oracle Database Compose image. Those images are not rebuilt by this
-repository and must be reviewed separately before controlled-environment use.
-Follow-up issue `#375` tracks the feasibility review for replacing or
-retaining those external service images.
+This refresh covers issue `#375`, which evaluates retained third-party local
+service images after the first-party Oracle Linux 9 slim FIPS base-image audit.
+The documented inventory now records the public NATS image, Oracle's Oracle
+NoSQL Database KVLite image, and the legacy developer Oracle Database Compose
+image as external service-image dependencies with explicit replacement or
+retention decisions. Follow-up issue `#379` tracks a first-party Oracle Linux
+9 slim FIPS NATS JetStream test-service image. Issue `#377` tracks the Oracle
+Database container version matrix that should supersede relying on the legacy
+developer Oracle Database Compose image for support evidence.
 
 No unresolved code, documentation, packaging, or container validation defects
 were found during this pass.
@@ -53,7 +48,7 @@ were found during this pass.
 | Mypy | Pass, no issues in `127` source files |
 | Version metadata consistency | Pass for `0.4.2` development metadata |
 | Dependency manifests | Pass, manifest files up to date |
-| Backlog metadata | Pass, `157` backlog items validated |
+| Backlog metadata | Pass, `160` backlog items validated |
 | Bug report metadata | Pass, `102` bug reports validated |
 | PyPI-facing Markdown links | Pass |
 | Documentation builds | Pass for Read the Docs and GitHub Pages MkDocs builds |
@@ -68,7 +63,7 @@ warning about MkDocs 2.0. The repository checks remained passing.
 
 | Test Area | Command | Result |
 | --- | --- | --- |
-| Focused container asset unit coverage | `python -m pytest tests/unit/test_docker_assets.py tests/unit/test_oracle_mysql_test_container.py tests/unit/test_oracle_coherence_test_container.py tests/unit/test_http_nginx_test_container.py tests/unit/test_pypi_release_container_validation.py -q` | Pass, `70 passed` |
+| Focused Docker service-image review coverage | `python -m pytest tests/unit/test_docker_assets.py -q` | Pass, `13 passed` |
 | Main repository test suite | `scripts/check.sh` | Pass, `1339 passed, 17 skipped` |
 | Commit, encryption, file, and Oracle sink subset | run by `scripts/check.sh` | Pass, `142 passed` |
 | Sink certification and example validation | `scripts/check-sinks.sh` through `scripts/check.sh` | Pass, `235 passed` plus configuration validation for file, Oracle Database, Oracle MySQL Database, Oracle NoSQL Database, Oracle Coherence Community Edition, fan-out, Foundry, Gotham, HTTP, and S3 examples |
@@ -104,6 +99,7 @@ The following release-facing documentation was updated or validated:
 
 - [Production Container Hardening](container-hardening.md)
 - [Local Docker Image And NATS Test Stack](docker.md)
+- [Third-Party Test Service Image Review](third-party-service-images.md)
 - [Oracle MySQL Test Database Container](oracle-mysql-test-container.md)
 - [Oracle Coherence Community Edition Test Backend](oracle-coherence-test-container.md)
 - [Oracle NoSQL Database Test Backend](oracle-nosql-test-container.md)
@@ -116,4 +112,5 @@ The following release-facing documentation was updated or validated:
 - [Oracle MySQL Sink](mysql-sink.md)
 - [Project Index](index.md)
 
-The changelog records the issue `#374` hardening change under `Unreleased`.
+The changelog records the issue `#375` service-image review under
+`Unreleased`.

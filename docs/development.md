@@ -224,4 +224,7 @@ docker compose -f examples/docker-compose.nats.json up
 docker compose -f examples/docker-compose.oracle.json up
 ```
 
-Use only local test credentials and disposable data.
+Use only local test credentials and disposable data. These examples may use
+external service images for developer convenience; review
+[Third-Party Test Service Image Review](third-party-service-images.md) before
+using them as controlled-environment evidence.
