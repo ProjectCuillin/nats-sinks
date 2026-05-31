@@ -143,15 +143,15 @@ Available operational assets include:
 - Kubernetes deployment examples with JSON ConfigMaps, Secret references,
   mounted trust material, restrictive security contexts, resource limits,
   graceful termination, and optional Prometheus observability sidecars;
-- a local Oracle Linux 9 slim based Docker image and JSON Compose stack for
+- a local Oracle Linux 9 slim FIPS based Docker image and JSON Compose stack for
   developer smoke testing with temporary NATS JetStream and the file sink;
-- a local Oracle MySQL test database container based on Oracle Linux 9 slim
+- a local Oracle MySQL test database container based on Oracle Linux 9 slim FIPS
   and Oracle MySQL 9.7.0 LTS;
 - a local Oracle NoSQL Database KVLite test backend using Oracle's documented
   Community Edition image from GitHub Container Registry;
 - a local Oracle Coherence Community Edition test backend based on Oracle
-  Linux 9 slim;
-- production container hardening guidance for the Oracle Linux slim image;
+  Linux 9 slim FIPS;
+- production container hardening guidance for the Oracle Linux 9 slim FIPS image;
 - CycloneDX SBOM generation and SHA-256 release checksum manifests;
 - hash-verified installation guidance;
 - synthetic mission scenario generation for deterministic local evidence;

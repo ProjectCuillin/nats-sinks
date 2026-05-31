@@ -1,0 +1,28 @@
+{
+  "id": "oracle-linux-fips-container-base-audit",
+  "title": "[Feature]: Audit and migrate first-party containers to Oracle Linux 9 slim FIPS",
+  "area": "Operations and deployment",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["security", "deployment", "testing", "release-v0.4.3"],
+  "problem": "The repository now contains several container assets used for local smoke tests, sink certification, and release evidence. Some first-party Dockerfiles still use the non-FIPS Oracle Linux 9 slim image even though newer test assets use the Oracle Linux 9 slim FIPS image. The project needs a repository-wide audit and migration so first-party containers consistently use Oracle Linux 9 slim FIPS where technically feasible, while any third-party service images that cannot be rebuilt locally are explicitly documented as exceptions.",
+  "proposal": "Audit all Dockerfiles, Compose files, Kubernetes examples, container test scripts, and documentation for base-image and image-reference usage. Update first-party Dockerfiles that the project builds to use `container-registry.oracle.com/os/oraclelinux:9-slim-fips` as the only base image. Update OCI image labels, docs, tests, and release notes accordingly. For third-party runtime images such as upstream NATS or Oracle NoSQL KVLite images used only as external test services, document the boundary and create follow-up issues only if a local Oracle Linux 9 slim FIPS replacement image is needed.",
+  "users": "Maintainers, release engineers, security reviewers, operators validating hardened local test assets, and developers running local container-backed sink certification.",
+  "delivery_semantics": "Container base-image changes must not alter the at-least-once delivery model, commit-then-ACK behavior, sink idempotency, DLQ handling, or test runner ACK assumptions. Any test-container migration must preserve the same sink success boundaries and cleanup behavior.",
+  "security": "The audit must keep containers least-privileged, avoid secrets in images, keep local test endpoints loopback-only where applicable, preserve non-root execution and hardened Docker flags, and avoid claiming that a FIPS base image alone provides deployment accreditation. Third-party image exceptions must be explicit and must not hide supply-chain risk.",
+  "acceptance": [
+    "All first-party Dockerfiles built by this repository use `container-registry.oracle.com/os/oraclelinux:9-slim-fips` as the only base image unless a documented technical blocker exists.",
+    "Tests inspect the root Dockerfile, Oracle MySQL test container Dockerfile, Oracle Coherence Community Edition test container Dockerfile, HTTP NGINX FIPS test container Dockerfile, and any future first-party Dockerfile for the FIPS base-image invariant.",
+    "Documentation distinguishes first-party FIPS-based images from third-party service images used as external test dependencies.",
+    "Container hardening, Docker, testing, and sink-specific test-container documentation are updated where base-image wording changes.",
+    "Changelog records the security and deployment hardening change.",
+    "Relevant local unit, documentation, and standard checks pass.",
+    "If a third-party image cannot be replaced in this change, a follow-up issue is created or referenced with the reason and scope."
+  ],
+  "tests": "Run focused Docker/container asset tests, metadata validation, documentation checks, and the standard local validation suite. Run live container smoke/e2e tests where the local Docker backend is available and where the changed images are built by the project.",
+  "documentation": "Update docs/container-hardening.md, docs/docker.md, docs/oracle-mysql-test-container.md, docs/oracle-coherence-test-container.md, docs/http-nginx-test-container.md if needed, docs/testing.md, docs/test-report.md, README links if affected, and CHANGELOG.md.",
+  "closeout": "Close only after release publication. Include the audited files, changed Dockerfiles, documented exceptions, tests run, and any follow-up issues for third-party service images.",
+  "relationships": {
+    "related": ["#223", "#226", "#247", "#303", "#310", "#344"]
+  }
+}

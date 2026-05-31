@@ -369,10 +369,10 @@ Expected sanitized output:
 Oracle MySQL sink container e2e test passed.
 ```
 
-That e2e runner builds the same Oracle Linux 9 slim based Oracle MySQL image,
-starts a fresh container with generated credentials, exposes it only on a
-random loopback port, runs `tests/integration/test_mysql_sink.py`, and removes
-the container, Docker volume, and generated secret files by default.
+That e2e runner builds the same Oracle Linux 9 slim FIPS based Oracle MySQL
+image, starts a fresh container with generated credentials, exposes it only on
+a random loopback port, runs `tests/integration/test_mysql_sink.py`, and
+removes the container, Docker volume, and generated secret files by default.
 
 The integration test validates:
 
@@ -387,10 +387,10 @@ The integration test validates:
   `1001` records during a simulated outage, replaying them, and writing a
   final `1001` records before verifying `3003` unique backend records.
 
-The smoke test builds the Oracle Linux 9 slim based Oracle MySQL image, starts
-a fresh short-lived container with generated random credentials, waits for
-readiness, creates a test table, inserts and reads one row, and removes the
-container, Docker volume, and generated secret files by default. Use
+The smoke test builds the Oracle Linux 9 slim FIPS based Oracle MySQL image,
+starts a fresh short-lived container with generated random credentials, waits
+for readiness, creates a test table, inserts and reads one row, and removes
+the container, Docker volume, and generated secret files by default. Use
 `--preserve-artifacts` only for local debugging and clean up preserved files
 under `.local/oracle-mysql-test/` afterward.
 
@@ -455,7 +455,7 @@ behavior, and troubleshooting guidance.
 
 The repository includes a local Oracle Coherence Community Edition test backend
 for future Oracle Coherence sink and multi-sink routing work. The backend is a
-test-only Oracle Linux 9 slim image that resolves the Oracle Coherence
+test-only Oracle Linux 9 slim FIPS image that resolves the Oracle Coherence
 Community Edition runtime, gRPC proxy, and JSON modules during build. It starts
 a short-lived container, exposes the client endpoint only on a random loopback
 port, writes one complete fake event JSON object as a key/value entry, reads it
@@ -495,7 +495,7 @@ spool custody, replays them to the reachable cache, writes another `1001`
 records directly, and verifies the expected keys through the Coherence client.
 
 See [Oracle Coherence Community Edition Test Backend](oracle-coherence-test-container.md)
-for Oracle Linux 9 slim base-image selection, runtime module selection, runtime
+for Oracle Linux 9 slim FIPS base-image selection, runtime module selection, runtime
 sequence, optional client setup, smoke-test commands, cleanup behavior, and
 security boundaries.
 
@@ -567,7 +567,7 @@ before enabling subject-family metrics in an operator policy.
 ## Local PyPI Artifact Container Validation
 
 After a release has been published to PyPI, maintainers can run a local
-post-release validation in a clean Oracle Linux 9 slim based container:
+post-release validation in a clean Oracle Linux 9 slim FIPS based container:
 
 ```bash
 python scripts/run-pypi-release-container-validation.py --version 0.4.1

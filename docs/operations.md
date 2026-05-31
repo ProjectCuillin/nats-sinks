@@ -38,7 +38,7 @@ Typical command:
 nats-sink run /etc/nats-sinks/config.json
 ```
 
-Containerized deployments should use the hardened Oracle Linux slim image
+Containerized deployments should use the hardened Oracle Linux 9 slim FIPS image
 baseline documented in [Production Container Hardening](container-hardening.md).
 That page describes the non-root UID/GID, read-only-root filesystem behavior,
 writable mount expectations, OCI image labels, SBOM and vulnerability-scanning

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Johan Louwers <louwersj@gmail.com>
 
-ARG ORACLE_LINUX_BASE_IMAGE="container-registry.oracle.com/os/oraclelinux:9-slim"
+ARG ORACLE_LINUX_BASE_IMAGE="container-registry.oracle.com/os/oraclelinux:9-slim-fips"
 
 FROM ${ORACLE_LINUX_BASE_IMAGE} AS coherence-deps
 
@@ -29,9 +29,9 @@ FROM ${ORACLE_LINUX_BASE_IMAGE}
 ARG ORACLE_COHERENCE_CE_VERSION="25.03.1"
 
 LABEL org.opencontainers.image.title="nats-sinks Oracle Coherence CE test backend" \
-      org.opencontainers.image.description="Test-only Oracle Coherence Community Edition backend built on Oracle Linux 9 slim." \
+      org.opencontainers.image.description="Test-only Oracle Coherence Community Edition backend built on Oracle Linux 9 slim FIPS." \
       org.opencontainers.image.version="${ORACLE_COHERENCE_CE_VERSION}" \
-      org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim" \
+      org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim-fips" \
       org.opencontainers.image.licenses="Apache-2.0"
 
 RUN set -eux; \

@@ -17,7 +17,7 @@ and HTTP proxy. The nats-sinks helper wraps that official image instead of
 building a custom image. That means there is no repository-local Dockerfile for
 this backend and no local claim about the image's base operating-system layer.
 If a future custom image becomes necessary, it must prefer Oracle Linux 9 slim
-where technically feasible and document any exception.
+FIPS where technically feasible and document any exception.
 
 ## Security Boundary
 
