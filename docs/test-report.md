@@ -13,17 +13,18 @@ generated database passwords, or full raw logs from live systems.
 
 | Field | Value |
 | --- | --- |
-| Overall result | Pass for focused interoperability standards matrix documentation validation |
-| Report generated | 2026-05-31 issue `#351` validation for `v0.4.3` |
+| Overall result | Pass for focused architecture component model documentation validation |
+| Report generated | 2026-05-31 architecture destination-module documentation validation for `v0.4.3` |
 | Project version | `0.4.2` development tree for the next release |
 | Python version | 3.12.4 |
-| Git revision checked | Issue branch for interoperability standards matrix work |
+| Git revision checked | Documentation branch for architecture destination-module work |
 | Live service details | None; this validation was documentation-only |
 
-This refresh covers the Defence And Mission Support interoperability standards
-matrix. The validation confirms that the new documentation page is linked from
-the Defence And Mission Support navigation, maps public high-level standards
-to support boundaries, and builds without adding runtime changes.
+This refresh covers the architecture component model diagram and the linked
+component reference list immediately below it. The validation confirms that the
+architecture documentation references the current destination modules, links to
+the deeper sink and runtime documentation, and builds without adding runtime
+changes.
 
 No unresolved code, documentation, or focused validation defects were found
 during this pass.
@@ -44,8 +45,9 @@ this report.
 
 The following release-facing documentation was updated or validated:
 
-- [Interoperability Standards Matrix](use-cases/defence/interoperability-standards-matrix.md)
-- [External Normalizer / Adapter Boundary Contract](use-cases/defence/external-normalizer-contract.md)
-- [Defence And Mission Support](use-cases/defence/index.md)
+- [Architecture](architecture.md)
+- [Sink Connector Framework](sink-framework.md)
+- [Sink Certification](sink-certification.md)
 
-The changelog records issue `#351` under `Unreleased`.
+The changelog records the architecture documentation refresh under
+`Unreleased`.

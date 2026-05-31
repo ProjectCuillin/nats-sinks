@@ -22,10 +22,11 @@ processing path before it has crossed a durable boundary.
 
 ## Component Model
 
-The diagram below shows the framework boundary. Oracle Database and local file
-output are production destination modules, and additional destinations should
-fit into the same shape: the runner manages JetStream, and sinks receive
-normalized envelopes instead of raw NATS messages.
+The diagram below shows the framework boundary. Current destination modules
+fit into the same shape whether they write to Oracle-family databases,
+filesystem storage, object storage, HTTP endpoints, edge spool storage, or
+experimental platform connectors: the runner manages JetStream, and sinks
+receive normalized envelopes instead of raw NATS messages.
 
 ```mermaid
 flowchart TB
@@ -52,22 +53,124 @@ flowchart TB
     end
 
     subgraph Destinations[Destination modules]
-        Oracle[nats_sinks.oracle]
+        OracleDb[nats_sinks.oracle]
+        OracleMySQL[nats_sinks.mysql]
+        OracleNoSQL[nats_sinks.oracle_nosql]
+        Coherence[nats_sinks.coherence]
         File[nats_sinks.file]
+        ReviewPackage[nats_sinks.review_package]
+        Spool[nats_sinks.spool]
+        HTTP[nats_sinks.http]
+        S3[nats_sinks.s3]
+        Foundry[nats_sinks.foundry]
+        Gotham[nats_sinks.gotham]
         Future[future sink modules]
     end
 
     Stream --> Consumer --> Runner
     Runner --> Envelope --> Authenticity --> Encrypt --> Policy --> Custody --> Priority --> Protocol
-    Protocol --> Oracle
+    Protocol --> OracleDb
+    Protocol --> OracleMySQL
+    Protocol --> OracleNoSQL
+    Protocol --> Coherence
     Protocol --> File
+    Protocol --> ReviewPackage
+    Protocol --> Spool
+    Protocol --> HTTP
+    Protocol --> S3
+    Protocol --> Foundry
+    Protocol --> Gotham
     Protocol --> Future
     Runner --> DLQ
     Runner --> Metrics
-    Registry --> Oracle
+    Registry --> OracleDb
+    Registry --> OracleMySQL
+    Registry --> OracleNoSQL
+    Registry --> Coherence
     Registry --> File
+    Registry --> ReviewPackage
+    Registry --> Spool
+    Registry --> HTTP
+    Registry --> S3
+    Registry --> Foundry
+    Registry --> Gotham
     Registry --> Future
 ```
+
+### Diagram Components
+
+- **JetStream stream** is the NATS persistence boundary that stores events
+  before the sink worker consumes them. See
+  [Advanced JetStream Topology](jetstream-topology.md).
+- **Durable pull consumer** tracks delivery state and redelivery for the
+  worker. See [JetStream Stream Management Planning](stream-management.md) and
+  [Commit Then ACK](commit-then-ack.md).
+- **`nats_sinks.core`** is the delivery-control runtime. It owns fetch, retry,
+  DLQ, ACK, NAK, shutdown, and envelope construction. See
+  [Configuration](configuration.md) and [Commit Then ACK](commit-then-ack.md).
+- **`JetStreamSinkRunner`** is the core runner that connects the durable
+  consumer to one configured sink while preserving commit-then-ACK behavior.
+  See [Python Usage](python-usage.md).
+- **`NatsEnvelope`** is the safe message object passed to sinks instead of raw
+  NATS messages, so destination code cannot ACK early. See
+  [Public API Compatibility](public-api.md).
+- **Optional message authenticity gate** verifies configured message signatures
+  before sink delivery. See [Message Authenticity](message-authenticity.md).
+- **Optional payload encryption** encrypts payload bytes before sink delivery
+  when configured. See [Payload Encryption](payload-encryption.md).
+- **Optional pre-sink policy gate** rejects messages that fail configured
+  metadata or policy checks before any destination write. See
+  [Security](security.md), [Configuration](configuration.md), and
+  [Mission Metadata](mission-metadata.md).
+- **Optional custody hash evidence** computes tamper-evident custody metadata
+  before destination writes. See
+  [Tamper-Evident Custody](tamper-evident-custody.md).
+- **Optional priority lanes** reorder already-fetched bounded batches without
+  changing delivery guarantees. See [Priority Lanes](priority-lanes.md).
+- **DLQ publisher** publishes permanent failures only according to the delivery
+  policy and ACKs only after DLQ publication succeeds. See
+  [Dead Letter Queues](dead-letter-queues.md).
+- **Metrics hooks** record bounded operational counters without deciding
+  delivery behavior. See [Metrics Snapshot And CLI](metrics.md) and
+  [Observability](observability.md).
+- **`nats_sinks.sinks`** contains the shared sink connector interfaces and
+  certification expectations. See [Sink Connector Framework](sink-framework.md)
+  and [Sink Certification](sink-certification.md).
+- **Sink protocol** is the destination-facing contract implemented by each
+  sink. It accepts normalized envelopes and reports durable success or failure.
+  See [Sink Connector Framework](sink-framework.md).
+- **Safe registry** resolves only approved built-in or allow-listed external
+  connectors. It does not allow arbitrary module imports from configuration.
+  See [Sink Connector Framework](sink-framework.md).
+- **`nats_sinks.oracle`** writes to Oracle Database and Oracle Autonomous
+  Database on Oracle Cloud Infrastructure (OCI). See
+  [Oracle Sink](oracle-sink.md).
+- **`nats_sinks.mysql`** writes to Oracle MySQL Database. See
+  [Oracle MySQL Sink](mysql-sink.md).
+- **`nats_sinks.oracle_nosql`** writes to Oracle NoSQL Database. See
+  [Oracle NoSQL Database Sink](oracle-nosql-sink.md).
+- **`nats_sinks.coherence`** writes JSON payloads to Oracle Coherence
+  Community Edition key/value storage. See
+  [Oracle Coherence Community Edition Sink](coherence-sink.md).
+- **`nats_sinks.file`** writes durable local filesystem records. See
+  [File Sink](file-sink.md).
+- **`nats_sinks.review_package`** writes disabled-by-default deterministic
+  review packages with manifest and custody evidence. See
+  [Review Package Writer Sink](review-package-sink.md).
+- **`nats_sinks.spool`** provides durable local spool storage for disconnected
+  or staged delivery patterns. See [Edge Spool Sink](spool-sink.md).
+- **`nats_sinks.http`** writes events to configured HTTP endpoints. See
+  [HTTP Sink](http-sink.md).
+- **`nats_sinks.s3`** writes objects to S3-compatible object storage. See
+  [S3-Compatible Object Sink](s3-sink.md).
+- **`nats_sinks.foundry`** is an experimental Palantir Foundry connector. See
+  [Palantir Foundry Sink](foundry-sink.md).
+- **`nats_sinks.gotham`** is an experimental Palantir Gotham connector. See
+  [Palantir Gotham Sink](gotham-sink.md).
+- **Future sink modules** should follow the same connector boundary,
+  certification expectations, and ACK-after-durable-success invariant. See
+  [Sink Connector Framework](sink-framework.md) and
+  [Sink Certification](sink-certification.md).
 
 ## Processing Path
 
