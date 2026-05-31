@@ -49,6 +49,10 @@ if [ "${NATS_SINKS_RUN_LIVE_ORACLE:-0}" = "1" ]; then
   pytest -m integration tests/integration/test_oracle_sink.py
 fi
 
+if [ "${NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX:-0}" = "1" ]; then
+  python scripts/run-oracle-db-version-matrix.py --list
+fi
+
 if [ "${NATS_SINKS_RUN_LIVE_E2E:-0}" = "1" ]; then
   scripts/run-oracle-e2e.sh
 fi

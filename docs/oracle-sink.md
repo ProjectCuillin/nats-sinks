@@ -31,6 +31,13 @@ certification means the sink follows the nats-sinks at-least-once,
 commit-then-acknowledge contract and provides documented idempotent production
 write modes.
 
+Oracle Database version compatibility evidence is tracked through the local
+opt-in [Oracle Database Version Matrix](oracle-database-version-matrix.md).
+That matrix documents prebuilt Oracle Database Free images, Autonomous Database
+Free container-image variants, locally buildable Oracle `docker-images`
+SingleInstance paths, exclusions, and sanitized local release-validation
+evidence. It is not run by routine branch pushes or normal GitHub Actions.
+
 ## Installation
 
 ```bash
