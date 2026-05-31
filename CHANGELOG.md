@@ -65,6 +65,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   protocol decoders, media decoders, C2 adapters, and enterprise adapters
   publish approved normalized events into JetStream while nats-sinks remains a
   generic persistence, policy, custody, DLQ, and sink-write framework.
+- Added the Defence And Mission Support interoperability standards matrix for
+  issue #351. The new page maps public high-level mission standards and
+  concepts to nats-sinks support boundaries: supported today, external
+  normalizer responsibility, future generic feature work, and intentionally
+  out-of-scope protocol or tactical behavior.
 
 ### Changed
 

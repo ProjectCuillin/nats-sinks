@@ -13,17 +13,17 @@ generated database passwords, or full raw logs from live systems.
 
 | Field | Value |
 | --- | --- |
-| Overall result | Pass for focused external normalizer contract documentation validation |
-| Report generated | 2026-05-31 issue `#352` validation for `v0.4.3` |
+| Overall result | Pass for focused interoperability standards matrix documentation validation |
+| Report generated | 2026-05-31 issue `#351` validation for `v0.4.3` |
 | Project version | `0.4.2` development tree for the next release |
 | Python version | 3.12.4 |
-| Git revision checked | Issue branch for external normalizer contract work |
+| Git revision checked | Issue branch for interoperability standards matrix work |
 | Live service details | None; this validation was documentation-only |
 
-This refresh covers the Defence And Mission Support external normalizer and
-adapter boundary contract. The validation confirms that the new documentation
-page is linked from the Defence And Mission Support navigation, uses only
-synthetic examples, and builds without adding runtime changes.
+This refresh covers the Defence And Mission Support interoperability standards
+matrix. The validation confirms that the new documentation page is linked from
+the Defence And Mission Support navigation, maps public high-level standards
+to support boundaries, and builds without adding runtime changes.
 
 No unresolved code, documentation, or focused validation defects were found
 during this pass.
@@ -44,7 +44,8 @@ this report.
 
 The following release-facing documentation was updated or validated:
 
+- [Interoperability Standards Matrix](use-cases/defence/interoperability-standards-matrix.md)
 - [External Normalizer / Adapter Boundary Contract](use-cases/defence/external-normalizer-contract.md)
 - [Defence And Mission Support](use-cases/defence/index.md)
 
-The changelog records issue `#352` under `Unreleased`.
+The changelog records issue `#351` under `Unreleased`.

@@ -120,6 +120,7 @@ nav:
       - Defence And Mission Support:
           - Overview: use-cases/defence/index.md
           - F2T2EA Event Phase Tagging: use-cases/defence/f2t2ea-event-phase-tagging.md
+          - Interoperability Standards Matrix: use-cases/defence/interoperability-standards-matrix.md
           - External Normalizer / Adapter Contract: use-cases/defence/external-normalizer-contract.md
           - Link 16 / TADIL-J J-Series To Oracle Database: use-cases/defence/link16-j-series-oracle.md
           - Link 16 / TADIL-J Normalized Event Contract: use-cases/defence/link16-normalized-event-contract.md
