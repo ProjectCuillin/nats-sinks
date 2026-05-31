@@ -549,6 +549,36 @@ See [Disconnected Spool Replay Testing](disconnected-spool-replay-testing.md)
 for the phase model, backend support matrix, commands, expected output,
 cleanup behavior, and troubleshooting.
 
+## Oracle Database Version Matrix
+
+Oracle Database version compatibility is validated through an explicit local
+matrix runner rather than routine unit tests or routine GitHub Actions. The
+runner is intended for release preparation and local certification evidence
+when a maintainer has Docker resources, Oracle registry or license setup, and
+approved image references available.
+
+List the default inventory:
+
+```bash
+python scripts/run-oracle-db-version-matrix.py --list
+```
+
+Dry-run a selected version plan without starting Docker:
+
+```bash
+python scripts/run-oracle-db-version-matrix.py \
+  --include oracle-free-26ai \
+  --image-ref oracle-free-26ai=registry.example.invalid/oracle/database-free:26.1.0 \
+  --dry-run
+```
+
+The live runner starts a single selected Oracle Database container, waits for
+readiness, runs the existing Oracle sink integration certification, optionally
+includes disconnected replay, writes sanitized evidence under `.local/`, and
+removes the container by default. See
+[Oracle Database Version Matrix](oracle-database-version-matrix.md) for the
+inventory, status model, prerequisites, exclusions, and evidence format.
+
 ## Subject-Aware Observability Certification
 
 Subject-aware observability has its own focused certification suite because

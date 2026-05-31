@@ -13,18 +13,21 @@ generated database passwords, or full raw logs from live systems.
 
 | Field | Value |
 | --- | --- |
-| Overall result | Pass for focused catalogue manifest and review package validation |
-| Report generated | 2026-05-31 issues `#367` and `#368` validation for `v0.4.3` |
+| Overall result | Pass for focused Oracle Database version matrix validation |
+| Report generated | 2026-05-31 issue `#377` validation for `v0.4.3` |
 | Project version | `0.4.2` development tree for the next release |
 | Python version | 3.12.4 |
-| Git revision checked | Issue branch for catalogue manifest and review package work |
-| Live service details | None; this validation was deterministic and local-only |
+| Git revision checked | Issue branch for Oracle Database version matrix work |
+| Live service details | None; this validation used deterministic unit tests and a dry-run matrix plan |
 
-This refresh covers the redacted catalogue manifest export helper and the
-disabled-by-default review package writer sink. The validation confirms that
-the manifest helper emits redacted configuration-derived data without querying
-destinations or exporting payloads, and that the review package writer creates
-deterministic filesystem evidence packages only when explicitly enabled.
+This refresh covers the opt-in Oracle Database version compatibility matrix.
+The validation confirms matrix inventory parsing, explicit image-reference
+validation, random local credential and port handling, generated runtime-user
+bootstrap command construction, single-instance Docker command construction,
+cleanup defaults, dry-run evidence generation, and sanitized output. Live
+Oracle Database containers were not started in this focused pass; live matrix
+runs remain explicitly gated by operator-selected image references and Docker
+availability.
 
 No unresolved code, documentation, or focused validation defects were found
 during this pass.
@@ -33,8 +36,12 @@ during this pass.
 
 | Test Area | Command | Result |
 | --- | --- | --- |
-| Catalogue and review package tests | `python -m pytest tests/unit/test_catalog_manifest.py tests/unit/test_review_package_sink.py -q` | Pass, `8 passed` |
-| Focused linting | `python -m ruff check src/nats_sinks/core/catalog_manifest.py src/nats_sinks/cli/main.py src/nats_sinks/review_package tests/unit/test_catalog_manifest.py tests/unit/test_review_package_sink.py src/nats_sinks/__init__.py` | Pass |
+| Oracle Database matrix inventory | `python scripts/run-oracle-db-version-matrix.py --list --json` | Pass |
+| Oracle Database matrix tests | `python -m pytest tests/unit/test_oracle_db_version_matrix.py -q` | Pass, `14 passed` |
+| Oracle Database matrix plus container gate guard tests | `python -m pytest tests/unit/test_container_e2e_suite.py tests/unit/test_oracle_db_version_matrix.py -q` | Pass, `21 passed` |
+| Oracle Database matrix dry run | `python scripts/run-oracle-db-version-matrix.py --include oracle-free-26ai --image-ref oracle-free-26ai=registry.example.invalid/oracle/database-free:26.1.0 --dry-run --evidence-file .local/oracle-db-version-matrix/issue-377-dry-run-report.json` | Pass |
+| Focused linting | `python -m ruff check scripts/run-oracle-db-version-matrix.py tests/unit/test_oracle_db_version_matrix.py` | Pass |
+| Markdown link policy | `python scripts/check-markdown-links.py` | Pass |
 | Documentation build | `python -m mkdocs build --strict --site-dir /private/tmp/nats-sinks-mkdocs-check` | Pass; emitted the existing upstream Material for MkDocs warning about MkDocs 2.0 |
 
 The validation intentionally used synthetic local JSON and filesystem data. No
@@ -46,8 +53,8 @@ this report.
 
 The following release-facing documentation was updated or validated:
 
-- [Catalogue Manifest Export](catalogue-manifest.md)
-- [Review Package Writer Sink](review-package-sink.md)
-- [CLI](cli.md)
+- [Oracle Database Version Matrix](oracle-database-version-matrix.md)
+- [Testing](testing.md)
+- [Oracle Sink](oracle-sink.md)
 
-The changelog records issues `#367` and `#368` under `Unreleased`.
+The changelog records issue `#377` under `Unreleased`.

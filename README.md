@@ -49,7 +49,7 @@ repository Pages source is set to `GitHub Actions`.
 
 The production sink surface is intentionally small and explicit:
 
-- [Oracle Database](https://nats-sinks.readthedocs.io/en/latest/oracle-sink/), including Oracle Autonomous Database on Oracle Cloud Infrastructure (OCI).
+- [Oracle Database](https://nats-sinks.readthedocs.io/en/latest/oracle-sink/), including Oracle Autonomous Database on Oracle Cloud Infrastructure (OCI). See the [Oracle Database version matrix](https://nats-sinks.readthedocs.io/en/latest/oracle-database-version-matrix/) for the local compatibility-evidence model.
 - [Oracle MySQL](https://nats-sinks.readthedocs.io/en/latest/mysql-sink/).
 - [File](https://nats-sinks.readthedocs.io/en/latest/file-sink/) for local JSON records.
 - [Edge Spool](https://nats-sinks.readthedocs.io/en/latest/spool-sink/) for encrypted disconnected custody and replay.

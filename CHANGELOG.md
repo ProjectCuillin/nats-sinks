@@ -54,6 +54,12 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   local data-product manifest from validated configuration without querying
   destinations or exporting payloads, and the package writer creates
   deterministic filesystem evidence packages only when explicitly enabled.
+- Added the opt-in Oracle Database version compatibility matrix for issue
+  #377. The new local runner inventories Oracle Database Free, Autonomous
+  Database Free Container Image, and Oracle `docker-images` SingleInstance
+  paths, requires explicit image tags or digests, writes sanitized local
+  evidence, and keeps heavy Oracle Database container checks out of routine
+  branch automation.
 
 ### Changed
 
