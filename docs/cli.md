@@ -37,6 +37,7 @@ that might accidentally weaken ACK ordering or secret handling.
 nats-sink run config.json
 nats-sink validate config.json
 nats-sink show-effective-config config.json
+nats-sink export-catalogue-manifest config.json --dataset-name orders-events
 nats-sink test-sink config.json
 nats-sink inspect-ordered config.json --max-messages 5 --format jsonl
 nats-sink stream-plan config.json
@@ -92,6 +93,22 @@ Route target references:
   - nato_secret_sensor_audit: oracle_secret (required), file_audit (optional, minimum_wait_ms=250, timeout_ms=1000)
   - nato_unclass_sensor_audit: oracle_unclass (required)
 ```
+
+### `nats-sink export-catalogue-manifest`
+
+Exports a redacted data-product or catalogue manifest from a validated
+configuration. The command does not connect to NATS or any sink destination and
+does not export payloads.
+
+```bash
+nats-sink export-catalogue-manifest config.json \
+  --dataset-name orders-events \
+  --output .local/catalogue/orders-events.json
+```
+
+Existing output files are not replaced unless `--overwrite` is set. See
+[Catalogue Manifest Export](catalogue-manifest.md) for the manifest shape and
+governance boundary.
 
 ### `nats-sink show-effective-config`
 
