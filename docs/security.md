@@ -314,7 +314,11 @@ stay synthetic, and live deployments should protect mission metadata with the
 same access-control, retention, and release rules used for the surrounding
 event. The core mission metadata feature validates object structure, size,
 duplicate keys, non-standard JSON constants, and secret-looking field names
-before sinks see the message.
+before sinks see the message. Deployments can also enable operator-defined
+metadata profile registry checks so approved profile names fail closed on
+missing required fields, wrong JSON types, unsupported enum values, excessive
+string length, unexpected root fields, or nested object structures that exceed
+configured limits.
 See [Mission Metadata](mission-metadata.md) and
 [F2T2EA Event Phase Tagging](use-cases/defence/f2t2ea-event-phase-tagging.md)
 for safe example wording and non-goals. The broader

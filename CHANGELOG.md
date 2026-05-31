@@ -49,6 +49,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   quality scores, geo-temporal track/fix custody, and object/relationship
   events with bounded validation, safe examples, and documentation while
   leaving deployment-defined mission metadata backward compatible.
+- Added the operator-defined mission metadata profile registry for issue #365.
+  Deployments can now define named profiles with required and optional fields,
+  JSON type constraints, enum checks, string and nesting limits, version checks,
+  and unknown-field behavior while preserving fail-closed DLQ-before-ACK
+  semantics.
 - Added a redacted catalogue manifest export helper for issue #367 and an
   opt-in review package writer sink for issue #368. The new CLI helper emits a
   local data-product manifest from validated configuration without querying
@@ -98,6 +103,8 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Fixed
 
+- Fixed CLI registry test bug #391 so the deterministic first-party connector
+  list includes the built-in review package writer sink.
 - Fixed Docker local smoke runner bug #381 so Docker image-build timeouts are
   reported as concise smoke-test failures instead of uncaught tracebacks. The
   runner now supports a bounded build timeout and can skip rebuilding the

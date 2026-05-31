@@ -200,9 +200,7 @@ def validate_args(args: argparse.Namespace) -> None:
     except ValueError as exc:
         raise SmokeTestError("NATS Dockerfile must stay inside the repository.") from exc
     if args.build_first_party_nats_image and args.nats_image is not None:
-        raise SmokeTestError(
-            "Use either --build-first-party-nats-image or --nats-image, not both."
-        )
+        raise SmokeTestError("Use either --build-first-party-nats-image or --nats-image, not both.")
 
 
 def run_command(

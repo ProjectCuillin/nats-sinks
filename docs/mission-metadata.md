@@ -52,9 +52,30 @@ Mission metadata is configured at the top level of the JSON config file:
     "header": "Nats-Sinks-Mission-Metadata",
     "max_bytes": 8192,
     "allowed_profiles": ["mission-event-v1"],
+    "profiles": [
+      {
+        "name": "mission-event-v1",
+        "version": 1,
+        "unknown_fields": "forbid",
+        "required_fields": [
+          {"name": "event_id", "type": "string", "max_length": 128},
+          {"name": "source_system", "type": "string", "max_length": 128}
+        ],
+        "optional_fields": [
+          {
+            "name": "f2t2ea_phase",
+            "type": "string",
+            "enum": ["find", "fix", "track", "target", "engage", "assess"]
+          },
+          {"name": "origin_domain", "type": "string", "max_length": 128}
+        ]
+      }
+    ],
     "default": {
       "profile": "mission-event-v1",
       "profile_version": 1,
+      "event_id": "default-event",
+      "source_system": "operator-default",
       "origin_domain": "operations"
     },
     "rules": [
@@ -63,6 +84,7 @@ Mission metadata is configured at the top level of the JSON config file:
         "metadata": {
           "profile": "mission-event-v1",
           "profile_version": 1,
+          "event_id": "synthetic-default",
           "origin_domain": "synthetic-test",
           "source_system": "local-harness"
         }
@@ -121,6 +143,9 @@ Mission metadata is treated as untrusted input:
 - known first-party `nats-sinks.*.v1` profiles receive additional bounded
   validation for required fields, hashes, URI schemes, timestamps, enum values,
   and numeric ranges.
+- operator-defined profile registry rules receive additional fail-closed
+  validation for required fields, optional fields, JSON types, enum values,
+  max string lengths, nested object limits, and unknown-field behavior.
 
 Malformed mission metadata is a permanent validation failure. If a DLQ is
 configured, the runner publishes the message to the DLQ and ACKs the original
@@ -140,6 +165,98 @@ sequenceDiagram
     DLQ-->>R: Publish succeeds
     R->>JS: ACK original
 ```
+
+## Operator-Defined Profile Registry
+
+Deployments can define their own mission metadata profiles in
+`mission_metadata.profiles`. A profile applies when the metadata object's
+`profile` field matches the configured profile `name`. If a `version` is
+configured, the metadata object must also contain a matching `profile_version`.
+
+Profile registry validation runs after the generic hostile-JSON checks and
+after the optional `allowed_profiles` allow-list. Invalid profile data is a
+permanent validation failure. When DLQ is configured, the runner publishes a
+sanitized DLQ record before ACKing the original JetStream message.
+
+Non-defence business event profile example:
+
+```json
+{
+  "mission_metadata": {
+    "enabled": true,
+    "allowed_profiles": ["business-event-v1"],
+    "profiles": [
+      {
+        "name": "business-event-v1",
+        "version": 1,
+        "unknown_fields": "forbid",
+        "required_fields": [
+          {"name": "event_id", "type": "string", "max_length": 64},
+          {
+            "name": "event_type",
+            "type": "string",
+            "enum": ["created", "updated", "deleted"]
+          }
+        ],
+        "optional_fields": [
+          {"name": "source_system", "type": "string", "max_length": 128},
+          {"name": "amount", "type": "number"},
+          {"name": "attributes", "type": "object", "max_depth": 1}
+        ]
+      }
+    ]
+  }
+}
+```
+
+Synthetic mission-support profile example:
+
+```json
+{
+  "mission_metadata": {
+    "enabled": true,
+    "allowed_profiles": ["normalized-link-event"],
+    "profiles": [
+      {
+        "name": "normalized-link-event",
+        "version": 1,
+        "unknown_fields": "forbid",
+        "required_fields": [
+          {"name": "event_id", "type": "string", "max_length": 128},
+          {"name": "source_gateway", "type": "string", "max_length": 128},
+          {"name": "message_family", "type": "string", "enum": ["TADIL-J"]},
+          {"name": "payload_sha256", "type": "string", "max_length": 64}
+        ],
+        "optional_fields": [
+          {"name": "correlation_id", "type": "string", "max_length": 128},
+          {"name": "classification", "type": "string", "max_length": 128},
+          {"name": "data_quality", "type": "object", "max_depth": 2}
+        ]
+      },
+      {
+        "name": "fmv-custody-event",
+        "version": 1,
+        "unknown_fields": "forbid",
+        "required_fields": [
+          {"name": "event_id", "type": "string", "max_length": 128},
+          {"name": "artifact_id", "type": "string", "max_length": 128},
+          {"name": "artifact_sha256", "type": "string", "max_length": 64}
+        ],
+        "optional_fields": [
+          {"name": "presentation_timestamp", "type": "string", "max_length": 64},
+          {"name": "collection_id", "type": "string", "max_length": 128}
+        ]
+      }
+    ]
+  }
+}
+```
+
+This registry is intentionally structural. It checks that configured metadata
+fields are present and bounded, but it does not parse tactical protocols,
+validate tactical semantics, authorize a release, or interpret domain-specific
+meaning. External gateways and adapters remain responsible for those decisions
+before publishing to JetStream.
 
 ## First-Party Generic Profiles
 

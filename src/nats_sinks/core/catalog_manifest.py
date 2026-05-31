@@ -29,9 +29,7 @@ def build_catalog_manifest(
     """Return a redacted data-product manifest for a validated config."""
 
     active_sink = config.sink.type
-    named_sinks = {
-        name: sink_config.type for name, sink_config in sorted(config.sinks.items())
-    }
+    named_sinks = {name: sink_config.type for name, sink_config in sorted(config.sinks.items())}
     subject_patterns = [config.nats.subject]
     if config.consumer_management.filter_subjects:
         subject_patterns.extend(config.consumer_management.filter_subjects)
@@ -51,9 +49,7 @@ def build_catalog_manifest(
         "routing": {
             "enabled": config.routing.enabled,
             "mode": config.routing.mode,
-            "default_targets": [
-                target.sink for target in config.routing.default_targets
-            ],
+            "default_targets": [target.sink for target in config.routing.default_targets],
             "routes": [
                 {
                     "name": route.name,

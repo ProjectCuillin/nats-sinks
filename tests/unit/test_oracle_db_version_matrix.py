@@ -218,6 +218,7 @@ def test_cleanup_runs_after_started_container(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
     monkeypatch.setattr(module, "docker_image_present", lambda image_ref: True)
     monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: False)
+
     def fake_cleanup(name: str) -> None:
         cleaned.append(name)
 
