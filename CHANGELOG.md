@@ -73,6 +73,8 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Expanded the architecture component model documentation with the current
+  destination modules and a linked component reference for each diagram node.
 - Extended read-only Oracle lineage query helpers for issue #369 with
   allow-listed artifact, gateway, media, C2 object, tracking, schema, and event
   timestamp metadata fields. Queries remain bounded, bind-variable based, and
