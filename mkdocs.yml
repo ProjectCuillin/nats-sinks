@@ -85,6 +85,7 @@ nav:
       - Local Docker Stack: docker.md
       - Production Container Hardening: container-hardening.md
       - Third-Party Test Service Image Review: third-party-service-images.md
+      - NATS JetStream FIPS Test Service: nats-jetstream-test-container.md
       - Service Deployment: service-deployment.md
       - Kubernetes Deployment: kubernetes.md
   - Security And Supply Chain:
@@ -95,6 +96,7 @@ nav:
       - SBOM: sbom.md
   - Testing And Quality:
       - Testing: testing.md
+      - NATS JetStream FIPS Test Service: nats-jetstream-test-container.md
       - HTTP Sink NGINX FIPS Test Endpoint: http-nginx-test-container.md
       - Oracle MySQL Test Container: oracle-mysql-test-container.md
       - Oracle NoSQL Database Test Backend: oracle-nosql-test-container.md

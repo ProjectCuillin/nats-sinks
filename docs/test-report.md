@@ -13,104 +13,63 @@ generated database passwords, or full raw logs from live systems.
 
 | Field | Value |
 | --- | --- |
-| Overall result | Pass |
-| Report generated | 2026-05-31 third-party local service-image FIPS replacement review for `v0.4.3` |
+| Overall result | Pass for the focused NATS JetStream FIPS test-service validation |
+| Report generated | 2026-05-31 issue `#379` validation for `v0.4.3` |
 | Project version | `0.4.2` development tree for the next release |
 | Python version | 3.12.4 |
-| Git revision checked | Branch `issue-375-fips-third-party-service-images`, to be merged back into `release-v0.4.3` |
+| Git revision checked | Issue branch for `#379`, with managed bug fixes `#381` and `#382` |
 | Live NATS details | Local Docker smoke test used a temporary NATS JetStream container; no service identifiers are recorded |
-| Live Oracle Database details | Environment-gated live tests skipped unless explicitly enabled |
-| Live Oracle MySQL details | Local Oracle MySQL test container smoke passed; generated credentials and identifiers are not recorded |
-| Live Oracle NoSQL details | Environment-gated live tests skipped unless explicitly enabled |
-| Live Oracle Coherence details | Local Oracle Coherence Community Edition test backend smoke passed; generated identifiers are not recorded |
-| Live S3-compatible object storage details | Environment-gated live tests skipped unless explicitly enabled |
-| Container e2e details | Root Docker smoke, Oracle MySQL container smoke, HTTP NGINX e2e, Oracle Coherence smoke, and PyPI artifact validation container checks passed locally |
+| Live sink details | File sink wrote synthetic local smoke-test output; generated paths and identifiers are not recorded |
 
-This refresh covers issue `#375`, which evaluates retained third-party local
-service images after the first-party Oracle Linux 9 slim FIPS base-image audit.
-The documented inventory now records the public NATS image, Oracle's Oracle
-NoSQL Database KVLite image, and the legacy developer Oracle Database Compose
-image as external service-image dependencies with explicit replacement or
-retention decisions. Follow-up issue `#379` tracks a first-party Oracle Linux
-9 slim FIPS NATS JetStream test-service image. Issue `#377` tracks the Oracle
-Database container version matrix that should supersede relying on the legacy
-developer Oracle Database Compose image for support evidence.
+This refresh covers issue `#379`, which adds an optional first-party NATS
+JetStream test-service image based on Oracle Linux 9 slim FIPS. The image pins
+NATS Server `v2.14.1`, verifies upstream SHA-256 checksums during the Docker
+build, runs as a non-root user, and is selectable from the local Docker smoke
+runner.
 
-No unresolved code, documentation, packaging, or container validation defects
-were found during this pass.
+Two defects were found and fixed during validation:
 
-## Core And Repository Validation
+- Issue `#381`: the Docker local smoke runner now converts Docker build
+  timeouts into concise `SmokeTestError` output instead of an operator-facing
+  traceback.
+- Issue `#382`: the NATS JetStream FIPS Dockerfile no longer installs a
+  conflicting `curl-minimal` package on the Oracle Linux 9 slim FIPS base.
 
-| Check | Result |
-| --- | --- |
-| Ruff format | Pass, `301` files already formatted after one focused formatting update |
-| Ruff lint | Pass |
-| Mypy | Pass, no issues in `127` source files |
-| Version metadata consistency | Pass for `0.4.2` development metadata |
-| Dependency manifests | Pass, manifest files up to date |
-| Backlog metadata | Pass, `160` backlog items validated |
-| Bug report metadata | Pass, `102` bug reports validated |
-| PyPI-facing Markdown links | Pass |
-| Documentation builds | Pass for Read the Docs and GitHub Pages MkDocs builds |
-| Security checks | Pass; existing reviewed `nosec` warnings remained non-blocking |
-| Package build | Pass, source distribution and wheel built from the current tree |
-| SBOM and checksums | Pass, CycloneDX JSON/XML and checksum manifest generated |
-
-The documentation build emitted the existing upstream Material for MkDocs
-warning about MkDocs 2.0. The repository checks remained passing.
+No unresolved code, documentation, or focused container validation defects were
+found during this pass.
 
 ## Test Results
 
 | Test Area | Command | Result |
 | --- | --- | --- |
-| Focused Docker service-image review coverage | `python -m pytest tests/unit/test_docker_assets.py -q` | Pass, `13 passed` |
-| Main repository test suite | `scripts/check.sh` | Pass, `1339 passed, 17 skipped` |
-| Commit, encryption, file, and Oracle sink subset | run by `scripts/check.sh` | Pass, `142 passed` |
-| Sink certification and example validation | `scripts/check-sinks.sh` through `scripts/check.sh` | Pass, `235 passed` plus configuration validation for file, Oracle Database, Oracle MySQL Database, Oracle NoSQL Database, Oracle Coherence Community Edition, fan-out, Foundry, Gotham, HTTP, and S3 examples |
-| Root local Docker smoke | `python scripts/run-docker-local-smoke.py --message-count 3` | Pass; the FIPS-based local image persisted `3` fake file-sink messages after NATS JetStream delivery |
-| Oracle MySQL container smoke | `python scripts/run-oracle-mysql-container-smoke.py --timeout-seconds 300` | Pass; the FIPS-based Oracle MySQL test container started, accepted one synthetic record, returned it, and cleaned up |
-| HTTP sink NGINX container e2e | `python scripts/run-http-sink-nginx-e2e.py --timeout-seconds 180 --message-count 3` | Pass; the Oracle Linux 9 slim FIPS NGINX endpoint accepted fake HTTP sink events and exposed sanitized request evidence |
-| Oracle Coherence container smoke | `python scripts/run-oracle-coherence-container-smoke.py --timeout-seconds 300` | Pass; the FIPS-based Oracle Coherence Community Edition test backend stored and returned one fake JSON key/value entry |
-| PyPI artifact validation container | `python scripts/run-pypi-release-container-validation.py --version latest --timeout-seconds 900` | Pass; the FIPS-based temporary validation image installed the latest public package, version `0.4.2`, from PyPI and ran artifact-level checks |
+| Focused Docker asset coverage | `python -m pytest tests/unit/test_docker_assets.py -q` | Pass, `17 passed` |
+| Smoke runner syntax check | `python -m py_compile scripts/run-docker-local-smoke.py` | Pass |
+| NATS FIPS image build | `docker build --progress=plain --pull -f examples/nats-jetstream-fips-test/Dockerfile -t nats-sinks-nats-jetstream-fips-test:local examples/nats-jetstream-fips-test` | Pass |
+| First-party NATS local smoke | `python scripts/run-docker-local-smoke.py --message-count 3 --timeout-seconds 180 --build-timeout-seconds 900 --build-first-party-nats-image --skip-project-image-build` | Pass; persisted `3` synthetic messages |
+| Documentation build | `python -m mkdocs build --strict` | Pass; emitted the existing upstream Material for MkDocs warning about MkDocs 2.0 |
 
-The skipped tests are the existing environment-gated live NATS, Oracle
-Database, Oracle MySQL, Oracle NoSQL Database, Oracle Coherence Community
-Edition, S3-compatible object storage, and push-consumer integration tests.
-They require explicit operator-provided services or environment flags and were
-not implicitly run by the default release-preparation check.
+The validation intentionally used synthetic test messages. No live subjects,
+credentials, generated database passwords, private endpoints, wallet paths,
+certificate material, or container identifiers are retained in this report.
 
-## Container Base-Image Evidence
+## Container Evidence
 
-| First-Party Asset | Evidence |
+| Asset | Evidence |
 | --- | --- |
-| Root `Dockerfile` | Uses `container-registry.oracle.com/os/oraclelinux:9-slim-fips`, runs as UID/GID `10001`, declares no image-level healthcheck, and keeps runtime paths mountable |
-| Oracle MySQL test container | Uses `container-registry.oracle.com/os/oraclelinux:9-slim-fips`, installs Oracle MySQL Community Server from Oracle package repositories, and keeps generated test credentials outside the image |
-| Oracle Coherence test backend | Uses `container-registry.oracle.com/os/oraclelinux:9-slim-fips` for both build and runtime stages through the shared `ORACLE_LINUX_BASE_IMAGE` argument |
-| HTTP NGINX test endpoint | Already used `container-registry.oracle.com/os/oraclelinux:9-slim-fips`; the invariant remains covered by focused unit and live e2e checks |
-| PyPI artifact validation image | Renders a temporary Dockerfile from `container-registry.oracle.com/os/oraclelinux:9-slim-fips` and removes the temporary image/container by default |
-
-All test data is synthetic. No live subjects, credentials, generated database
-passwords, private endpoints, wallet paths, certificate material, or container
-identifiers are retained in this report.
+| NATS JetStream FIPS test service | Uses `container-registry.oracle.com/os/oraclelinux:9-slim-fips` as the only base image |
+| NATS Server release | Pins `v2.14.1` with reviewed checksums for `linux-amd64` and `linux-arm64` |
+| Runtime posture | Runs as UID/GID `10001`, enables JetStream through a local config file, and does not bake credentials, TLS material, private endpoints, subjects, or payloads into the image |
+| Local smoke runner | Keeps the public NATS image as the developer default and adds an explicit first-party FIPS image selector for controlled local evidence |
 
 ## Documentation Evidence
 
 The following release-facing documentation was updated or validated:
 
-- [Production Container Hardening](container-hardening.md)
 - [Local Docker Image And NATS Test Stack](docker.md)
+- [NATS JetStream FIPS Test Service](nats-jetstream-test-container.md)
 - [Third-Party Test Service Image Review](third-party-service-images.md)
-- [Oracle MySQL Test Database Container](oracle-mysql-test-container.md)
-- [Oracle Coherence Community Edition Test Backend](oracle-coherence-test-container.md)
-- [Oracle NoSQL Database Test Backend](oracle-nosql-test-container.md)
+- [Production Container Hardening](container-hardening.md)
 - [Testing](testing.md)
-- [Publishing](publishing.md)
-- [Release Process](release.md)
-- [Operations](operations.md)
-- [Security](security.md)
-- [Available Today](available-today.md)
-- [Oracle MySQL Sink](mysql-sink.md)
-- [Project Index](index.md)
 
-The changelog records the issue `#375` service-image review under
-`Unreleased`.
+The changelog records issue `#379` and managed bug fixes `#381` and `#382`
+under `Unreleased`.

@@ -53,6 +53,13 @@ mirror. The project keeps the human-readable tag in the repository so local
 developers can build and inspect the image without a private mirror. A FIPS
 base image is a hardening baseline, not an accreditation claim by itself.
 
+The repository also contains first-party local test-service images that follow
+the same base-image rule where the project owns the Dockerfile, including the
+NATS JetStream FIPS test service, Oracle MySQL Database test container, Oracle
+Coherence Community Edition test backend, HTTP NGINX FIPS endpoint, and
+post-release PyPI validation image. These images are local test infrastructure
+unless their own documentation says otherwise.
+
 The image build:
 
 - installs Python 3.11 from Oracle Linux package repositories;

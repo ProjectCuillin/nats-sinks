@@ -22,7 +22,9 @@ image as an approved deployment artifact.
 
 The local stack contains two services:
 
-- `nats`, using the public NATS image with JetStream enabled.
+- `nats`, using the public NATS image with JetStream enabled by default, or
+  the optional first-party Oracle Linux 9 slim FIPS NATS test-service image
+  when explicitly selected.
 - `nats-sink`, built from this repository and started with
   `nats-sink run /etc/nats-sinks/config.json`.
 
@@ -40,13 +42,16 @@ the HTTP NGINX FIPS test endpoint, and the local post-release PyPI validation
 image.
 
 Some local examples still start third-party service images as external test
-dependencies. The NATS JetStream examples use the public `nats` image, the
-Oracle NoSQL Database helper wraps Oracle's documented `ghcr.io/oracle/nosql`
-KVLite image, and the legacy Oracle Database Compose example uses a developer
-Oracle Database image for ad hoc local labs. Those service images are not
-rebuilt by this repository and should be reviewed separately before use in a
-controlled environment. The current inventory and replacement decisions are
-tracked in
+dependencies. The default NATS JetStream smoke path still uses the public
+`nats` image for developer convenience. This public `nats` image remains an
+external test dependency, while
+[NATS JetStream FIPS Test Service](nats-jetstream-test-container.md) documents
+the explicit first-party replacement path. The Oracle NoSQL Database helper
+wraps Oracle's documented `ghcr.io/oracle/nosql` KVLite image, and the legacy
+Oracle Database Compose example uses a developer Oracle Database image for ad
+hoc local labs. Service images that are not rebuilt by this repository should
+be reviewed separately before use in a controlled environment. The current
+inventory and replacement decisions are tracked in
 [Third-Party Test Service Image Review](third-party-service-images.md).
 
 ```mermaid
@@ -90,6 +95,35 @@ Use a larger or smaller message count:
 
 ```bash
 python scripts/run-docker-local-smoke.py --message-count 13
+```
+
+Build and use the first-party Oracle Linux 9 slim FIPS NATS JetStream test
+service:
+
+```bash
+python scripts/run-docker-local-smoke.py --build-first-party-nats-image
+```
+
+First builds can be slow while the local Docker backend pulls Oracle Linux and
+downloads the pinned NATS Server release. Increase the bounded build timeout
+without changing delivery timing:
+
+```bash
+python scripts/run-docker-local-smoke.py --build-first-party-nats-image --build-timeout-seconds 900
+```
+
+Use an approved local or mirrored NATS image while keeping the public fallback
+available:
+
+```bash
+python scripts/run-docker-local-smoke.py --nats-image registry.example.invalid/nats-test:approved
+```
+
+When `nats-sinks:local` has already been built and only the NATS test service
+needs to be refreshed, skip the project image build:
+
+```bash
+python scripts/run-docker-local-smoke.py --build-first-party-nats-image --skip-project-image-build
 ```
 
 Keep the stack and generated files for inspection:
