@@ -1,0 +1,14 @@
+{
+  "event_id": "synthetic-fmv-0001",
+  "artifact_id": "artifact-placeholder-0001",
+  "video_segment_uri": "object://synthetic/fmv/segment-0001.ts",
+  "artifact_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "artifact_media_type": "video/mp2t",
+  "presentation_timestamp": "2026-05-31T10:10:00Z",
+  "sensor_id": "sensor-placeholder",
+  "platform_id": "platform-placeholder",
+  "collection_id": "collection-placeholder",
+  "mission_id": "mission-placeholder",
+  "classification": "NATO UNCLASSIFIED",
+  "labels": ["synthetic", "fmv", "custody"]
+}

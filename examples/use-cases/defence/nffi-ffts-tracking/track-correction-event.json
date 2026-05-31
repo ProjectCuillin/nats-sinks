@@ -1,0 +1,12 @@
+{
+  "event_id": "synthetic-track-correction-0001",
+  "source_system": "tracking-adapter-placeholder",
+  "track_id": "track-placeholder-001",
+  "correction_of_event_id": "synthetic-track-0001",
+  "event_time": "2026-05-31T10:31:00Z",
+  "receive_time": "2026-05-31T10:31:01Z",
+  "position_reference": "redacted-grid-placeholder-corrected",
+  "position_quality": "reduced-precision",
+  "classification": "NATO UNCLASSIFIED",
+  "synthetic": true
+}

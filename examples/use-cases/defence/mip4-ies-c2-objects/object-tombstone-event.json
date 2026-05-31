@@ -1,0 +1,15 @@
+{
+  "event_id": "synthetic-c2-tombstone-0001",
+  "operation": "tombstone",
+  "object_id": "object-placeholder-003",
+  "object_type": "generic-object",
+  "object_version": 7,
+  "source_system": "c2-adapter-placeholder",
+  "correlation_id": "correlation-placeholder-003",
+  "event_time": "2026-05-31T10:22:00Z",
+  "receive_time": "2026-05-31T10:22:01Z",
+  "schema_profile": "c2-object-event",
+  "schema_version": 1,
+  "tombstone": true,
+  "classification": "NATO UNCLASSIFIED"
+}

@@ -1,0 +1,32 @@
+{
+  "event_id": "synthetic-vmf-0001",
+  "source_gateway": "vmf-gateway-placeholder",
+  "source_system": "mission-adapter-placeholder",
+  "message_family": "VMF",
+  "message_standard": "MIL-STD-6017",
+  "message_type": "K-series",
+  "message_name": "Kx.x",
+  "event_time": "2026-05-31T10:05:00Z",
+  "receive_time": "2026-05-31T10:05:02Z",
+  "sender_reference": "sender-placeholder",
+  "recipient_reference": "recipient-placeholder",
+  "correlation_id": "correlation-placeholder-002",
+  "sequence": "sequence-placeholder-002",
+  "payload_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "raw_payload_reference": "artifact://synthetic/vmf/0001",
+  "normalized_payload": {
+    "synthetic": true,
+    "message_status": "accepted",
+    "placeholder_fields": {
+      "field_a": "value-a"
+    }
+  },
+  "classification": "NATO UNCLASSIFIED",
+  "labels": ["synthetic", "vmf", "custody"],
+  "mission_metadata": {
+    "profile": "normalized-vmf-event",
+    "profile_version": 1
+  },
+  "schema_profile": "normalized-vmf-event",
+  "schema_version": 1
+}

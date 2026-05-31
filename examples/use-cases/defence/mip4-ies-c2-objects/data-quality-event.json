@@ -1,0 +1,19 @@
+{
+  "event_id": "synthetic-c2-quality-0001",
+  "operation": "quality_update",
+  "object_id": "object-placeholder-001",
+  "object_version": 3,
+  "source_system": "c2-adapter-placeholder",
+  "event_time": "2026-05-31T10:23:00Z",
+  "receive_time": "2026-05-31T10:23:01Z",
+  "data_quality": {
+    "accuracy": 0.8,
+    "completeness": 0.9,
+    "confidence": 0.75,
+    "quality_source": "external-adapter-placeholder",
+    "assessed_at": "2026-05-31T10:23:00Z"
+  },
+  "schema_profile": "c2-object-event",
+  "schema_version": 1,
+  "classification": "NATO UNCLASSIFIED"
+}
