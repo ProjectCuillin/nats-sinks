@@ -1,0 +1,28 @@
+{
+  "event_id": "synthetic-track-0001",
+  "source_gateway": "tracking-gateway-placeholder",
+  "source_system": "tracking-adapter-placeholder",
+  "tracking_profile": "synthetic-ffts",
+  "tracking_profile_version": 1,
+  "track_id": "track-placeholder-001",
+  "friendly_track_id": "friendly-placeholder-001",
+  "unit_reference": "unit-placeholder",
+  "position_reference": "redacted-grid-placeholder",
+  "position_quality": "reduced-precision",
+  "event_time": "2026-05-31T10:30:00Z",
+  "receive_time": "2026-05-31T10:30:02Z",
+  "correlation_id": "correlation-placeholder-004",
+  "sequence": "tracking-sequence-001",
+  "payload_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "normalized_payload": {
+    "synthetic": true,
+    "status": "active"
+  },
+  "classification": "NATO UNCLASSIFIED",
+  "data_quality": {
+    "timeliness": 0.9,
+    "confidence": 0.75
+  },
+  "schema_profile": "tracking-fix-event",
+  "schema_version": 1
+}

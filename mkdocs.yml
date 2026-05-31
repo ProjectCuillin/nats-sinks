@@ -118,6 +118,13 @@ nav:
           - Overview: use-cases/defence/index.md
           - F2T2EA Event Phase Tagging: use-cases/defence/f2t2ea-event-phase-tagging.md
           - Link 16 / TADIL-J J-Series To Oracle Database: use-cases/defence/link16-j-series-oracle.md
+          - Link 16 / TADIL-J Normalized Event Contract: use-cases/defence/link16-normalized-event-contract.md
+          - VMF / MIL-STD-6017 Normalized Event Contract: use-cases/defence/vmf-mil-std-6017-normalized-event-contract.md
+          - STANAG 4609 / MISB-FMV / KLV Custody: use-cases/defence/fmv-klv-custody.md
+          - MIP4-IES / MIM C2 Object Custody: use-cases/defence/mip4-ies-c2-object-custody.md
+          - NFFI / FFTS Tracking Custody: use-cases/defence/nffi-ffts-tracking-custody.md
+          - NATO-Style Data Governance Metadata: use-cases/defence/nato-data-governance-metadata.md
+          - Deployment Certification Checklist: use-cases/defence/deployment-certification-checklist.md
           - LOGFAS-Related Mission Logistics To Oracle Database: use-cases/defence/logfas-logistics-oracle.md
           - Sensor Event Custody: use-cases/defence/sensor-event-custody.md
           - Classification And Labels: use-cases/defence/classification-and-labels.md

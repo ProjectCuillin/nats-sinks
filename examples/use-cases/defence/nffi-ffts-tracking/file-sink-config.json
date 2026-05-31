@@ -1,0 +1,24 @@
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "MISSION",
+    "consumer": "tracking-file-sink",
+    "subject": "mission.synthetic.tracking.>",
+    "durable": true
+  },
+  "delivery": {
+    "ack_policy": "after_sink_commit"
+  },
+  "sink": {
+    "type": "file",
+    "directory": ".local/defence-examples/tracking",
+    "mode": "one_file_per_message",
+    "filename_strategy": "stream_sequence",
+    "duplicate_policy": "skip_existing",
+    "payload_mode": "json_or_envelope",
+    "extension": ".json",
+    "include_metadata": true,
+    "create_directory": true,
+    "fsync": true
+  }
+}

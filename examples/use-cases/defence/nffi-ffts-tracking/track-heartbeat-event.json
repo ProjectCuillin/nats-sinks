@@ -1,0 +1,11 @@
+{
+  "event_id": "synthetic-track-heartbeat-0001",
+  "source_system": "tracking-adapter-placeholder",
+  "track_id": "track-placeholder-001",
+  "event_type": "heartbeat",
+  "event_time": "2026-05-31T10:32:00Z",
+  "receive_time": "2026-05-31T10:32:01Z",
+  "status": "stale-check",
+  "classification": "NATO UNCLASSIFIED",
+  "synthetic": true
+}

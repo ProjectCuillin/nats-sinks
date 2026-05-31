@@ -28,6 +28,13 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   repository-owned image, verify the pinned NATS Server release checksum during
   image construction, run the file-sink smoke flow against it, or keep using
   the public NATS image fallback for ordinary developer convenience.
+- Added defence and mission-support documentation blueprints and synthetic
+  fixtures for issues #353 through #363 and #372. The new pages and examples
+  cover safe normalized Link 16 / TADIL-J, VMF, FMV/KLV, MIP4-IES C2 object,
+  NFFI/FFTS tracking, NATO-style data-governance metadata, and deployment
+  certification checklist patterns while keeping all protocol parsing,
+  authorization, tactical validation, and classified semantics outside
+  `nats-sinks`.
 - Added disconnected backend spool-and-replay certification for issue #334.
   The reusable helper and deterministic unit test exercise the `1001 + 1001 +
   1001` message pattern, proving direct backend writes, fail-closed outage

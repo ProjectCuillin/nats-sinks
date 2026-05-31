@@ -1,0 +1,9 @@
+{
+  "subject": "mission.synthetic.vmf.normalized",
+  "classification": "NATO UNCLASSIFIED",
+  "payload": {
+    "event_id": "synthetic-vmf-0001",
+    "message_family": "VMF",
+    "schema_profile": "normalized-vmf-event"
+  }
+}
