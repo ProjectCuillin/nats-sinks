@@ -32,11 +32,31 @@ fragments.
 
 | Field | Source | Notes |
 | --- | --- | --- |
+| `event_id` | `MISSION_METADATA_JSON.$.event_id` | Generic upstream event identifier. |
+| `artifact_id` | `MISSION_METADATA_JSON.$.artifact_id` | Referenced artifact identifier. |
+| `artifact_sha256` | `MISSION_METADATA_JSON.$.artifact_sha256` | Referenced artifact digest. |
+| `payload_sha256` | `MISSION_METADATA_JSON.$.payload_sha256` | Normalized or referenced payload digest. |
+| `source_gateway` | `MISSION_METADATA_JSON.$.source_gateway` | Gateway or adapter identifier. |
+| `source_system` | `MISSION_METADATA_JSON.$.source_system` | Source system identifier. |
 | `correlation_id` | `MISSION_METADATA_JSON.$.correlation_id` | Application or mission correlation identifier. |
 | `causation_id` | `MISSION_METADATA_JSON.$.causation_id` | Identifier of the event or command that caused the stored event. |
 | `mission_id` | `MISSION_METADATA_JSON.$.mission_id` | Mission or operational context identifier. |
 | `tasking_id` | `MISSION_METADATA_JSON.$.tasking_id` | Tasking identifier used by the producing system. |
 | `track_id` | `MISSION_METADATA_JSON.$.track_id` | Track or object identifier used by the producing system. |
+| `friendly_track_id` | `MISSION_METADATA_JSON.$.friendly_track_id` | Friendly-force tracking identifier, when supplied by an external adapter. |
+| `unit_reference` | `MISSION_METADATA_JSON.$.unit_reference` | Generic unit or asset reference. |
+| `object_id` | `MISSION_METADATA_JSON.$.object_id` | Generic object identifier. |
+| `object_type` | `MISSION_METADATA_JSON.$.object_type` | Generic object type. |
+| `object_version` | `MISSION_METADATA_JSON.$.object_version` | Generic object version. |
+| `relationship_id` | `MISSION_METADATA_JSON.$.relationship_id` | Generic relationship identifier. |
+| `collection_id` | `MISSION_METADATA_JSON.$.collection_id` | Media or collection identifier. |
+| `segment_id` | `MISSION_METADATA_JSON.$.segment_id` | Media segment identifier. |
+| `sensor_id` | `MISSION_METADATA_JSON.$.sensor_id` | Sensor identifier. |
+| `schema_profile` | `MISSION_METADATA_JSON.$.schema_profile` | Metadata or payload schema profile. |
+| `schema_version` | `MISSION_METADATA_JSON.$.schema_version` | Metadata or payload schema version. |
+| `presentation_timestamp` | `MISSION_METADATA_JSON.$.presentation_timestamp` | Media presentation timestamp. |
+| `event_time` | `MISSION_METADATA_JSON.$.event_time` | Upstream event timestamp. |
+| `receive_time` | `MISSION_METADATA_JSON.$.receive_time` | Gateway or adapter receive timestamp. |
 | `message_id` | configured `message_id` column | NATS message ID or configured idempotency message ID. |
 | `subject` | configured `subject` column | Exact NATS subject value stored by the sink. |
 

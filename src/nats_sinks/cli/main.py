@@ -587,8 +587,9 @@ def query_lineage(
         typer.Option(
             "--field",
             help=(
-                "Allow-listed lineage field: correlation_id, causation_id, mission_id, "
-                "tasking_id, track_id, message_id, or subject."
+                "Allow-listed lineage field such as event_id, correlation_id, "
+                "mission_id, track_id, artifact_id, object_id, source_system, "
+                "message_id, or subject."
             ),
         ),
     ],
