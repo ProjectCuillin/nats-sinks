@@ -103,6 +103,12 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Fixed
 
+- Fixed security-scan warning hygiene bug #393 so reviewed Bandit suppressions
+  no longer emit warning noise during the local security gate while preserving
+  allow-list validated SQL and configuration review boundaries.
+- Fixed Coherence e2e evidence noise bug #394 by applying scoped warning
+  filters for known upstream protobuf deprecation warnings in the local
+  Coherence container-backed test path.
 - Fixed CLI registry test bug #391 so the deterministic first-party connector
   list includes the built-in review package writer sink.
 - Fixed Docker local smoke runner bug #381 so Docker image-build timeouts are

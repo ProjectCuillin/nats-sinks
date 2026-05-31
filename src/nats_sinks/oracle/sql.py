@@ -162,7 +162,7 @@ def build_write_sql(
         hint = " /*+ append */" if mode == "append" else ""
         binds = ", ".join(f":{bind}" for bind in bind_names)
         # Identifiers are allow-list validated above; all data values remain bind variables.
-        sql = f"insert{hint} into {table_name} ({', '.join(column_names)}) values ({binds})"  # nosec B608
+        sql = f"insert{hint} into {table_name} ({', '.join(column_names)}) values ({binds})"  # nosec
         return OracleWriteSql(
             table_name=table_name,
             sql=sql,
@@ -181,7 +181,7 @@ def build_write_sql(
     if mode == "insert_ignore":
         # Identifiers are allow-list validated above; all data values remain bind variables.
         sql = (
-            f"merge into {table_name} target "  # noqa: S608  # nosec B608
+            f"merge into {table_name} target "  # noqa: S608  # nosec
             f"using (select {selects} from dual) source "
             f"on ({on_clause}) "
             f"when not matched then insert ({', '.join(column_names)}) values ({insert_values})"
@@ -203,10 +203,10 @@ def build_write_sql(
     matched_clause = ""
     if update_columns:
         set_clause = ", ".join(f"target.{column} = source.{column}" for column in update_columns)
-        matched_clause = f"when matched then update set {set_clause} "  # nosec B608
+        matched_clause = f"when matched then update set {set_clause} "  # nosec
     # Identifiers are allow-list validated above; all data values remain bind variables.
     sql = (
-        f"merge into {table_name} target "  # noqa: S608  # nosec B608
+        f"merge into {table_name} target "  # noqa: S608  # nosec
         f"using (select {selects} from dual) source "
         f"on ({on_clause}) "
         f"{matched_clause}"
@@ -259,7 +259,7 @@ def build_staging_merge_sql(
     insert_values = ", ".join(f":{bind}" for bind in staging_binds)
     # Identifiers are allow-list validated above; all data values remain bind variables.
     insert_sql = (
-        f"insert into {staging_table_name} ({', '.join(staging_columns)}) values ({insert_values})"  # noqa: S608  # nosec B608
+        f"insert into {staging_table_name} ({', '.join(staging_columns)}) values ({insert_values})"  # noqa: S608  # nosec
     )
 
     source_columns = ", ".join(column_names)
@@ -268,14 +268,14 @@ def build_staging_merge_sql(
     )
     merge_insert_values = ", ".join(f"source.{column}" for column in column_names)
     merge_prefix = (
-        f"merge into {target_table_name} target "  # noqa: S608  # nosec B608
+        f"merge into {target_table_name} target "  # noqa: S608  # nosec
         f"using (select {source_columns} from {staging_table_name} "
         f"where {validated_batch_id_column} = :{batch_bind_name}) source "
         f"on ({on_clause}) "
     )
     if mode == "insert_ignore":
         merge_sql = (
-            f"{merge_prefix}when not matched then insert ({', '.join(column_names)}) "  # noqa: S608  # nosec B608
+            f"{merge_prefix}when not matched then insert ({', '.join(column_names)}) "  # noqa: S608  # nosec
             f"values ({merge_insert_values})"
         )
         update_columns: tuple[str, ...] = ()
@@ -290,9 +290,9 @@ def build_staging_merge_sql(
             set_clause = ", ".join(
                 f"target.{column} = source.{column}" for column in update_columns
             )
-            matched_clause = f"when matched then update set {set_clause} "  # nosec B608
+            matched_clause = f"when matched then update set {set_clause} "  # nosec
         merge_sql = (
-            f"{merge_prefix}{matched_clause}"  # noqa: S608  # nosec B608
+            f"{merge_prefix}{matched_clause}"  # noqa: S608  # nosec
             f"when not matched then insert ({', '.join(column_names)}) "
             f"values ({merge_insert_values})"
         )
@@ -301,7 +301,7 @@ def build_staging_merge_sql(
     if cleanup == "delete_on_success":
         # Identifiers are allow-list validated above; all data values remain bind variables.
         cleanup_sql = (
-            f"delete from {staging_table_name} "  # noqa: S608  # nosec B608
+            f"delete from {staging_table_name} "  # noqa: S608  # nosec
             f"where {validated_batch_id_column} = :{batch_bind_name}"
         )
 

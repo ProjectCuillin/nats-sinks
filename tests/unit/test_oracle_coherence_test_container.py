@@ -298,6 +298,13 @@ def test_oracle_coherence_sink_e2e_sets_environment_for_pytest(
 
     kwargs = captured["kwargs"]
     assert isinstance(kwargs, dict)
+    args = captured["args"]
+    assert isinstance(args, tuple)
+    command = args[0]
+    assert isinstance(command, list)
+    assert "-W" in command
+    assert any("ScalarMapContainer" in item for item in command)
+    assert any("MessageMapContainer" in item for item in command)
     env = kwargs["env"]
     assert isinstance(env, dict)
     assert env["NATS_SINKS_COHERENCE_INTEGRATION"] == "1"
