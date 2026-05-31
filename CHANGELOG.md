@@ -33,6 +33,19 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   container suite includes Oracle MySQL Database alongside the Oracle NoSQL
   Database and Oracle Coherence Community Edition runners.
 
+### Changed
+
+- Changed first-party container assets for issue #374 to use Oracle Linux 9
+  slim FIPS as the required base image. The root `nats-sinks` image, Oracle
+  MySQL Database test container, Oracle Coherence Community Edition test
+  backend, HTTP NGINX FIPS test endpoint, and post-release PyPI validation
+  image now share the same FIPS base-image invariant, with tests and
+  documentation distinguishing first-party images from third-party service
+  images used only as external local test dependencies. Follow-up issue #375
+  tracks feasibility research for replacing retained third-party service
+  images with Oracle Linux 9 slim FIPS based local test services where
+  practical.
+
 ### Fixed
 
 - Fixed HTTP sink NGINX FIPS endpoint test bugs #345, #346, and #347 found

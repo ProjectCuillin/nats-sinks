@@ -29,7 +29,7 @@ The production container baseline has four goals:
 
 ```mermaid
 flowchart LR
-    Source[Repository source] --> Build[Oracle Linux slim image build]
+    Source[Repository source] --> Build[Oracle Linux 9 slim FIPS image build]
     Build --> Labels[OCI labels and version metadata]
     Build --> User[Non-root UID/GID 10001]
     Build --> Paths[Explicit writable mounts]
@@ -40,17 +40,18 @@ flowchart LR
 
 ## Image Construction Baseline
 
-The tracked `Dockerfile` uses Oracle's Oracle Linux 9 slim base image:
+The tracked `Dockerfile` uses Oracle's Oracle Linux 9 slim FIPS base image:
 
 ```text
-container-registry.oracle.com/os/oraclelinux:9-slim
+container-registry.oracle.com/os/oraclelinux:9-slim-fips
 ```
 
-The base image reference is intentionally Oracle-owned and Oracle-centric.
-Operators who require stronger reproducibility should pin the base image by
-digest in their controlled build pipeline or internal registry mirror. The
-project keeps the human-readable tag in the repository so local developers can
-build and inspect the image without a private mirror.
+The base image reference is intentionally Oracle-owned, Oracle-centric, and
+FIPS-capable. Operators who require stronger reproducibility should pin the
+base image by digest in their controlled build pipeline or internal registry
+mirror. The project keeps the human-readable tag in the repository so local
+developers can build and inspect the image without a private mirror. A FIPS
+base image is a hardening baseline, not an accreditation claim by itself.
 
 The image build:
 

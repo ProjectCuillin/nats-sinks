@@ -14,48 +14,47 @@ generated database passwords, or full raw logs from live systems.
 | Field | Value |
 | --- | --- |
 | Overall result | Pass |
-| Report generated | 2026-05-30 HTTP sink NGINX FIPS test endpoint validation for `v0.4.3` |
+| Report generated | 2026-05-31 Oracle Linux 9 slim FIPS first-party container base-image audit for `v0.4.3` |
 | Project version | `0.4.2` development tree for the next release |
 | Python version | 3.12.4 |
-| Git revision checked | Branch `issue-http-nginx-fips-test-container` with bug-fix branches `#345`, `#346`, and `#347`, to be merged back into `release-v0.4.3` |
-| Live NATS details | Environment-gated live tests skipped unless explicitly enabled |
-| Live Oracle Database details | Live-gated disconnected replay certification passed with local operator-provided Oracle integration settings; no connection details are recorded here |
-| Live Oracle MySQL details | Environment-gated live tests skipped unless explicitly enabled |
+| Git revision checked | Branch `issue-374-oracle-linux-fips-container-base-audit`, to be merged back into `release-v0.4.3` |
+| Live NATS details | Local Docker smoke test used a temporary NATS JetStream container; no service identifiers are recorded |
+| Live Oracle Database details | Environment-gated live tests skipped unless explicitly enabled |
+| Live Oracle MySQL details | Local Oracle MySQL test container smoke passed; generated credentials and identifiers are not recorded |
 | Live Oracle NoSQL details | Environment-gated live tests skipped unless explicitly enabled |
-| Live Oracle Coherence details | Environment-gated live tests skipped unless explicitly enabled |
+| Live Oracle Coherence details | Local Oracle Coherence Community Edition test backend smoke passed; generated identifiers are not recorded |
 | Live S3-compatible object storage details | Environment-gated live tests skipped unless explicitly enabled |
-| Container e2e details | HTTP sink NGINX FIPS endpoint, Oracle MySQL Database, Oracle NoSQL Database, and Oracle Coherence Community Edition container-backed checks passed locally |
+| Container e2e details | Root Docker smoke, Oracle MySQL container smoke, HTTP NGINX e2e, Oracle Coherence smoke, and PyPI artifact validation container checks passed locally |
 
-This refresh covers issue `#344`, which adds a local-only Oracle Linux 9 slim
-FIPS based NGINX endpoint for HTTP sink e2e validation. The validation builds
-the test image, runs it with loopback-only exposure and hardened Docker flags,
-sends fake events through the production `HttpSink`, and verifies captured
-request evidence for the HTTP envelope, subject, payload marker, route header,
-and idempotency key.
+This refresh covers issue `#374`, which audits first-party container assets and
+migrates repository-built images to Oracle Linux 9 slim FIPS. The root
+`nats-sinks` image, Oracle MySQL Database test container, Oracle Coherence
+Community Edition test backend, HTTP NGINX FIPS test endpoint, and
+post-release PyPI validation image now share the same first-party FIPS
+base-image invariant.
 
-Three managed bugs were found during validation and handled through the agreed
-bug workflow:
+The documentation also records the boundary for third-party service images
+that this repository uses as external local test dependencies, including the
+public NATS image, Oracle's Oracle NoSQL Database KVLite image, and the legacy
+developer Oracle Database Compose image. Those images are not rebuilt by this
+repository and must be reviewed separately before controlled-environment use.
+Follow-up issue `#375` tracks the feasibility review for replacing or
+retaining those external service images.
 
-- bug `#345` covered NGINX runtime directories missing after tmpfs mounts;
-- bug `#346` covered the HTTP e2e runner passing an unsupported helper
-  argument;
-- bug `#347` covered request evidence transfer from the container.
-
-All three bugs were reproduced, fixed with focused regressions, and included in
-this report. Their GitHub issues carry sanitized failing-test evidence and are
-ready for completion comments after the feature branch is merged.
+No unresolved code, documentation, packaging, or container validation defects
+were found during this pass.
 
 ## Core And Repository Validation
 
 | Check | Result |
 | --- | --- |
-| Ruff format | Pass, `297` files already formatted |
+| Ruff format | Pass, `301` files already formatted after one focused formatting update |
 | Ruff lint | Pass |
 | Mypy | Pass, no issues in `127` source files |
 | Version metadata consistency | Pass for `0.4.2` development metadata |
 | Dependency manifests | Pass, manifest files up to date |
-| Backlog metadata | Pass, `155` backlog items validated |
-| Bug report metadata | Pass, `101` bug reports validated |
+| Backlog metadata | Pass, `157` backlog items validated |
+| Bug report metadata | Pass, `102` bug reports validated |
 | PyPI-facing Markdown links | Pass |
 | Documentation builds | Pass for Read the Docs and GitHub Pages MkDocs builds |
 | Security checks | Pass; existing reviewed `nosec` warnings remained non-blocking |
@@ -69,15 +68,15 @@ warning about MkDocs 2.0. The repository checks remained passing.
 
 | Test Area | Command | Result |
 | --- | --- | --- |
-| Main repository test suite | `scripts/check.sh` | Pass, `1332 passed, 17 skipped` |
+| Focused container asset unit coverage | `python -m pytest tests/unit/test_docker_assets.py tests/unit/test_oracle_mysql_test_container.py tests/unit/test_oracle_coherence_test_container.py tests/unit/test_http_nginx_test_container.py tests/unit/test_pypi_release_container_validation.py -q` | Pass, `70 passed` |
+| Main repository test suite | `scripts/check.sh` | Pass, `1339 passed, 17 skipped` |
 | Commit, encryption, file, and Oracle sink subset | run by `scripts/check.sh` | Pass, `142 passed` |
 | Sink certification and example validation | `scripts/check-sinks.sh` through `scripts/check.sh` | Pass, `235 passed` plus configuration validation for file, Oracle Database, Oracle MySQL Database, Oracle NoSQL Database, Oracle Coherence Community Edition, fan-out, Foundry, Gotham, HTTP, and S3 examples |
-| Focused HTTP sink NGINX container e2e | `python scripts/run-http-sink-nginx-e2e.py --timeout-seconds 120` | Pass; the Oracle Linux 9 slim FIPS NGINX endpoint accepted fake HTTP sink events and exposed sanitized request evidence |
-| Container-backed sink e2e | `python scripts/run-container-e2e-suite.py --timeout-seconds 300` | Pass; HTTP sink NGINX FIPS endpoint, Oracle MySQL Database, Oracle NoSQL Database, and Oracle Coherence Community Edition container-backed checks passed |
-| Oracle Database disconnected replay | `NATS_SINKS_ORACLE_DISCONNECTED_REPLAY=1 python -m pytest -m integration tests/integration/test_oracle_sink.py -q -k disconnected` | Pass, `1 passed, 4 deselected` |
-| Focused disconnected replay unit coverage | `python -m pytest tests/unit/test_disconnected_spool_replay.py tests/unit/test_oracle_disconnected_replay_verification.py -q` | Pass, `3 passed` |
-| Focused HTTP container unit coverage | `python -m pytest tests/unit/test_http_nginx_test_container.py -q` | Pass, `15 passed` |
-| Focused static checks | `python -m ruff check ...` and `python -m ruff format --check ...` through `scripts/check.sh` | Pass |
+| Root local Docker smoke | `python scripts/run-docker-local-smoke.py --message-count 3` | Pass; the FIPS-based local image persisted `3` fake file-sink messages after NATS JetStream delivery |
+| Oracle MySQL container smoke | `python scripts/run-oracle-mysql-container-smoke.py --timeout-seconds 300` | Pass; the FIPS-based Oracle MySQL test container started, accepted one synthetic record, returned it, and cleaned up |
+| HTTP sink NGINX container e2e | `python scripts/run-http-sink-nginx-e2e.py --timeout-seconds 180 --message-count 3` | Pass; the Oracle Linux 9 slim FIPS NGINX endpoint accepted fake HTTP sink events and exposed sanitized request evidence |
+| Oracle Coherence container smoke | `python scripts/run-oracle-coherence-container-smoke.py --timeout-seconds 300` | Pass; the FIPS-based Oracle Coherence Community Edition test backend stored and returned one fake JSON key/value entry |
+| PyPI artifact validation container | `python scripts/run-pypi-release-container-validation.py --version latest --timeout-seconds 900` | Pass; the FIPS-based temporary validation image installed the latest public package, version `0.4.2`, from PyPI and ran artifact-level checks |
 
 The skipped tests are the existing environment-gated live NATS, Oracle
 Database, Oracle MySQL, Oracle NoSQL Database, Oracle Coherence Community
@@ -85,70 +84,36 @@ Edition, S3-compatible object storage, and push-consumer integration tests.
 They require explicit operator-provided services or environment flags and were
 not implicitly run by the default release-preparation check.
 
-The Oracle Coherence container-backed e2e run emitted two Python 3.14 protobuf
-deprecation warnings from the optional Coherence client dependency. The test
-passed and no project code defect was found.
+## Container Base-Image Evidence
 
-## HTTP NGINX Container Evidence
-
-| Component | Evidence |
+| First-Party Asset | Evidence |
 | --- | --- |
-| Dockerfile | Uses `container-registry.oracle.com/os/oraclelinux:9-slim-fips`, installs NGINX and Python, runs as UID/GID `10001`, and exposes only port `8080` inside the container |
-| NGINX configuration | Serves `/health`, proxies `/nats-sink` to a loopback capture helper, returns `404` for other paths, and places all temp paths under tmpfs-backed `/tmp/nginx` |
-| Runner hardening | Uses fixed subprocess argument lists, loopback port binding, read-only root, dropped Linux capabilities, `no-new-privileges`, tmpfs-backed writable paths, and cleanup by default |
-| HTTP sink verification | Sends fake events through the production `HttpSink`, then validates request method, path, schema, subject, payload marker, route header, and idempotency key |
-| Full container suite | Runs the HTTP endpoint together with Oracle MySQL Database, Oracle NoSQL Database, and Oracle Coherence Community Edition container-backed e2e checks |
+| Root `Dockerfile` | Uses `container-registry.oracle.com/os/oraclelinux:9-slim-fips`, runs as UID/GID `10001`, declares no image-level healthcheck, and keeps runtime paths mountable |
+| Oracle MySQL test container | Uses `container-registry.oracle.com/os/oraclelinux:9-slim-fips`, installs Oracle MySQL Community Server from Oracle package repositories, and keeps generated test credentials outside the image |
+| Oracle Coherence test backend | Uses `container-registry.oracle.com/os/oraclelinux:9-slim-fips` for both build and runtime stages through the shared `ORACLE_LINUX_BASE_IMAGE` argument |
+| HTTP NGINX test endpoint | Already used `container-registry.oracle.com/os/oraclelinux:9-slim-fips`; the invariant remains covered by focused unit and live e2e checks |
+| PyPI artifact validation image | Renders a temporary Dockerfile from `container-registry.oracle.com/os/oraclelinux:9-slim-fips` and removes the temporary image/container by default |
 
-All payloads are synthetic. No live subjects, credentials, generated database
+All test data is synthetic. No live subjects, credentials, generated database
 passwords, private endpoints, wallet paths, certificate material, or container
 identifiers are retained in this report.
-
-## Issues Found During Validation
-
-Managed bug `#345` was found during the first live HTTP endpoint run:
-
-- the failing evidence showed NGINX could not create tmpfs-backed runtime
-  directories under the read-only-root run policy;
-- the entrypoint now recreates all runtime directories before starting NGINX;
-- NGINX temp paths now point under `/tmp/nginx`;
-- the focused regression and live HTTP endpoint e2e test passed after the fix.
-
-Managed bug `#346` was found after the endpoint started:
-
-- the failing evidence showed the runner passed an unsupported
-  `consumer_sequence` keyword to the shared `certification_envelope` helper;
-- the runner now uses only supported helper arguments;
-- a focused unit test exercises message construction through a fake `HttpSink`;
-- the focused regression and live HTTP endpoint e2e test passed after the fix.
-
-Managed bug `#347` was found during request evidence transfer:
-
-- the failing evidence showed direct file copy from the container could miss a
-  tmpfs-backed request evidence file on the local Docker engine;
-- the runner now uses bounded, shell-free `docker exec cat` evidence transfer
-  with a short retry loop;
-- a focused unit test covers transient evidence-readiness behavior;
-- the focused regression and live HTTP endpoint e2e test passed after the fix.
-
-No unresolved code, packaging, documentation, sink, or container-backed e2e
-defects remain from this validation pass.
 
 ## Documentation Evidence
 
 The following release-facing documentation was updated or validated:
 
-- [Disconnected Spool Replay Testing](disconnected-spool-replay-testing.md)
+- [Production Container Hardening](container-hardening.md)
+- [Local Docker Image And NATS Test Stack](docker.md)
+- [Oracle MySQL Test Database Container](oracle-mysql-test-container.md)
+- [Oracle Coherence Community Edition Test Backend](oracle-coherence-test-container.md)
+- [Oracle NoSQL Database Test Backend](oracle-nosql-test-container.md)
 - [Testing](testing.md)
-- [HTTP Sink NGINX FIPS Test Endpoint](http-nginx-test-container.md)
-- [HTTP Sink](http-sink.md)
-- [Local Docker Stack](docker.md)
-- [Edge Spool Sink](spool-sink.md)
-- [Documentation Home](index.md)
-- [Configuration](configuration.md)
+- [Publishing](publishing.md)
+- [Release Process](release.md)
+- [Operations](operations.md)
+- [Security](security.md)
+- [Available Today](available-today.md)
 - [Oracle MySQL Sink](mysql-sink.md)
-- [Oracle NoSQL Database Sink](oracle-nosql-sink.md)
-- [Oracle Coherence Community Edition Sink](coherence-sink.md)
+- [Project Index](index.md)
 
-The changelog, backlog metadata, bug metadata, latest test report, package
-artifacts, SBOM, and checksum evidence were refreshed or validated for this
-`v0.4.3` development branch.
+The changelog records the issue `#374` hardening change under `Unreleased`.

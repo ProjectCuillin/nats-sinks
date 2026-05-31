@@ -75,7 +75,7 @@ python scripts/run-pypi-release-container-validation.py \
 ```
 
 The script builds a temporary validation image from
-`container-registry.oracle.com/os/oraclelinux:9-slim`, installs `nats-sinks`
+`container-registry.oracle.com/os/oraclelinux:9-slim-fips`, installs `nats-sinks`
 from PyPI inside that container, verifies that `nats_sinks` imports from the
 container virtual environment, and runs artifact-level smoke checks for CLI
 startup, version reporting, public Python imports, configuration validation,

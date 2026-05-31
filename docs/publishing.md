@@ -391,7 +391,7 @@ python scripts/run-pypi-release-container-validation.py --version 0.4.1
 Use the package version without the leading `v` when checking the PyPI
 artifact. Git tags use `v0.4.1`; PyPI package versions use `0.4.1`.
 
-The script starts from an Oracle Linux 9 slim validation image, installs
+The script starts from an Oracle Linux 9 slim FIPS validation image, installs
 `nats-sinks` from PyPI, verifies that the local checkout is not imported, and
 runs artifact-level smoke checks for CLI help, version reporting, Python
 imports, configuration validation, FileSink behavior, metrics CLI behavior,

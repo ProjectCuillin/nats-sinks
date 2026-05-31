@@ -8,8 +8,8 @@ sink.
 This stack is intentionally a local testing workflow. It is useful for
 validating the CLI, JSON configuration, NATS connectivity, pull-consumer
 behavior, and file-sink output without installing `nats-sink` directly on the
-host. The image is built from Oracle Linux 9 slim so the local container path
-remains aligned with Oracle-centric Linux and OCI deployment expectations,
+host. The image is built from Oracle Linux 9 slim FIPS so the local container
+path remains aligned with Oracle-centric Linux and OCI deployment expectations,
 while still keeping the image small and easy to rebuild.
 
 The same Dockerfile now carries a production hardening baseline: non-root
@@ -29,6 +29,23 @@ The local stack contains two services:
 The sink configuration is stored in
 `examples/docker-local/config.json`. It subscribes to `orders.*`, uses the
 `ORDERS` stream, and writes JSON records to a mounted directory.
+
+## First-Party And Third-Party Image Boundary
+
+First-party images built by this repository use
+`container-registry.oracle.com/os/oraclelinux:9-slim-fips` as their Oracle
+Linux base image. This covers the root `nats-sinks` image, the Oracle MySQL
+Database test container, the Oracle Coherence Community Edition test backend,
+the HTTP NGINX FIPS test endpoint, and the local post-release PyPI validation
+image.
+
+Some local examples still start third-party service images as external test
+dependencies. The NATS JetStream examples use the public `nats` image, the
+Oracle NoSQL Database helper wraps Oracle's documented `ghcr.io/oracle/nosql`
+KVLite image, and the legacy Oracle Database Compose example uses a developer
+Oracle Database image for ad hoc local labs. Those service images are not
+rebuilt by this repository and should be reviewed separately before use in a
+controlled environment.
 
 ```mermaid
 flowchart LR
@@ -86,7 +103,7 @@ developer machine.
 ## Post-Release PyPI Artifact Container
 
 The project also includes a local post-release validation script that builds a
-temporary Oracle Linux 9 slim based container and installs the public PyPI
+temporary Oracle Linux 9 slim FIPS based container and installs the public PyPI
 artifact inside it:
 
 ```bash
@@ -116,11 +133,11 @@ backend for future sink certification:
 python scripts/run-oracle-coherence-container-smoke.py
 ```
 
-The smoke runner builds a small Oracle Linux 9 slim based test image, resolves
-the explicit Oracle Coherence Community Edition runtime modules during build,
-starts a short-lived container with a random loopback port, verifies one full
-fake event JSON object as a key/value entry through the Coherence Python
-client, and removes the container by default.
+The smoke runner builds a small Oracle Linux 9 slim FIPS based test image,
+resolves the explicit Oracle Coherence Community Edition runtime modules
+during build, starts a short-lived container with a random loopback port,
+verifies one full fake event JSON object as a key/value entry through the
+Coherence Python client, and removes the container by default.
 
 Install the optional client in an isolated local virtual environment before
 running the live smoke test:
@@ -255,10 +272,10 @@ messages, waits for output, and selects non-conflicting ports automatically.
 
 ## Image Behavior
 
-The `Dockerfile` builds from Oracle's Oracle Linux 9 slim base image:
+The `Dockerfile` builds from Oracle's Oracle Linux 9 slim FIPS base image:
 
 ```text
-container-registry.oracle.com/os/oraclelinux:9-slim
+container-registry.oracle.com/os/oraclelinux:9-slim-fips
 ```
 
 During the image build, Python 3.11 and `pip` are installed from Oracle Linux
@@ -290,10 +307,9 @@ nats-sink run /etc/nats-sinks/config.json
 The image does not contain Oracle wallets, NATS credentials, certificates,
 payload examples from private environments, or other deployment secrets.
 
-The Docker Hub `oraclelinux:9-slim` official image is also available, but the
-project Dockerfile uses the Oracle Container Registry reference so the default
-image source is explicit and Oracle-owned. Operators may still mirror or pin
-the base image by digest in their own controlled build pipeline.
+The project Dockerfile uses the Oracle Container Registry reference so the
+default image source is explicit and Oracle-owned. Operators may still mirror
+or pin the base image by digest in their own controlled build pipeline.
 
 ## Configuration Used By The Example
 
@@ -364,7 +380,7 @@ valid JSON remains JSON and non-JSON payloads are wrapped in a JSON envelope.
 
 The local image follows useful baseline practices:
 
-- It is based on Oracle Linux 9 slim.
+- It is based on Oracle Linux 9 slim FIPS.
 - It runs as non-root UID/GID `10001`.
 - It does not bake secrets into the image.
 - It expects configuration to be mounted read-only.
@@ -435,9 +451,10 @@ Oracle MySQL container smoke test passed with one verified test record.
 ```
 
 The smoke runner builds `examples/oracle-mysql-test/Dockerfile`, starts a
-short-lived Oracle MySQL container based on Oracle Linux 9 slim, generates fresh
-random credentials, exposes the database only on a random loopback port, and
-removes the container, Docker volume, and generated secret files by default.
+short-lived Oracle MySQL container based on Oracle Linux 9 slim FIPS, generates
+fresh random credentials, exposes the database only on a random loopback port,
+and removes the container, Docker volume, and generated secret files by
+default.
 
 For full details, see
 [Oracle MySQL Test Container](oracle-mysql-test-container.md).

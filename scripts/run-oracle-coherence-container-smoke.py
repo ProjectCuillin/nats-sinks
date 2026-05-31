@@ -4,7 +4,7 @@
 """Build and smoke-test the Oracle Coherence Community Edition test backend.
 
 The script is intentionally test-only. It starts a fresh short-lived Oracle
-Coherence Community Edition container built on Oracle Linux 9 slim, waits for
+Coherence Community Edition container built on Oracle Linux 9 slim FIPS, waits for
 the local gRPC endpoint, writes one complete fake event JSON object as the
 value of a key/value entry, reads it back, and removes the container by
 default.
@@ -35,7 +35,7 @@ MAX_TIMEOUT_SECONDS = 900
 FAILED_OUTPUT_TAIL_CHARS = 4000
 CACHE_NAME_MAX_LENGTH = 64
 CACHE_NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
-ORACLE_LINUX_BASE_IMAGE = "container-registry.oracle.com/os/oraclelinux:9-slim"
+ORACLE_LINUX_BASE_IMAGE = "container-registry.oracle.com/os/oraclelinux:9-slim-fips"
 ORACLE_COHERENCE_CE_VERSION = "25.03.1"
 
 os.environ.setdefault("GRPC_VERBOSITY", "ERROR")

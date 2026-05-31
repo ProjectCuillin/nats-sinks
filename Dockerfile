@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Johan Louwers <louwersj@gmail.com>
 
-FROM container-registry.oracle.com/os/oraclelinux:9-slim
+FROM container-registry.oracle.com/os/oraclelinux:9-slim-fips
 
 ARG NATS_SINKS_EXTRAS=""
 ARG NATS_SINKS_VERSION="0.0.0+local"
@@ -18,7 +18,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TMPDIR=/tmp
 
 LABEL org.opencontainers.image.title="nats-sinks" \
-      org.opencontainers.image.description="Oracle Linux slim based nats-sinks JetStream sink runner image with non-root runtime defaults." \
+      org.opencontainers.image.description="Oracle Linux 9 slim FIPS based nats-sinks JetStream sink runner image with non-root runtime defaults." \
       org.opencontainers.image.source="https://github.com/ProjectCuillin/nats-sinks" \
       org.opencontainers.image.url="https://github.com/ProjectCuillin/nats-sinks" \
       org.opencontainers.image.documentation="https://nats-sinks.readthedocs.io/en/latest/container-hardening/" \
@@ -27,7 +27,7 @@ LABEL org.opencontainers.image.title="nats-sinks" \
       org.opencontainers.image.version="${NATS_SINKS_VERSION}" \
       org.opencontainers.image.revision="${NATS_SINKS_REVISION}" \
       org.opencontainers.image.created="${NATS_SINKS_CREATED}" \
-      org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim"
+      org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim-fips"
 
 WORKDIR /opt/nats-sinks
 

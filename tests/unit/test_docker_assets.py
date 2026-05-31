@@ -35,8 +35,34 @@ def _load_smoke_script() -> ModuleType:
     return module
 
 
-def test_dockerfile_uses_oracle_linux_slim_base_image() -> None:
-    """The local image should stay aligned with the Oracle Linux base-image policy."""
+FIPS_BASE_IMAGE = "container-registry.oracle.com/os/oraclelinux:9-slim-fips"
+
+
+def test_first_party_dockerfiles_use_oracle_linux_9_slim_fips_base() -> None:
+    """First-party images should stay on the reviewed Oracle Linux FIPS base."""
+
+    dockerfiles = (
+        REPO_ROOT / "Dockerfile",
+        REPO_ROOT / "examples" / "oracle-mysql-test" / "Dockerfile",
+        REPO_ROOT / "examples" / "oracle-coherence-ce-test" / "Dockerfile",
+        REPO_ROOT / "examples" / "http-nginx-fips-test" / "Dockerfile",
+    )
+
+    for dockerfile_path in dockerfiles:
+        dockerfile = dockerfile_path.read_text(encoding="utf-8")
+        from_lines = [
+            line.strip() for line in dockerfile.splitlines() if line.strip().startswith("FROM ")
+        ]
+        assert FIPS_BASE_IMAGE in dockerfile
+        assert 'oraclelinux:9-slim"' not in dockerfile
+        assert (
+            f"FROM {FIPS_BASE_IMAGE}" in from_lines
+            or ('ARG ORACLE_LINUX_BASE_IMAGE="' + FIPS_BASE_IMAGE + '"') in dockerfile
+        )
+
+
+def test_dockerfile_uses_oracle_linux_slim_fips_base_image() -> None:
+    """The local image should stay aligned with the Oracle Linux FIPS policy."""
 
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     from_lines = [
@@ -44,7 +70,7 @@ def test_dockerfile_uses_oracle_linux_slim_base_image() -> None:
     ]
 
     assert "SPDX-License-Identifier: Apache-2.0" in dockerfile
-    assert from_lines == ["FROM container-registry.oracle.com/os/oraclelinux:9-slim"]
+    assert from_lines == [f"FROM {FIPS_BASE_IMAGE}"]
     assert "python:3.12-slim" not in dockerfile
     assert "debian:" not in dockerfile
     assert "ubuntu:" not in dockerfile
@@ -73,7 +99,7 @@ def test_dockerfile_declares_hardening_runtime_invariants() -> None:
     assert "org.opencontainers.image.revision" in dockerfile
     assert "org.opencontainers.image.created" in dockerfile
     assert (
-        'org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim"'
+        'org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim-fips"'
         in dockerfile
     )
     assert "PIP_NO_CACHE_DIR=1" in dockerfile
@@ -81,6 +107,20 @@ def test_dockerfile_declares_hardening_runtime_invariants() -> None:
     assert "chmod -R go-w /opt/nats-sinks" in dockerfile
     assert "STOPSIGNAL SIGTERM" in dockerfile
     assert "HEALTHCHECK NONE" in dockerfile
+
+
+def test_docker_documentation_declares_third_party_image_boundary() -> None:
+    """Docs should distinguish first-party FIPS images from external services."""
+
+    docker_docs = (REPO_ROOT / "docs" / "docker.md").read_text(encoding="utf-8")
+
+    assert FIPS_BASE_IMAGE in docker_docs
+    assert "third-party service images" in docker_docs
+    assert "external test" in docker_docs
+    assert "public `nats` image" in docker_docs
+    assert "`ghcr.io/oracle/nosql`" in docker_docs
+    assert "developer" in docker_docs
+    assert "Oracle Database image" in docker_docs
 
 
 def test_dockerignore_excludes_private_and_generated_paths() -> None:

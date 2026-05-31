@@ -5,9 +5,9 @@ asset for the Oracle MySQL sink. It gives maintainers a repeatable,
 short-lived Oracle MySQL database backend for connector certification and
 regression testing. It is not a production database image.
 
-The image is built from Oracle Linux 9 slim and installs Oracle MySQL Community
-Server from Oracle package repositories. As of 2026-05-25, the selected
-reference version is Oracle MySQL 9.7.0 LTS, following Oracle's published
+The image is built from Oracle Linux 9 slim FIPS and installs Oracle MySQL
+Community Server from Oracle package repositories. As of 2026-05-25, the
+selected reference version is Oracle MySQL 9.7.0 LTS, following Oracle's published
 availability announcement for Oracle MySQL 9.7.0 LTS:
 [Oracle MySQL 9.7.0 LTS is now available](https://blogs.oracle.com/mysql/mysql-9-7-0-lts-is-now-available-expanded-community-capabilities-and-dynamic-data-masking-for-enterprise).
 
@@ -22,7 +22,7 @@ assumptions.
 The feature adds:
 
 - `examples/oracle-mysql-test/Dockerfile`, a test-only Oracle MySQL database
-  image based on `container-registry.oracle.com/os/oraclelinux:9-slim`;
+  image based on `container-registry.oracle.com/os/oraclelinux:9-slim-fips`;
 - `examples/oracle-mysql-test/entrypoint.sh`, a bootstrap entrypoint that
   initializes a fresh database directory and creates a local test account from
   generated secret files;
@@ -40,7 +40,7 @@ It is a disposable database target used by `MySqlSink` tests.
 ```mermaid
 flowchart LR
     Dev[Developer or release engineer] --> Runner[Smoke runner]
-    Runner --> Build[Build Oracle Linux 9 slim image]
+    Runner --> Build[Build Oracle Linux 9 slim FIPS image]
     Build --> Start[Start short-lived Oracle MySQL container]
     Start --> Ready[Wait for Oracle MySQL readiness]
     Ready --> SQL[Create table, insert row, read row]
@@ -63,7 +63,7 @@ sink certification suite start a clean database target for every run.
 
 | Path | Purpose |
 | --- | --- |
-| `examples/oracle-mysql-test/Dockerfile` | Builds the Oracle MySQL test database image from Oracle Linux 9 slim. |
+| `examples/oracle-mysql-test/Dockerfile` | Builds the Oracle MySQL test database image from Oracle Linux 9 slim FIPS. |
 | `examples/oracle-mysql-test/entrypoint.sh` | Initializes the data directory, creates the test database and user, and starts Oracle MySQL. |
 | `scripts/run-oracle-mysql-container-smoke.py` | Builds, runs, verifies, and cleans up the local Oracle MySQL test container. |
 | `scripts/run-mysql-sink-e2e.py` | Runs the Oracle MySQL sink e2e test against a fresh short-lived container. |
@@ -113,7 +113,7 @@ sequenceDiagram
     participant M as Oracle MySQL server
 
     S->>S: Generate root and app passwords
-    S->>D: Build image from Oracle Linux 9 slim
+    S->>D: Build image from Oracle Linux 9 slim FIPS
     S->>D: Start container with random name and port
     D->>C: Mount generated secret files read-only
     C->>M: Initialize data directory
@@ -143,7 +143,7 @@ Expected output:
 
 These tests cover:
 
-- Oracle Linux 9 slim as the only base image;
+- Oracle Linux 9 slim FIPS as the only base image;
 - explicit Oracle MySQL 9.7.0 version declaration;
 - Oracle package repository configuration;
 - generated password length and character set;
@@ -264,7 +264,7 @@ future sink behavior.
 
 | Area | Verified Today |
 | --- | --- |
-| Image build | The image builds from Oracle Linux 9 slim and installs Oracle MySQL packages. |
+| Image build | The image builds from Oracle Linux 9 slim FIPS and installs Oracle MySQL packages. |
 | Startup | A new Oracle MySQL data directory can be initialized in a fresh container. |
 | Credentials | Generated test credentials can authenticate as the test user. |
 | DDL | The test account can create a dedicated table in the test database. |

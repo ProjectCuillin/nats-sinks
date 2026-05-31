@@ -134,7 +134,7 @@ The current release provides the following production-ready foundation:
   labels, SBOM and vulnerability-scanning expectations, and careful defence
   accreditation caveats.
 - [Oracle MySQL test database container](oracle-mysql-test-container.md), a
-  local Oracle Linux 9 slim and Oracle MySQL 9.7.0 LTS test target for Oracle
+  local Oracle Linux 9 slim FIPS and Oracle MySQL 9.7.0 LTS test target for Oracle
   MySQL sink development and e2e testing, with random per-run credentials,
   loopback-only exposure, cleanup by default, and deterministic unit tests.
 - `nats_sinks.oracle.OracleSink`, a production Oracle Database sink with

@@ -89,8 +89,8 @@ sh run-local-mvp-demo.sh
 ```
 
 The helper clones the public repository into a temporary local demo directory,
-creates an isolated Python environment, builds the Oracle Linux slim based
-local image, starts a temporary NATS JetStream container, publishes demo
+creates an isolated Python environment, builds the Oracle Linux 9 slim FIPS
+based local image, starts a temporary NATS JetStream container, publishes demo
 messages, runs `nats-sink`, and leaves the demo stack running by default so you
 can inspect the generated file-sink output.
 

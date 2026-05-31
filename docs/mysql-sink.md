@@ -435,8 +435,8 @@ nats-sink validate examples/oracle-mysql-basic/config.json
 ```
 
 The repository includes a short-lived Oracle MySQL test database container
-based on Oracle Linux 9 slim. Use it to run the sink e2e test without keeping
-long-lived local database credentials:
+based on Oracle Linux 9 slim FIPS. Use it to run the sink e2e test without
+keeping long-lived local database credentials:
 
 ```bash
 python scripts/run-mysql-sink-e2e.py

@@ -59,8 +59,8 @@ def test_argument_validation_rejects_unsafe_versions_and_extras(tmp_path: Path) 
         module.validate_args(args)
 
 
-def test_generated_dockerfile_uses_oracle_linux_slim_base_image() -> None:
-    """The post-release validation image should use only the approved Oracle base."""
+def test_generated_dockerfile_uses_oracle_linux_slim_fips_base_image() -> None:
+    """The post-release validation image should use only the approved Oracle FIPS base."""
 
     module = _load_script()
     dockerfile = module.render_dockerfile()
@@ -68,7 +68,7 @@ def test_generated_dockerfile_uses_oracle_linux_slim_base_image() -> None:
         line.strip() for line in dockerfile.splitlines() if line.strip().startswith("FROM ")
     ]
 
-    assert from_lines == ["FROM container-registry.oracle.com/os/oraclelinux:9-slim"]
+    assert from_lines == ["FROM container-registry.oracle.com/os/oraclelinux:9-slim-fips"]
     assert "SPDX-License-Identifier: Apache-2.0" in dockerfile
     assert "python3.11" in dockerfile
     assert "USER 10001:10001" in dockerfile
