@@ -770,6 +770,8 @@ production.
 The examples directory includes JSON-formatted Compose files. For the current
 local Docker image and NATS JetStream smoke-test stack, see
 [Local Docker Stack](docker.md).
+For the external service-image boundary in local examples, see
+[Third-Party Test Service Image Review](third-party-service-images.md).
 
 ```bash
 python scripts/run-docker-local-smoke.py

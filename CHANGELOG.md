@@ -45,6 +45,12 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   tracks feasibility research for replacing retained third-party service
   images with Oracle Linux 9 slim FIPS based local test services where
   practical.
+- Documented the third-party local service-image review for issue #375. The
+  new inventory records decisions for the public NATS JetStream image, Oracle's
+  Oracle NoSQL Database KVLite image, and the legacy developer Oracle Database
+  Compose image, creates follow-up issue #379 for a first-party Oracle Linux 9
+  slim FIPS NATS JetStream test-service image, and points Oracle Database
+  compatibility work to issue #377.
 
 ### Fixed
 

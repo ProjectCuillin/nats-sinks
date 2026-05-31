@@ -84,6 +84,7 @@ nav:
       - Operations: operations.md
       - Local Docker Stack: docker.md
       - Production Container Hardening: container-hardening.md
+      - Third-Party Test Service Image Review: third-party-service-images.md
       - Service Deployment: service-deployment.md
       - Kubernetes Deployment: kubernetes.md
   - Security And Supply Chain:

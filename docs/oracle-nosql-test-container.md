@@ -16,8 +16,11 @@ Oracle documents this container path for developer testing with a KVLite store
 and HTTP proxy. The nats-sinks helper wraps that official image instead of
 building a custom image. That means there is no repository-local Dockerfile for
 this backend and no local claim about the image's base operating-system layer.
-If a future custom image becomes necessary, it must prefer Oracle Linux 9 slim
-FIPS where technically feasible and document any exception.
+The third-party service-image review keeps this as a retained external Oracle
+developer dependency for now. If a future custom image becomes necessary, it
+must prefer Oracle Linux 9 slim FIPS where technically feasible and document
+any exception. See
+[Third-Party Test Service Image Review](third-party-service-images.md).
 
 ## Security Boundary
 
