@@ -143,6 +143,222 @@ def test_mission_metadata_allowed_profiles_fail_closed() -> None:
         )
 
 
+def test_mission_metadata_profile_registry_accepts_operator_defined_header() -> None:
+    config = MissionMetadataConfig.model_validate(
+        {
+            "enabled": True,
+            "allowed_profiles": ["business-event-v1"],
+            "profiles": [
+                {
+                    "name": "business-event-v1",
+                    "version": 1,
+                    "unknown_fields": "forbid",
+                    "required_fields": [
+                        {"name": "event_id", "type": "string", "max_length": 32},
+                        {
+                            "name": "event_type",
+                            "type": "string",
+                            "enum": ["created", "updated"],
+                        },
+                    ],
+                    "optional_fields": [
+                        {"name": "amount", "type": "number"},
+                        {"name": "attributes", "type": "object", "max_depth": 1},
+                    ],
+                }
+            ],
+        }
+    )
+
+    envelope = envelope_from_nats_message(
+        HeaderRawMessage(
+            _metadata_header(
+                {
+                    "profile": "business-event-v1",
+                    "profile_version": 1,
+                    "event_id": "evt-1001",
+                    "event_type": "created",
+                    "amount": 12.5,
+                    "attributes": {"source": "demo"},
+                }
+            )
+        ),
+        mission_metadata=config,
+    )
+
+    assert envelope.mission_metadata_for_json_storage()["event_id"] == "evt-1001"
+
+
+@pytest.mark.parametrize(
+    ("metadata", "match"),
+    [
+        (
+            {
+                "profile": "business-event-v1",
+                "profile_version": 1,
+                "event_type": "created",
+            },
+            "event_id",
+        ),
+        (
+            {
+                "profile": "business-event-v1",
+                "profile_version": 1,
+                "event_id": "evt-1001",
+                "event_type": "deleted",
+            },
+            "enum",
+        ),
+        (
+            {
+                "profile": "business-event-v1",
+                "profile_version": 1,
+                "event_id": "evt-1001",
+                "event_type": "created",
+                "unexpected": "blocked",
+            },
+            "not allowed",
+        ),
+        (
+            {
+                "profile": "business-event-v1",
+                "profile_version": 2,
+                "event_id": "evt-1001",
+                "event_type": "created",
+            },
+            "profile_version",
+        ),
+    ],
+)
+def test_mission_metadata_profile_registry_rejects_invalid_header(
+    metadata: dict[str, object],
+    match: str,
+) -> None:
+    config = MissionMetadataConfig.model_validate(
+        {
+            "enabled": True,
+            "allowed_profiles": ["business-event-v1"],
+            "profiles": [
+                {
+                    "name": "business-event-v1",
+                    "version": 1,
+                    "unknown_fields": "forbid",
+                    "required_fields": [
+                        {"name": "event_id", "type": "string"},
+                        {
+                            "name": "event_type",
+                            "type": "string",
+                            "enum": ["created", "updated"],
+                        },
+                    ],
+                }
+            ],
+        }
+    )
+
+    with pytest.raises(ValidationError, match=match):
+        envelope_from_nats_message(
+            HeaderRawMessage(_metadata_header(metadata)),
+            mission_metadata=config,
+        )
+
+
+def test_mission_metadata_profile_registry_can_allow_unknown_fields() -> None:
+    config = MissionMetadataConfig.model_validate(
+        {
+            "enabled": True,
+            "profiles": [
+                {
+                    "name": "observability-event-v1",
+                    "required_fields": [{"name": "event_id", "type": "string"}],
+                    "unknown_fields": "allow",
+                }
+            ],
+        }
+    )
+
+    envelope = envelope_from_nats_message(
+        HeaderRawMessage(
+            _metadata_header(
+                {
+                    "profile": "observability-event-v1",
+                    "event_id": "obs-1001",
+                    "pipeline": "collector",
+                }
+            )
+        ),
+        mission_metadata=config,
+    )
+
+    assert envelope.mission_metadata_for_json_storage()["pipeline"] == "collector"
+
+
+def test_mission_metadata_profile_registry_rejects_nested_object_over_limit() -> None:
+    config = MissionMetadataConfig.model_validate(
+        {
+            "enabled": True,
+            "profiles": [
+                {
+                    "name": "media-event-v1",
+                    "required_fields": [
+                        {"name": "event_id", "type": "string"},
+                        {"name": "details", "type": "object", "max_depth": 1},
+                    ],
+                }
+            ],
+        }
+    )
+
+    with pytest.raises(ValidationError, match="nesting depth"):
+        envelope_from_nats_message(
+            HeaderRawMessage(
+                _metadata_header(
+                    {
+                        "profile": "media-event-v1",
+                        "event_id": "media-1001",
+                        "details": {"outer": {"inner": "too-deep"}},
+                    }
+                )
+            ),
+            mission_metadata=config,
+        )
+
+
+def test_mission_metadata_profile_registry_validates_defaults_and_rules() -> None:
+    with pytest.raises(PydanticValidationError, match="event_id"):
+        MissionMetadataConfig.model_validate(
+            {
+                "enabled": True,
+                "profiles": [
+                    {
+                        "name": "required-event-v1",
+                        "required_fields": [{"name": "event_id", "type": "string"}],
+                    }
+                ],
+                "default": {"profile": "required-event-v1"},
+            }
+        )
+
+    with pytest.raises(PydanticValidationError, match="event_id"):
+        MissionMetadataConfig.model_validate(
+            {
+                "enabled": True,
+                "profiles": [
+                    {
+                        "name": "required-event-v1",
+                        "required_fields": [{"name": "event_id", "type": "string"}],
+                    }
+                ],
+                "rules": [
+                    {
+                        "subject": "mission.>",
+                        "metadata": {"profile": "required-event-v1"},
+                    }
+                ],
+            }
+        )
+
+
 @pytest.mark.parametrize(
     "raw_header",
     [
@@ -189,8 +405,18 @@ def test_mission_metadata_config_loads_from_json(tmp_path: Path) -> None:
                 "mission_metadata": {
                     "enabled": True,
                     "allowed_profiles": ["mission-event-v1"],
+                    "profiles": [
+                        {
+                            "name": "mission-event-v1",
+                            "required_fields": [
+                                {"name": "profile_version", "type": "integer"},
+                                {"name": "mission_id", "type": "string"},
+                            ],
+                        }
+                    ],
                     "default": {
                         "profile": "mission-event-v1",
+                        "profile_version": 1,
                         "mission_id": "M-DEFAULT",
                     },
                 },
@@ -208,6 +434,7 @@ def test_mission_metadata_config_loads_from_json(tmp_path: Path) -> None:
     assert config.mission_metadata.enabled is True
     assert config.mission_metadata.allowed_profiles == ("mission-event-v1",)
     assert config.mission_metadata.default["mission_id"] == "M-DEFAULT"
+    assert config.mission_metadata.profiles[0].name == "mission-event-v1"
 
 
 def test_mission_metadata_config_rejects_unknown_profile_default() -> None:

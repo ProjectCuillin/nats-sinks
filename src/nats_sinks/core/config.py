@@ -26,6 +26,7 @@ import base64
 import binascii
 import copy
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -58,6 +59,21 @@ from nats_sinks.core.message_metadata import (
     contains_ascii_control_characters,
     normalise_labels_value,
     normalise_metadata_value,
+)
+from nats_sinks.core.metadata_profiles import (
+    MAX_OPERATOR_METADATA_PROFILE_ARRAY_ITEMS,
+    MAX_OPERATOR_METADATA_PROFILE_DEPTH,
+    MAX_OPERATOR_METADATA_PROFILE_ENUM_VALUES,
+    MAX_OPERATOR_METADATA_PROFILE_FIELDS,
+    MAX_OPERATOR_METADATA_PROFILE_OBJECT_FIELDS,
+    MAX_OPERATOR_METADATA_PROFILE_STRING_LENGTH,
+    MAX_OPERATOR_METADATA_PROFILES,
+    OPERATOR_PROFILE_FIELD_TYPES,
+    MetadataProfileFieldSpec,
+    MetadataProfileRegistry,
+    MetadataProfileSpec,
+    validate_metadata_profile_field_name,
+    validate_metadata_profile_name,
 )
 from nats_sinks.core.mission_metadata import (
     DEFAULT_MAX_MISSION_METADATA_BYTES,
@@ -124,6 +140,7 @@ MAX_PUSH_DRAIN_TIMEOUT_MS = 600_000
 MAX_IN_PROGRESS_INTERVAL_MS = 3_600_000
 MAX_IN_PROGRESS_HEARTBEATS = 10_000
 MAX_IN_PROGRESS_SHUTDOWN_TIMEOUT_MS = 60_000
+MAX_MISSION_METADATA_PROFILE_VERSION_LENGTH = 64
 IN_PROGRESS_ACK_WAIT_SAFETY_RATIO = 0.8
 CONSUMER_METADATA_KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.:/-]{0,127}$")
 PUSH_DELIVER_GROUP_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$")
@@ -1956,6 +1973,187 @@ class MessageMetadataConfig(BaseModel):
         return self.labels.default
 
 
+class MetadataProfileFieldConfig(BaseModel):
+    """Operator-defined validation rule for one mission metadata field."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    type: Literal["array", "boolean", "integer", "null", "number", "object", "string"]
+    max_length: int | None = Field(
+        default=None,
+        ge=0,
+        le=MAX_OPERATOR_METADATA_PROFILE_STRING_LENGTH,
+    )
+    enum: tuple[Any, ...] = Field(default_factory=tuple)
+    max_items: int | None = Field(
+        default=None,
+        ge=0,
+        le=MAX_OPERATOR_METADATA_PROFILE_ARRAY_ITEMS,
+    )
+    max_depth: int | None = Field(
+        default=None,
+        ge=0,
+        le=MAX_OPERATOR_METADATA_PROFILE_DEPTH,
+    )
+    max_fields: int | None = Field(
+        default=None,
+        ge=0,
+        le=MAX_OPERATOR_METADATA_PROFILE_OBJECT_FIELDS,
+    )
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        """Validate a safe root field name for profile checks."""
+
+        return validate_metadata_profile_field_name(value, field="mission_metadata.profiles.field")
+
+    @field_validator("enum", mode="before")
+    @classmethod
+    def validate_enum(cls, value: object) -> tuple[Any, ...]:
+        """Normalize bounded enum values for exact comparisons."""
+
+        if value is None:
+            return ()
+        if not isinstance(value, (list, tuple, set, frozenset)):
+            raise ValueError("metadata profile field enum must be a list")
+        values = tuple(value)
+        if len(values) > MAX_OPERATOR_METADATA_PROFILE_ENUM_VALUES:
+            raise ValueError(
+                "metadata profile field enum exceeds "
+                f"{MAX_OPERATOR_METADATA_PROFILE_ENUM_VALUES} values"
+            )
+        for item in values:
+            if isinstance(item, float) and math.isnan(item):
+                raise ValueError("metadata profile field enum must not contain NaN")
+            if not (
+                item is None
+                or isinstance(item, str)
+                or isinstance(item, bool)
+                or (isinstance(item, int) and not isinstance(item, bool))
+                or (isinstance(item, float) and not isinstance(item, bool))
+            ):
+                raise ValueError("metadata profile field enum values must be JSON scalar values")
+        return values
+
+    @model_validator(mode="after")
+    def validate_constraints_match_type(self) -> MetadataProfileFieldConfig:
+        """Reject constraints that cannot apply to the configured field type."""
+
+        if self.type not in OPERATOR_PROFILE_FIELD_TYPES:
+            raise ValueError("metadata profile field type is not supported")
+        if self.max_length is not None and self.type != "string":
+            raise ValueError("metadata profile field max_length requires type='string'")
+        if self.max_items is not None and self.type != "array":
+            raise ValueError("metadata profile field max_items requires type='array'")
+        if self.max_fields is not None and self.type != "object":
+            raise ValueError("metadata profile field max_fields requires type='object'")
+        return self
+
+    def to_spec(self) -> MetadataProfileFieldSpec:
+        """Convert the configuration model into the runtime field spec."""
+
+        return MetadataProfileFieldSpec(
+            name=self.name,
+            value_type=self.type,
+            max_length=self.max_length,
+            enum_values=self.enum,
+            max_items=self.max_items,
+            max_depth=self.max_depth,
+            max_fields=self.max_fields,
+        )
+
+
+class MissionMetadataProfileConfig(BaseModel):
+    """Operator-defined fail-closed mission metadata profile."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    version: str | int | None = None
+    required_fields: list[MetadataProfileFieldConfig] = Field(default_factory=list)
+    optional_fields: list[MetadataProfileFieldConfig] = Field(default_factory=list)
+    unknown_fields: Literal["allow", "forbid"] = "allow"
+    max_depth: int | None = Field(
+        default=None,
+        ge=0,
+        le=MAX_OPERATOR_METADATA_PROFILE_DEPTH,
+    )
+    max_fields: int | None = Field(
+        default=None,
+        ge=0,
+        le=MAX_OPERATOR_METADATA_PROFILE_OBJECT_FIELDS,
+    )
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        """Validate a safe profile name."""
+
+        return validate_metadata_profile_name(value, field="mission_metadata.profiles.name")
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def validate_version(cls, value: object) -> object:
+        """Normalize optional profile version values."""
+
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ValueError("mission_metadata.profiles.version must be a string or integer")
+        if isinstance(value, int):
+            if value < 0:
+                raise ValueError("mission_metadata.profiles.version must not be negative")
+            return value
+        if isinstance(value, str):
+            rendered = value.strip()
+            if not rendered:
+                raise ValueError("mission_metadata.profiles.version must not be empty")
+            if contains_ascii_control_characters(rendered):
+                raise ValueError(
+                    "mission_metadata.profiles.version must not contain control characters"
+                )
+            if len(rendered) > MAX_MISSION_METADATA_PROFILE_VERSION_LENGTH:
+                raise ValueError(
+                    "mission_metadata.profiles.version must not exceed "
+                    f"{MAX_MISSION_METADATA_PROFILE_VERSION_LENGTH} characters"
+                )
+            return rendered
+        raise ValueError("mission_metadata.profiles.version must be a string or integer")
+
+    @model_validator(mode="after")
+    def validate_field_sets(self) -> MissionMetadataProfileConfig:
+        """Reject duplicate fields and oversized profile definitions."""
+
+        fields = [*self.required_fields, *self.optional_fields]
+        if len(fields) > MAX_OPERATOR_METADATA_PROFILE_FIELDS:
+            raise ValueError(
+                f"mission_metadata.profiles fields exceed {MAX_OPERATOR_METADATA_PROFILE_FIELDS}"
+            )
+        seen: set[str] = set()
+        for field in fields:
+            if field.name in seen:
+                raise ValueError(
+                    f"mission_metadata.profiles field {field.name!r} is defined more than once"
+                )
+            seen.add(field.name)
+        return self
+
+    def to_spec(self) -> MetadataProfileSpec:
+        """Convert the configuration model into the runtime profile spec."""
+
+        return MetadataProfileSpec(
+            name=self.name,
+            version=self.version,
+            required_fields=tuple(field.to_spec() for field in self.required_fields),
+            optional_fields=tuple(field.to_spec() for field in self.optional_fields),
+            unknown_fields=self.unknown_fields,
+            max_depth=self.max_depth,
+            max_fields=self.max_fields,
+        )
+
+
 class MissionMetadataRuleConfig(BaseModel):
     """Subject-specific default mission metadata.
 
@@ -2024,6 +2222,7 @@ class MissionMetadataConfig(BaseModel):
         le=MAX_MISSION_METADATA_BYTES,
     )
     allowed_profiles: tuple[str, ...] = Field(default_factory=tuple)
+    profiles: list[MissionMetadataProfileConfig] = Field(default_factory=list)
 
     @field_validator("header")
     @classmethod
@@ -2089,12 +2288,18 @@ class MissionMetadataConfig(BaseModel):
     def validate_default_against_effective_limits(self) -> MissionMetadataConfig:
         """Recheck configured defaults with the operator's byte limit and profile allow-list."""
 
+        if len(self.profiles) > MAX_OPERATOR_METADATA_PROFILES:
+            raise ValueError(
+                f"mission_metadata.profiles exceeds {MAX_OPERATOR_METADATA_PROFILES} profiles"
+            )
+        registry = self.metadata_profile_registry()
         if self.default is not None:
             try:
                 self.default = normalize_mission_metadata_object(
                     self.default,
                     max_bytes=self.max_bytes,
                     allowed_profiles=self.allowed_profiles,
+                    profile_registry=registry,
                     source="mission metadata default",
                 )
             except FrameworkValidationError as exc:
@@ -2106,11 +2311,20 @@ class MissionMetadataConfig(BaseModel):
                         rule.metadata,
                         max_bytes=self.max_bytes,
                         allowed_profiles=self.allowed_profiles,
+                        profile_registry=registry,
                         source=f"mission metadata rule {rule.subject}",
                     )
                 except FrameworkValidationError as exc:
                     raise ValueError(str(exc)) from exc
         return self
+
+    def metadata_profile_registry(self) -> MetadataProfileRegistry:
+        """Return the runtime registry for operator-defined profiles."""
+
+        try:
+            return MetadataProfileRegistry(tuple(profile.to_spec() for profile in self.profiles))
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
 
 
 def _normalize_string_allow_list(value: object, *, field_name: str) -> tuple[str, ...]:
@@ -2483,7 +2697,7 @@ class EncryptionConfig(BaseModel):
             algorithm=rule.algorithm or self.algorithm,
             key_id=rule.key_id or self.key_id,
             key_b64=rule.key_b64 if rule.key_b64 is not None else self.key_b64,
-            key_b64_env=rule.key_b64_env if rule.key_b64_env is not None else self.key_b64_env,
+            key_b64_env=(rule.key_b64_env if rule.key_b64_env is not None else self.key_b64_env),
             nonce_size_bytes=rule.nonce_size_bytes or self.nonce_size_bytes,
             tag_length=rule.tag_length or self.tag_length,
         )

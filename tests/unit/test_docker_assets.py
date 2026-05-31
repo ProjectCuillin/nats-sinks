@@ -224,12 +224,12 @@ def test_docker_compose_stack_declares_nats_and_sink_services() -> None:
 def test_nats_jetstream_fips_test_image_is_pinned_and_checksum_verified() -> None:
     """The optional first-party NATS image should verify upstream release bytes."""
 
-    dockerfile = (
-        REPO_ROOT / "examples" / "nats-jetstream-fips-test" / "Dockerfile"
-    ).read_text(encoding="utf-8")
-    config = (
-        REPO_ROOT / "examples" / "nats-jetstream-fips-test" / "nats-server.conf"
-    ).read_text(encoding="utf-8")
+    dockerfile = (REPO_ROOT / "examples" / "nats-jetstream-fips-test" / "Dockerfile").read_text(
+        encoding="utf-8"
+    )
+    config = (REPO_ROOT / "examples" / "nats-jetstream-fips-test" / "nats-server.conf").read_text(
+        encoding="utf-8"
+    )
 
     assert "SPDX-License-Identifier: Apache-2.0" in dockerfile
     assert 'ARG NATS_SERVER_VERSION="2.14.1"' in dockerfile

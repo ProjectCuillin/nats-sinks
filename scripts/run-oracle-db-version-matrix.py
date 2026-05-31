@@ -466,8 +466,7 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
             entry,
             status="requires_manual_config",
             detail=(
-                "This matrix entry is documented but not executable by the "
-                "single-instance runner."
+                "This matrix entry is documented but not executable by the single-instance runner."
             ),
             image_ref_present=image_ref_present,
         )
@@ -616,9 +615,7 @@ def list_entries(entries: Sequence[MatrixEntry], *, json_output: bool) -> None:
         return
     for entry in entries:
         hint = f" ({entry.image_ref_hint})" if entry.image_ref_hint else ""
-        sys.stdout.write(
-            f"{entry.entry_id}: {entry.display_name} - {entry.support_status}{hint}\n"
-        )
+        sys.stdout.write(f"{entry.entry_id}: {entry.display_name} - {entry.support_status}{hint}\n")
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:

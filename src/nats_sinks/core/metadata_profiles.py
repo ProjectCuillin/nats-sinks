@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
@@ -68,6 +69,191 @@ _TRACK_REDACTION_LEVELS = frozenset({"none", "reduced_precision", "reference_onl
 _OBJECT_OPERATIONS = frozenset(
     {"upsert", "relationship_upsert", "delete", "tombstone", "quality_update"}
 )
+OPERATOR_PROFILE_FIELD_TYPES = frozenset(
+    {"array", "boolean", "integer", "null", "number", "object", "string"}
+)
+OPERATOR_PROFILE_UNKNOWN_FIELD_ACTIONS = frozenset({"allow", "forbid"})
+MAX_OPERATOR_METADATA_PROFILES = 64
+MAX_OPERATOR_METADATA_PROFILE_FIELDS = 128
+MAX_OPERATOR_METADATA_PROFILE_ENUM_VALUES = 128
+MAX_OPERATOR_METADATA_PROFILE_STRING_LENGTH = 4096
+MAX_OPERATOR_METADATA_PROFILE_ARRAY_ITEMS = 256
+MAX_OPERATOR_METADATA_PROFILE_OBJECT_FIELDS = 128
+MAX_OPERATOR_METADATA_PROFILE_DEPTH = 8
+MAX_OPERATOR_METADATA_PROFILE_NAME_LENGTH = 128
+PROFILE_CONTROL_CHARACTER_LIMIT = 32
+PROFILE_DELETE_CHARACTER_CODEPOINT = 127
+_PROFILE_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,127}$")
+_PROFILE_FIELD_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,127}$")
+_PROFILE_SECRET_KEY_PARTS = (
+    "password",
+    "passwd",
+    "pwd",
+    "token",
+    "secret",
+    "private_key",
+    "credential",
+    "api_key",
+    "key_material",
+)
+
+
+def _is_operator_string(value: Any) -> bool:
+    return isinstance(value, str)
+
+
+def _is_operator_integer(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_operator_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _is_operator_boolean(value: Any) -> bool:
+    return isinstance(value, bool)
+
+
+def _is_operator_object(value: Any) -> bool:
+    return isinstance(value, Mapping)
+
+
+def _is_operator_array(value: Any) -> bool:
+    return isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray))
+
+
+def _is_operator_null(value: Any) -> bool:
+    return value is None
+
+
+_OPERATOR_FIELD_TYPE_VALIDATORS = {
+    "array": _is_operator_array,
+    "boolean": _is_operator_boolean,
+    "integer": _is_operator_integer,
+    "null": _is_operator_null,
+    "number": _is_operator_number,
+    "object": _is_operator_object,
+    "string": _is_operator_string,
+}
+_OPERATOR_FIELD_TYPE_DESCRIPTIONS = {
+    "array": "an array",
+    "boolean": "a boolean",
+    "integer": "an integer",
+    "null": "null",
+    "number": "a number",
+    "object": "an object",
+    "string": "a string",
+}
+
+
+@dataclass(frozen=True)
+class MetadataProfileFieldSpec:
+    """One operator-defined field rule in a metadata profile."""
+
+    name: str
+    value_type: str
+    max_length: int | None = None
+    enum_values: tuple[Any, ...] = ()
+    max_items: int | None = None
+    max_depth: int | None = None
+    max_fields: int | None = None
+
+    def validate(self, value: Any, *, source: str) -> None:
+        """Validate one field value against this rule."""
+
+        field_source = f"{source}.{self.name}"
+        _validate_operator_field_type(value, self.value_type, source=field_source)
+        if self.enum_values and value not in self.enum_values:
+            raise ValidationError(f"{field_source} must be one of the configured enum values")
+        if isinstance(value, str) and self.max_length is not None and len(value) > self.max_length:
+            raise ValidationError(f"{field_source} must not exceed {self.max_length} characters")
+        if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+            if self.max_items is not None and len(value) > self.max_items:
+                raise ValidationError(f"{field_source} array exceeds {self.max_items} items")
+        if isinstance(value, Mapping):
+            if self.max_fields is not None and len(value) > self.max_fields:
+                raise ValidationError(f"{field_source} object exceeds {self.max_fields} fields")
+        if self.max_depth is not None and _json_depth(value) > self.max_depth:
+            raise ValidationError(f"{field_source} exceeds nesting depth {self.max_depth}")
+
+
+@dataclass(frozen=True)
+class MetadataProfileSpec:
+    """One operator-defined mission metadata profile."""
+
+    name: str
+    version: str | int | None = None
+    required_fields: tuple[MetadataProfileFieldSpec, ...] = ()
+    optional_fields: tuple[MetadataProfileFieldSpec, ...] = ()
+    unknown_fields: str = "allow"
+    max_depth: int | None = None
+    max_fields: int | None = None
+
+    def validate(self, metadata: Mapping[str, Any], *, source: str) -> None:
+        """Validate normalized mission metadata against this profile."""
+
+        if self.version is not None:
+            actual_version = metadata.get("profile_version")
+            if actual_version != self.version:
+                raise ValidationError(
+                    f"{source}.profile_version must match configured profile version "
+                    f"{self.version!r}"
+                )
+        if self.max_fields is not None and len(metadata) > self.max_fields:
+            raise ValidationError(f"{source} object exceeds {self.max_fields} fields")
+        if self.max_depth is not None and _json_depth(metadata) > self.max_depth:
+            raise ValidationError(f"{source} exceeds nesting depth {self.max_depth}")
+
+        field_specs = {field.name: field for field in self.required_fields + self.optional_fields}
+        for field in self.required_fields:
+            if field.name not in metadata:
+                raise ValidationError(f"{source}.{field.name} is required by profile {self.name}")
+            field.validate(metadata[field.name], source=source)
+
+        for field in self.optional_fields:
+            if field.name in metadata:
+                field.validate(metadata[field.name], source=source)
+
+        if self.unknown_fields == "forbid":
+            allowed = {"profile", *field_specs}
+            if self.version is not None:
+                allowed.add("profile_version")
+            for field_name in metadata:
+                if field_name not in allowed:
+                    raise ValidationError(
+                        f"{source}.{field_name} is not allowed by profile {self.name}"
+                    )
+
+
+@dataclass(frozen=True)
+class MetadataProfileRegistry:
+    """Operator-defined metadata profile registry."""
+
+    profiles: tuple[MetadataProfileSpec, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Reject duplicate operator-defined profile names."""
+
+        seen: set[str] = set()
+        for profile in self.profiles:
+            if profile.name in seen:
+                raise ValueError(f"duplicate mission metadata profile {profile.name!r}")
+            seen.add(profile.name)
+
+    def validate(self, metadata: Mapping[str, Any], *, source: str) -> None:
+        """Validate metadata if its profile is defined in the registry."""
+
+        profile_name = metadata.get("profile")
+        if not isinstance(profile_name, str):
+            return
+        by_name = {profile.name: profile for profile in self.profiles}
+        profile = by_name.get(profile_name)
+        if profile is None:
+            return
+        profile.validate(metadata, source=source)
+
+
+EMPTY_METADATA_PROFILE_REGISTRY = MetadataProfileRegistry()
 
 
 def validate_standard_mission_metadata_profile(
@@ -86,6 +272,73 @@ def validate_standard_mission_metadata_profile(
         _validate_track_fix(metadata, source=source)
     elif profile == OBJECT_RELATIONSHIP_PROFILE:
         _validate_object_relationship(metadata, source=source)
+
+
+def validate_metadata_profile_name(value: str, *, field: str) -> str:
+    """Validate an operator-defined metadata profile name."""
+
+    rendered = _validate_profile_text(value, field=field)
+    if _PROFILE_NAME_RE.fullmatch(rendered) is None:
+        raise ValueError(
+            f"{field} must start with a letter and contain only letters, numbers, "
+            "underscores, dots, colons, or hyphens"
+        )
+    return rendered
+
+
+def validate_metadata_profile_field_name(value: str, *, field: str) -> str:
+    """Validate an operator-defined metadata profile field name."""
+
+    rendered = _validate_profile_text(value, field=field)
+    if rendered == "profile":
+        raise ValueError(f"{field} must not redefine the reserved profile field")
+    if _PROFILE_FIELD_NAME_RE.fullmatch(rendered) is None:
+        raise ValueError(
+            f"{field} must start with a letter and contain only letters, numbers, "
+            "underscores, dots, colons, or hyphens"
+        )
+    key_lower = rendered.lower()
+    if any(part in key_lower for part in _PROFILE_SECRET_KEY_PARTS):
+        raise ValueError(f"{field} looks secret-like and is not allowed")
+    return rendered
+
+
+def _validate_profile_text(value: str, *, field: str) -> str:
+    rendered = value.strip()
+    if not rendered:
+        raise ValueError(f"{field} must not be empty")
+    if any(
+        ord(character) < PROFILE_CONTROL_CHARACTER_LIMIT
+        or ord(character) == PROFILE_DELETE_CHARACTER_CODEPOINT
+        for character in rendered
+    ):
+        raise ValueError(f"{field} must not contain control characters")
+    if len(rendered) > MAX_OPERATOR_METADATA_PROFILE_NAME_LENGTH:
+        raise ValueError(
+            f"{field} must not exceed {MAX_OPERATOR_METADATA_PROFILE_NAME_LENGTH} characters"
+        )
+    return rendered
+
+
+def _validate_operator_field_type(value: Any, value_type: str, *, source: str) -> None:
+    validator = _OPERATOR_FIELD_TYPE_VALIDATORS.get(value_type)
+    if validator is None:
+        raise ValidationError(f"{source} uses unsupported profile field type {value_type!r}")
+    if not validator(value):
+        description = _OPERATOR_FIELD_TYPE_DESCRIPTIONS[value_type]
+        raise ValidationError(f"{source} must be {description}")
+
+
+def _json_depth(value: Any) -> int:
+    if isinstance(value, Mapping):
+        if not value:
+            return 1
+        return 1 + max(_json_depth(item) for item in value.values())
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        if not value:
+            return 1
+        return 1 + max(_json_depth(item) for item in value)
+    return 0
 
 
 def _require_text(
@@ -296,13 +549,9 @@ def _validate_coordinate(metadata: Mapping[str, Any], field: str, *, source: str
         return
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise ValidationError(f"{source}.{field} must be numeric when present")
-    if field == "latitude" and (
-        value < MIN_LATITUDE_DEGREES or value > MAX_LATITUDE_DEGREES
-    ):
+    if field == "latitude" and (value < MIN_LATITUDE_DEGREES or value > MAX_LATITUDE_DEGREES):
         raise ValidationError(f"{source}.{field} must be between -90 and 90")
-    if field == "longitude" and (
-        value < MIN_LONGITUDE_DEGREES or value > MAX_LONGITUDE_DEGREES
-    ):
+    if field == "longitude" and (value < MIN_LONGITUDE_DEGREES or value > MAX_LONGITUDE_DEGREES):
         raise ValidationError(f"{source}.{field} must be between -180 and 180")
 
 
