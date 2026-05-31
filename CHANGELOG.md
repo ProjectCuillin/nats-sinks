@@ -60,6 +60,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   paths, requires explicit image tags or digests, writes sanitized local
   evidence, and keeps heavy Oracle Database container checks out of routine
   branch automation.
+- Added the external normalizer and adapter boundary contract for issue #352.
+  The new Defence And Mission Support page defines how external gateways,
+  protocol decoders, media decoders, C2 adapters, and enterprise adapters
+  publish approved normalized events into JetStream while nats-sinks remains a
+  generic persistence, policy, custody, DLQ, and sink-write framework.
 
 ### Changed
 
