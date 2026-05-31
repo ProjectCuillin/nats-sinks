@@ -71,6 +71,7 @@ represent the same need.
 
 - [Mission Metadata](../../mission-metadata.md)
 - [F2T2EA Event Phase Tagging](f2t2ea-event-phase-tagging.md)
+- [Interoperability Standards Matrix](interoperability-standards-matrix.md)
 - [External Normalizer / Adapter Boundary Contract](external-normalizer-contract.md)
 - [Persisting Link 16 / TADIL-J J-Series Messages To Oracle Database](link16-j-series-oracle.md)
 - [Link 16 / TADIL-J Normalized Event Contract](link16-normalized-event-contract.md)

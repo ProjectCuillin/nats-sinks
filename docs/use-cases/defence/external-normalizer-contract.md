@@ -64,8 +64,8 @@ The same boundary applies across adapter types:
 | STANAG 4609 / KLV / MISB decoder | Demux media, decode approved metadata, and create artifact references. | Persist media custody records and decoded metadata placeholders. |
 | Observability or telemetry adapter | Normalize operational signals and apply sharing policy. | Persist or route approved event records without changing delivery semantics. |
 
-For the companion standards overview, see the tracked
-[interoperability standards matrix issue](https://github.com/ProjectCuillin/nats-sinks/issues/351).
+For the companion standards overview, see the
+[Interoperability Standards Matrix](interoperability-standards-matrix.md).
 
 ## Normalized Event Requirements
 
