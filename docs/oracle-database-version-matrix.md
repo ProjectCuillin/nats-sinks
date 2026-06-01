@@ -11,9 +11,39 @@ delivery, durable Oracle commit first, JetStream ACK last. A version check must
 never weaken idempotency, retry, DLQ, or disconnected replay behavior to make a
 database version pass.
 
+## Current Evidence Matrix
+
+The table below is evidence-first. It says what has been tested by
+`nats-sinks`, where it was tested, and where to find the detailed version note.
+Untested entries are deliberately marked as untested. They are not support
+claims.
+
+| Matrix entry | local / OCI cloud tested | status | documentation |
+| --- | --- | --- | --- |
+| `adb-free-26ai` - Autonomous Database Free 26ai | OCI cloud target | Passed | [Autonomous Database Free 26ai](oracle-database-versions/adb-free-26ai.md) |
+| `oracle-free-26ai` - Oracle Database Free 26ai | Local container path identified; not run by `nats-sinks` yet | Untested | [Oracle Database Free 26ai](oracle-database-versions/oracle-free-26ai.md) |
+| `adb-free-23ai` - Autonomous Database Free 23ai | Not tested | Untested | [Autonomous Database Free 23ai](oracle-database-versions/adb-free-23ai.md) |
+| `oracle-free-23ai` - Oracle Database Free 23ai / 23c-era images | Local container path identified; not run by `nats-sinks` yet | Untested | [Oracle Database Free 23ai / 23c-era images](oracle-database-versions/oracle-free-23ai.md) |
+| `oracle-21c-xe` - Oracle Database 21c XE | Local build path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 21c XE](oracle-database-versions/oracle-21c-xe.md) |
+| `adb-free-19c` - Autonomous Database Free 19c | Local Autonomous Database Free container profile identified; not run by `nats-sinks` yet | Untested | [Autonomous Database Free 19c](oracle-database-versions/adb-free-19c.md) |
+| `oracle-19c` - Oracle Database 19c | Local build or operator-provided image path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 19c](oracle-database-versions/oracle-19c.md) |
+| `oracle-18c-xe` - Oracle Database 18c XE | Local build path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 18c XE](oracle-database-versions/oracle-18c-xe.md) |
+| `oracle-12c-r2` - Oracle Database 12c Release 2 | Local build or operator-provided image path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 12c Release 2](oracle-database-versions/oracle-12c-r2.md) |
+| `oracle-12c-r1` - Oracle Database 12c Release 1 | Local build or operator-provided image path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 12c Release 1](oracle-database-versions/oracle-12c-r1.md) |
+| `oracle-xe-11g-r2` - Oracle Database 11g Release 2 XE | Local build or operator-provided image path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 11g Release 2 XE](oracle-database-versions/oracle-xe-11g-r2.md) |
+
+The current OCI cloud result for Autonomous Database Free 26ai proves the
+Oracle sink compatibility path against that managed OCI target. It does not
+prove the local Autonomous Database Free container profile, other Autonomous
+Database versions, or historical single-instance database images.
+
+Follow-up issue #424 tracks the remaining local container certification work
+for untested entries. Any failed matrix run should become a managed GitHub bug
+with sanitized evidence before code changes are made.
+
 ## Inventory Model
 
-The default inventory lives in
+The default runner inventory lives in
 `examples/oracle-database-version-matrix/matrix.json`. It separates:
 
 - prebuilt Oracle Database Free images from Oracle Container Registry;
@@ -24,21 +54,8 @@ The default inventory lives in
 - entries that are documented but not directly executable by the
   single-instance runner.
 
-The initial inventory evaluates these Oracle Database families:
-
-| Matrix entry | Version family | Source path | Default status |
-| --- | --- | --- | --- |
-| `oracle-xe-11g-r2` | Oracle Database 11g Release 2 XE | Oracle `docker-images` SingleInstance | `requires_manual_image_build` |
-| `oracle-12c-r1` | Oracle Database 12c Release 1 | Oracle `docker-images` SingleInstance | `requires_manual_image_build` |
-| `oracle-12c-r2` | Oracle Database 12c Release 2 | Oracle `docker-images` SingleInstance | `requires_manual_image_build` |
-| `oracle-18c-xe` | Oracle Database 18c XE | Oracle `docker-images` SingleInstance | `requires_manual_image_build` |
-| `oracle-19c` | Oracle Database 19c | Oracle `docker-images` SingleInstance | `requires_manual_image_build` |
-| `oracle-21c-xe` | Oracle Database 21c XE | Oracle `docker-images` SingleInstance | `requires_manual_image_build` |
-| `oracle-free-23ai` | Oracle Database Free 23ai / 23c-era images | Oracle Container Registry Database Free | `requires_registry_license_setup` |
-| `oracle-free-26ai` | Oracle Database Free 26ai | Oracle Container Registry Database Free | `requires_registry_license_setup` |
-| `adb-free-19c` | Autonomous Database Free 19c | Autonomous Database Free Container Image | `requires_registry_license_setup` |
-| `adb-free-23ai` | Autonomous Database Free 23ai | Autonomous Database Free Container Image | `requires_registry_license_setup` |
-| `adb-free-26ai` | Autonomous Database Free 26ai | Autonomous Database Free Container Image | `requires_registry_license_setup` |
+The runner inventory covers the same matrix IDs listed above. It is an
+execution inventory, not a compatibility claim.
 
 Public source references used for this inventory are
 [Oracle Container Registry Database Free](https://container-registry.oracle.com/ords/ocr/ba/database/free),
