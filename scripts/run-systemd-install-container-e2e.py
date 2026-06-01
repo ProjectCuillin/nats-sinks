@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Johan Louwers <louwersj@gmail.com>
 # SPDX-License-Identifier: Apache-2.0
-"""Validate the systemd installer in fresh Debian and Oracle Linux containers.
+"""Validate the systemd installer in fresh Debian and Oracle Linux 9 containers.
 
 The helper is local and opt-in because it pulls base images, installs operating
 system packages, and runs package installation inside short-lived containers.
@@ -60,7 +60,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--oracle-linux-image",
         default=DEFAULT_ORACLE_IMAGE,
-        help="Oracle Linux container image to use.",
+        help="Oracle Linux 9 container image to use.",
     )
     parser.add_argument(
         "--timeout-seconds",

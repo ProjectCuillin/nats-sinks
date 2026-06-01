@@ -41,7 +41,7 @@ FIPS_BASE_IMAGE = "container-registry.oracle.com/os/oraclelinux:9-slim-fips"
 
 
 def test_first_party_dockerfiles_use_oracle_linux_9_slim_fips_base() -> None:
-    """First-party images should stay on the reviewed Oracle Linux FIPS base."""
+    """First-party images should stay on the reviewed Oracle Linux 9 FIPS base."""
 
     dockerfiles = (
         REPO_ROOT / "Dockerfile",
@@ -65,7 +65,7 @@ def test_first_party_dockerfiles_use_oracle_linux_9_slim_fips_base() -> None:
 
 
 def test_dockerfile_uses_oracle_linux_slim_fips_base_image() -> None:
-    """The local image should stay aligned with the Oracle Linux FIPS policy."""
+    """The local image should stay aligned with the Oracle Linux 9 FIPS policy."""
 
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     from_lines = [

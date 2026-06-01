@@ -63,7 +63,7 @@ long-running service model. The quick pattern is to install the base package,
 place `http-demo.json` at `/etc/nats-sinks/config.json`, and keep endpoint
 credentials or headers in `/etc/nats-sinks/nats-sink.env` when needed.
 
-### Oracle Linux
+### Oracle Linux 9
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh

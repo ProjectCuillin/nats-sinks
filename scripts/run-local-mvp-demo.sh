@@ -34,7 +34,7 @@ detect_supported_os() {
             return 0
             ;;
         *)
-            printf '%s\n' "This demo helper is documented for Debian, Ubuntu, and Oracle Linux." >&2
+            printf '%s\n' "This demo helper is documented for Debian, Ubuntu, and Oracle Linux 9." >&2
             printf '%s\n' "Continuing anyway because Docker, Git, and Python availability matter most." >&2
             return 0
             ;;

@@ -74,7 +74,7 @@ NoSQL Database extra, place `oracle-nosql-demo.json` at
 `/etc/nats-sinks/config.json`, and store any environment values required by the
 selected deployment mode in `/etc/nats-sinks/nats-sink.env`.
 
-### Oracle Linux
+### Oracle Linux 9
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle-nosql]' sh

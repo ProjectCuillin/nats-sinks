@@ -86,7 +86,7 @@ least-privilege ownership, and observability sidecars. The quick pattern is to
 install the base package and place `file-demo.json` at
 `/etc/nats-sinks/config.json`.
 
-### Oracle Linux
+### Oracle Linux 9
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh
@@ -567,7 +567,7 @@ file has been placed according to the configured durability settings.
 Gzip is implemented with Python's standard-library `gzip` module. The file sink
 does not call an operating-system `gzip` command, does not require a gzip binary
 to be installed on the host, and does not invoke a shell for compression. This
-keeps behavior portable across Oracle Linux, Debian, macOS, containers, and CI.
+keeps behavior portable across Oracle Linux 9, Debian, macOS, containers, and CI.
 
 Compression is useful for JSON, text, logs, and repeated structured messages.
 It may provide little benefit for encrypted or already-compressed payloads and

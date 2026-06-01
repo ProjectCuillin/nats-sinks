@@ -62,7 +62,7 @@ production service model. The quick pattern is to install the base package,
 place `review-package-demo.json` at `/etc/nats-sinks/config.json`, and use a
 service-owned package root such as `/var/lib/nats-sink/review-packages`.
 
-### Oracle Linux
+### Oracle Linux 9
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh

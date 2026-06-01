@@ -62,7 +62,7 @@ unless their own documentation says otherwise.
 
 The image build:
 
-- installs Python 3.11 from Oracle Linux package repositories;
+- installs Python 3.11 from Oracle Linux 9 package repositories;
 - disables pip's version check and cache;
 - installs `nats-sinks` from the source tree;
 - validates the installed package with `pip check`;

@@ -70,7 +70,7 @@ Use the full [Service Deployment](service-deployment.md) guide for the
 long-running service model. The quick pattern is to install the Coherence
 extra and place `coherence-demo.json` at `/etc/nats-sinks/config.json`.
 
-### Oracle Linux
+### Oracle Linux 9
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[coherence]' sh
