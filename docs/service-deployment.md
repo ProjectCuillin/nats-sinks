@@ -76,7 +76,8 @@ curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/sc
 ## Oracle Linux Single-Command Install From GitHub
 
 On Oracle Linux, use the same generic command. The installer detects Oracle
-Linux and installs `python3`, `python3-pip`, and `curl` with `dnf`.
+Linux and installs `python3.11`, `python3.11-pip`, and `curl` with `dnf` or
+`microdnf`, depending on what the base image or host provides.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
@@ -228,9 +229,11 @@ The Python package installed into `/opt/nats-sinks/venv` is controlled by
 `NATS_SINKS_PACKAGE_SPEC`. If that variable is not set, the branch named by
 `NATS_SINKS_INSTALL_REF` installs the latest `nats-sinks` package from PyPI,
 while release tags such as `v0.4.3` install the matching package version such
-as `nats-sinks==0.4.3`. Operators can override the package spec when they need
-optional extras, for example `nats-sinks[oracle]==0.4.3` for Oracle support or
-`nats-sinks[console]==0.4.3` for the Local Admin Console.
+as `nats-sinks==0.4.3`. Debian-family systems create the virtual environment
+with `python3`; Oracle Linux creates it with `python3.11` because nats-sinks
+requires Python 3.11 or newer. Operators can override the package spec when
+they need optional extras, for example `nats-sinks[oracle]==0.4.3` for Oracle
+support or `nats-sinks[console]==0.4.3` for the Local Admin Console.
 
 The older `scripts/install-systemd-debian.sh` and
 `scripts/install-systemd-oracle-linux.sh` paths remain compatibility wrappers
@@ -295,12 +298,12 @@ sudo systemctl enable nats-sink
 ## Oracle Linux Manual Steps
 
 ```bash
-sudo dnf install -y python3 python3-pip
+sudo dnf install -y python3.11 python3.11-pip
 sudo useradd --system --home-dir /var/lib/nats-sink --create-home --shell /sbin/nologin nats-sink
 sudo install -d -o nats-sink -g nats-sink /var/lib/nats-sink
 sudo install -d -o nats-sink -g nats-sink /var/lib/node_exporter/textfile_collector
 sudo install -d /etc/nats-sinks /opt/nats-sinks
-sudo python3 -m venv /opt/nats-sinks/venv
+sudo python3.11 -m venv /opt/nats-sinks/venv
 sudo /opt/nats-sinks/venv/bin/python -m pip install --upgrade pip
 sudo /opt/nats-sinks/venv/bin/python -m pip install nats-sinks
 sudo install -m 0640 -o root -g nats-sink examples/file-basic/config.json /etc/nats-sinks/config.json

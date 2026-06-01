@@ -38,7 +38,8 @@ def test_unified_systemd_installer_detects_supported_linux_families() -> None:
     assert "nats-sinks==${NATS_SINKS_INSTALL_REF#v}" in script
     assert 'pip install "$NATS_SINKS_PACKAGE_SPEC"' in script
     assert "apt-get install -y python3 python3-venv python3-pip curl" in script
-    assert "dnf install -y python3 python3-pip curl" in script
+    assert "dnf install -y python3.11 python3.11-pip curl" in script
+    assert "install -d /etc/systemd/system" in script
     assert "Unsupported Linux distribution" in script
     assert "nats-sink-prometheus-textfile.timer" in script
     assert "examples/systemd/console.json" in script
@@ -56,6 +57,16 @@ def test_unified_systemd_installer_detects_supported_linux_families() -> None:
     assert "systemctl enable --now nats-sink-nats-monitoring.timer" in script
     assert "Installed service assets from ref" in script
     assert "Local Admin Console service is installed but disabled" in script
+
+
+def test_unified_systemd_installer_supports_oracle_linux_slim_microdnf() -> None:
+    script = _read("scripts/install-systemd.sh")
+
+    assert "microdnf" in script
+    assert "python3.11" in script
+    assert "PACKAGE_INSTALL_COMMAND" in script
+    assert "PYTHON_COMMAND" in script
+    assert "Unsupported Oracle Linux package manager" in script
 
 
 def test_legacy_systemd_installers_delegate_to_unified_script() -> None:
