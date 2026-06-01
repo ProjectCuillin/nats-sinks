@@ -170,6 +170,8 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Fixed
 
+- Fixed bug #449 so the Oracle Database version matrix tests no longer trip
+  Ruff `PLW0108` during the standard local check script.
 - Fixed Python quality-hunt bugs #401 through #415 by tightening static sink
   URL port validation, case-normalizing Foundry and Gotham allowed hosts,
   de-duplicating case-varied NATS standard headers, requiring advisory subject

@@ -383,7 +383,11 @@ def test_container_setup_failure_is_reported_without_waiting_for_timeout(
     monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
     monkeypatch.setattr(module, "docker_image_present", lambda image_ref: True)
     monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: "setup_failed")
-    monkeypatch.setattr(module, "cleanup_container", lambda name: cleaned.append(name))
+
+    def record_cleanup(name: str) -> None:
+        cleaned.append(name)
+
+    monkeypatch.setattr(module, "cleanup_container", record_cleanup)
 
     def fake_run(
         command: list[str],
