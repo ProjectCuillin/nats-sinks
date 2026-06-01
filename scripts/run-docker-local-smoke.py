@@ -40,6 +40,7 @@ MIN_BUILD_TIMEOUT_SECONDS = 30
 MAX_BUILD_TIMEOUT_SECONDS = 1800
 FAILED_OUTPUT_TAIL_CHARS = 4000
 IMAGE_REFERENCE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+CONNECT_HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
 
 class SmokeTestError(RuntimeError):
@@ -141,6 +142,15 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Preserve generated file-sink output after a successful run.",
     )
+    parser.add_argument(
+        "--nats-connect-host",
+        default=os.environ.get("NATS_SINKS_DOCKER_NATS_CONNECT_HOST", "127.0.0.1"),
+        help=(
+            "Host name or IP address used by this smoke runner to connect to the "
+            "temporary NATS container. Containerized validations use "
+            "host.docker.internal."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -201,6 +211,8 @@ def validate_args(args: argparse.Namespace) -> None:
         raise SmokeTestError("NATS Dockerfile must stay inside the repository.") from exc
     if args.build_first_party_nats_image and args.nats_image is not None:
         raise SmokeTestError("Use either --build-first-party-nats-image or --nats-image, not both.")
+    if not CONNECT_HOST_RE.fullmatch(args.nats_connect_host):
+        raise SmokeTestError("--nats-connect-host contains unsupported characters.")
 
 
 def run_command(
@@ -364,7 +376,7 @@ def main() -> int:
 
         nats_port = find_free_port()
         monitor_port = find_free_port()
-        nats_url = f"nats://127.0.0.1:{nats_port}"
+        nats_url = f"nats://{args.nats_connect_host}:{nats_port}"
         nats_image = args.nats_image
         if args.build_first_party_nats_image:
             nats_image = args.first_party_nats_image_tag

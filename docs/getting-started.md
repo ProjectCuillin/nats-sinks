@@ -69,6 +69,19 @@ release:
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/vX.Y.Z/scripts/run-local-mvp-demo.sh | env NATS_SINKS_DEMO_REF=vX.Y.Z sh
 ```
 
+Maintainers can validate this one-command path inside short-lived Debian and
+Oracle Linux containers before a release:
+
+```bash
+python scripts/run-local-mvp-demo-container-e2e.py --target all
+```
+
+This is an opt-in local release check because it builds test images and mounts
+the local Docker socket into the distro validation containers. The runner uses
+the local checkout as the source repository, runs the same Docker/NATS/file-sink
+smoke flow as the public helper, and removes generated demo workspaces by
+default.
+
 ## Manual Local MVP Demo
 
 This is the shortest local path for experimenting with the project. It uses

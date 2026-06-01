@@ -160,6 +160,25 @@ Python dependencies may include native extension wheels. It keeps source-code
 mounts out of the Python import path so the check exercises the same artifact
 that external users receive from PyPI.
 
+## Five-Minute MVP Demo Distro Containers
+
+The public Five-Minute Local MVP Demo can be validated from short-lived Debian
+and Oracle Linux containers:
+
+```bash
+python scripts/run-local-mvp-demo-container-e2e.py --target all
+```
+
+The runner builds distro validation images with Git, Python, and the Docker CLI
+available, mounts the local checkout as the clone source, and executes
+`scripts/run-local-mvp-demo.sh` inside each container. The helper then starts
+the normal Docker Compose NATS/file-sink smoke flow and verifies that the file
+sink persisted the requested demo messages.
+
+This check needs a local Unix Docker socket and is intentionally not part of
+the default unit test path. The full opt-in container e2e suite runs both
+targets when `NATS_SINKS_RUN_CONTAINER_E2E=1` is set for `scripts/check-sinks.sh`.
+
 ## Oracle Coherence Community Edition Test Backend
 
 The project also includes a test-only Oracle Coherence Community Edition

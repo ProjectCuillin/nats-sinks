@@ -12,6 +12,10 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added issue #432 distro-container validation for the Five-Minute Local MVP
+  Demo. The new `scripts/run-local-mvp-demo-container-e2e.py` runner validates
+  the documented helper inside Debian and Oracle Linux containers and is
+  included in the opt-in full container e2e suite.
 - Added the Oracle Label Security integration test target path for issue
   #430. The new opt-in helper validates sanitized local target configuration,
   can run a synthetic write/read/delete probe against a prepared OLS target,

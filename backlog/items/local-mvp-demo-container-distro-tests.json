@@ -1,0 +1,25 @@
+{
+  "id": "local-mvp-demo-container-distro-tests",
+  "title": "[Feature]: Add Debian and Oracle Linux container tests for the Five-Minute Local MVP Demo",
+  "area": "Testing",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.4",
+  "labels": ["enhancement", "testing", "deployment", "documentation", "backlog"],
+  "problem": "The README and getting-started documentation advertise a Five-Minute Local MVP Demo for Debian, Ubuntu, and Oracle Linux developer machines, but the standard test suite only checks the helper script text and the underlying Docker smoke test. It does not run the full demo install flow inside Debian and Oracle Linux containers to prove the one-command path still works across the documented operating-system families.",
+  "proposal": "Add a container-backed MVP demo validation runner that executes the documented demo helper in short-lived Debian and Oracle Linux containers. The runner should use the local checkout as the source repository, run with Docker access only through an explicit local socket mount, keep demo output under ignored local directories, use bounded message counts and timeouts, clean up by default, and be included in the opt-in full container e2e suite used for broader release validation.",
+  "users": "Maintainers, release engineers, documentation owners, and developers who need confidence that the advertised local MVP demo works on the documented Linux families before a release.",
+  "delivery_semantics": "This testing feature does not change runtime delivery semantics. The demo flow must continue to prove the file sink receives messages through NATS JetStream using the existing commit-then-ACK behavior in the underlying smoke test.",
+  "security": "The runner must not require privileged package installation on the host, must avoid Docker login, must avoid shell interpolation, must not print tokens, credentials, private endpoints, Docker socket paths beyond sanitized operator guidance, payload contents, or local private paths in committed evidence. Any live Docker access must be explicitly opt-in and local-only.",
+  "acceptance": [
+    "A container-backed MVP demo validation runner exists for Debian and Oracle Linux targets.",
+    "The runner validates the documented helper through the full clone, virtual environment, Docker smoke, and file-sink verification flow.",
+    "The runner uses fixed argv subprocess calls with shell disabled and bounded timeouts.",
+    "The runner cleans up containers and demo output by default, with an explicit preserve flag for local debugging.",
+    "Unit tests cover target selection, command construction, Docker socket validation, timeout bounds, and inclusion in the full container e2e suite.",
+    "The opt-in full container e2e suite includes both Debian and Oracle Linux MVP demo targets.",
+    "Documentation explains how to run the distro-container MVP demo validation and that it is opt-in because it requires local Docker access."
+  ],
+  "tests": "Add deterministic unit tests for the new runner and update the container e2e suite tests. Add the live distro-container MVP demo flow behind an explicit opt-in container gate. Run the unit checks and documentation build locally; run the live container flow when Docker and the required base images are available.",
+  "documentation": "Update getting-started, Docker, and testing documentation with the Debian and Oracle Linux container-backed MVP demo validation command and its requirements.",
+  "closeout": "Close after the runner, tests, documentation, changelog entry, and sanitized validation evidence are merged and released."
+}

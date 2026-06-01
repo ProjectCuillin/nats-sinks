@@ -857,6 +857,34 @@ check finds a failure, create a sanitized GitHub bug report before starting the
 fix, attach the relevant local report summary, and follow the normal
 test-driven bug workflow.
 
+## Local MVP Demo Distro-Container Validation
+
+The README advertises a Five-Minute Local MVP Demo for Debian, Ubuntu, and
+Oracle Linux developer machines. Maintainers can validate that one-command path
+inside short-lived distro containers:
+
+```bash
+python scripts/run-local-mvp-demo-container-e2e.py --target all
+```
+
+Use `--target debian` or `--target oracle-linux` to run one family at a time.
+The runner builds small validation images, mounts the local checkout as the
+demo source repository, mounts the local Unix Docker socket explicitly, runs
+`scripts/run-local-mvp-demo.sh`, and verifies the same Docker/NATS/file-sink
+smoke flow that a developer runs from the public documentation.
+
+This is an opt-in live check. It is included in the larger local container e2e
+suite behind `NATS_SINKS_RUN_CONTAINER_E2E=1`:
+
+```bash
+NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh
+```
+
+The runner cleans up generated demo workspaces by default. Use
+`--preserve-artifacts` only for local debugging. Do not include local Docker
+socket paths, private image references, payloads, or generated demo output in
+committed evidence.
+
 ## Local WebSocket End-To-End Test
 
 WebSocket transport has two layers of testing:

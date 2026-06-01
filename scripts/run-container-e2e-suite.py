@@ -33,12 +33,23 @@ class BackendRunner:
 
     name: str
     script: Path
+    extra_args: tuple[str, ...] = ()
 
 
 BACKEND_RUNNERS: tuple[BackendRunner, ...] = (
     BackendRunner(
         name="Local Admin Console Demo",
         script=REPO_ROOT / "scripts" / "run-console-demo-container-smoke.py",
+    ),
+    BackendRunner(
+        name="Five-Minute Local MVP Demo on Debian",
+        script=REPO_ROOT / "scripts" / "run-local-mvp-demo-container-e2e.py",
+        extra_args=("--target", "debian"),
+    ),
+    BackendRunner(
+        name="Five-Minute Local MVP Demo on Oracle Linux",
+        script=REPO_ROOT / "scripts" / "run-local-mvp-demo-container-e2e.py",
+        extra_args=("--target", "oracle-linux"),
     ),
     BackendRunner(
         name="HTTP Sink NGINX FIPS Endpoint",
@@ -99,6 +110,7 @@ def backend_command(
     command = [
         sys.executable,
         str(runner.script),
+        *runner.extra_args,
         "--timeout-seconds",
         f"{timeout_seconds:g}",
     ]
