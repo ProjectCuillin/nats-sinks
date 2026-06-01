@@ -147,6 +147,7 @@ nav:
           - NFFI / FFTS Tracking Custody: use-cases/defence/nffi-ffts-tracking-custody.md
           - NATO-Style Data Governance Metadata: use-cases/defence/nato-data-governance-metadata.md
           - Oracle Label Security With Oracle Database: use-cases/defence/oracle-label-security.md
+          - Oracle Label Security Integration Test Target: use-cases/defence/oracle-label-security-test-target.md
           - Deployment Certification Checklist: use-cases/defence/deployment-certification-checklist.md
           - LOGFAS-Related Mission Logistics To Oracle Database: use-cases/defence/logfas-logistics-oracle.md
           - Sensor Event Custody: use-cases/defence/sensor-event-custody.md

@@ -12,6 +12,7 @@ from nats_sinks.core.config import load_config
 
 DOCS_DIR = Path("docs")
 DEFENCE_DOC = DOCS_DIR / "use-cases" / "defence" / "oracle-label-security.md"
+TARGET_DOC = DOCS_DIR / "use-cases" / "defence" / "oracle-label-security-test-target.md"
 EXAMPLE_DIR = Path("examples/use-cases/defence/oracle-label-security")
 
 _IP_LITERAL = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -57,21 +58,31 @@ def test_oracle_label_security_blueprint_is_discoverable() -> None:
     """The OLS blueprint should be linked from the public docs tree."""
 
     content = _read(DEFENCE_DOC)
+    target_content = _read(TARGET_DOC)
     mkdocs_config = _read(Path("mkdocs.yml"))
     use_cases_index = _read(DOCS_DIR / "use-cases" / "index.md")
     defence_index = _read(DOCS_DIR / "use-cases" / "defence" / "index.md")
     oracle_sink = _read(DOCS_DIR / "oracle-sink.md")
     security_profile = _read(DOCS_DIR / "security-label-profile.md")
+    testing = _read(DOCS_DIR / "testing.md")
 
     assert "```mermaid" in content
     assert "commit-then-ACK" in content
     assert "does not create Oracle Label Security policies" in content
     assert "Oracle Database security administrator" in content
+    assert "Oracle Label Security Integration Test Target" in target_content
+    assert "does not create Oracle Label Security policies" in target_content
+    assert "unblocks the design work" in target_content
     assert "oracle-label-security.md" in mkdocs_config
+    assert "oracle-label-security-test-target.md" in mkdocs_config
     assert "(defence/oracle-label-security.md)" in use_cases_index
+    assert "(defence/oracle-label-security-test-target.md)" in use_cases_index
     assert "(oracle-label-security.md)" in defence_index
+    assert "(oracle-label-security-test-target.md)" in defence_index
     assert "Oracle Label Security With Oracle Database" in oracle_sink
+    assert "Oracle Label Security Integration Test Target" in oracle_sink
     assert "Oracle Label Security With Oracle Database" in security_profile
+    assert "run-oracle-label-security-target-check.py" in testing
 
 
 def test_oracle_label_security_json_fixtures_are_valid_and_synthetic() -> None:

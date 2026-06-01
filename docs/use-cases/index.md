@@ -35,6 +35,7 @@ flowchart LR
 - [Persisting Link 16 / TADIL-J J-Series Messages To Oracle Database](defence/link16-j-series-oracle.md)
 - [Persisting LOGFAS-Related Mission Logistics Events To Oracle Database](defence/logfas-logistics-oracle.md)
 - [Oracle Label Security With Oracle Database](defence/oracle-label-security.md)
+- [Oracle Label Security Integration Test Target](defence/oracle-label-security-test-target.md)
 - [Sensor Event Custody](defence/sensor-event-custody.md)
 - [Classification And Labels](defence/classification-and-labels.md)
 - [Chain Of Custody](defence/chain-of-custody.md)

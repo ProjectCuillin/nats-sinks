@@ -725,6 +725,51 @@ blocked-results report. The report records each matrix entry, its container
 mode, and the public reason it remains untested without starting Docker or
 embedding local registry details.
 
+## Oracle Label Security Target Check
+
+Oracle Label Security integration evidence is deliberately separate from the
+normal Oracle sink integration suite. It requires a prepared Oracle Database
+target whose Oracle Label Security policy, synthetic table, labels,
+authorizations, and least-privileged runtime user are owned by a database
+security administrator.
+
+With no gate, the helper skips successfully:
+
+```bash
+python scripts/run-oracle-label-security-target-check.py
+```
+
+Validate a local configuration without connecting to Oracle Database:
+
+```bash
+NATS_SINKS_OLS_INTEGRATION=1 \
+NATS_SINKS_OLS_DSN="<configured-oracle-service-name>" \
+NATS_SINKS_OLS_USER="<least-privileged-runtime-user>" \
+NATS_SINKS_OLS_PASSWORD_ENV=ORACLE_PASSWORD \
+ORACLE_PASSWORD="<runtime-password-from-secret-store>" \
+python scripts/run-oracle-label-security-target-check.py --dry-run
+```
+
+Run the live synthetic write/read/delete probe only against an approved
+prepared target:
+
+```bash
+python scripts/run-oracle-label-security-target-check.py --allow-write-probe
+```
+
+`scripts/check-sinks.sh` keeps the check disabled unless explicitly requested:
+
+```bash
+NATS_SINKS_RUN_ORACLE_LABEL_SECURITY_TARGET=1 scripts/check-sinks.sh
+```
+
+That gate runs the dry-run by default. Set
+`NATS_SINKS_ORACLE_LABEL_SECURITY_WRITE_PROBE=1` only when the target can
+safely accept and remove one synthetic row. See
+[Oracle Label Security Integration Test Target](use-cases/defence/oracle-label-security-test-target.md)
+for the target responsibilities, environment variables, evidence rules, and
+relationship to row-label mapping work.
+
 ## Rendered Service-Discovery Configuration Validation
 
 Rendered configuration review is tested as an offline CLI path. It validates

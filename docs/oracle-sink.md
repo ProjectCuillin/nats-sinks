@@ -461,7 +461,10 @@ Those responsibilities remain with Oracle Database security administrators and
 deployment-owned migrations, triggers, promotion processes, or future
 explicitly designed sink mapping support. See
 [Oracle Label Security With Oracle Database](use-cases/defence/oracle-label-security.md)
-for the conceptual blueprint.
+for the conceptual blueprint and
+[Oracle Label Security Integration Test Target](use-cases/defence/oracle-label-security-test-target.md)
+for the optional synthetic target check that future row-label mapping work must
+use before claiming runtime support.
 
 Example:
 
