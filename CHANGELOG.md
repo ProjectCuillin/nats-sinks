@@ -12,6 +12,9 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added issue #423 documentation subpages for each Oracle Database version
+  matrix entry and clarified whether each entry is locally container-tested,
+  OCI cloud-tested, passed, failed, or still untested.
 - Added deployment and security guidance for issues #333, #338, #340, and
   #46. The new pages document secret-store credential management,
   service-registration and discovery boundaries, reviewable Consul and

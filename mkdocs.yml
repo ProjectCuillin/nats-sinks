@@ -102,7 +102,19 @@ nav:
       - SBOM: sbom.md
   - Testing And Quality:
       - Testing: testing.md
-      - Oracle Database Version Matrix: oracle-database-version-matrix.md
+      - Oracle Database Version Matrix:
+          - Overview: oracle-database-version-matrix.md
+          - Autonomous Database Free 26ai: oracle-database-versions/adb-free-26ai.md
+          - Oracle Database Free 26ai: oracle-database-versions/oracle-free-26ai.md
+          - Autonomous Database Free 23ai: oracle-database-versions/adb-free-23ai.md
+          - Oracle Database Free 23ai / 23c-Era Images: oracle-database-versions/oracle-free-23ai.md
+          - Oracle Database 21c XE: oracle-database-versions/oracle-21c-xe.md
+          - Autonomous Database Free 19c: oracle-database-versions/adb-free-19c.md
+          - Oracle Database 19c: oracle-database-versions/oracle-19c.md
+          - Oracle Database 18c XE: oracle-database-versions/oracle-18c-xe.md
+          - Oracle Database 12c Release 2: oracle-database-versions/oracle-12c-r2.md
+          - Oracle Database 12c Release 1: oracle-database-versions/oracle-12c-r1.md
+          - Oracle Database 11g Release 2 XE: oracle-database-versions/oracle-xe-11g-r2.md
       - NATS JetStream FIPS Test Service: nats-jetstream-test-container.md
       - HTTP Sink NGINX FIPS Test Endpoint: http-nginx-test-container.md
       - Oracle MySQL Test Container: oracle-mysql-test-container.md

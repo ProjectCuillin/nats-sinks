@@ -17,6 +17,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "run-oracle-db-version-matrix.py"
 MATRIX_FILE = REPO_ROOT / "examples" / "oracle-database-version-matrix" / "matrix.json"
+MATRIX_DOC = REPO_ROOT / "docs" / "oracle-database-version-matrix.md"
+VERSION_DOC_DIR = REPO_ROOT / "docs" / "oracle-database-versions"
 
 
 def _load_script() -> ModuleType:
@@ -48,6 +50,37 @@ def test_default_matrix_contains_required_oracle_version_inventory() -> None:
     } <= set(entries)
     assert entries["oracle-free-26ai"].service_name == "FREEPDB1"
     assert entries["adb-free-26ai"].container_mode == "adb-free-manual"
+
+
+def test_matrix_documentation_uses_evidence_first_table_and_subpages() -> None:
+    docs = MATRIX_DOC.read_text(encoding="utf-8")
+    expected_doc_pages = {
+        "adb-free-26ai": "adb-free-26ai.md",
+        "oracle-free-26ai": "oracle-free-26ai.md",
+        "adb-free-23ai": "adb-free-23ai.md",
+        "oracle-free-23ai": "oracle-free-23ai.md",
+        "oracle-21c-xe": "oracle-21c-xe.md",
+        "adb-free-19c": "adb-free-19c.md",
+        "oracle-19c": "oracle-19c.md",
+        "oracle-18c-xe": "oracle-18c-xe.md",
+        "oracle-12c-r2": "oracle-12c-r2.md",
+        "oracle-12c-r1": "oracle-12c-r1.md",
+        "oracle-xe-11g-r2": "oracle-xe-11g-r2.md",
+    }
+
+    assert "| Matrix entry | local / OCI cloud tested | status | documentation |" in docs
+    assert "`adb-free-26ai` - Autonomous Database Free 26ai | OCI cloud target | Passed" in docs
+    assert "`adb-free-23ai` - Autonomous Database Free 23ai | Not tested | Untested" in docs
+
+    for entry_id, page in expected_doc_pages.items():
+        assert f"`{entry_id}`" in docs
+        assert f"oracle-database-versions/{page}" in docs
+        subpage = VERSION_DOC_DIR / page
+        assert subpage.exists()
+        subpage_text = subpage.read_text(encoding="utf-8")
+        assert "## Current Status" in subpage_text
+        assert "| local / OCI cloud tested |" in subpage_text
+        assert "| Status |" in subpage_text
 
 
 @pytest.mark.parametrize(
