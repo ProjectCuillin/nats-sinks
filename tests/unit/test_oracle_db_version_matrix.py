@@ -50,6 +50,8 @@ def test_default_matrix_contains_required_oracle_version_inventory() -> None:
     } <= set(entries)
     assert entries["oracle-free-26ai"].service_name == "FREEPDB1"
     assert entries["adb-free-26ai"].container_mode == "adb-free-manual"
+    assert entries["oracle-free-26ai"].blocking_reason
+    assert entries["adb-free-26ai"].blocking_reason
 
 
 def test_matrix_documentation_uses_evidence_first_table_and_subpages() -> None:
@@ -181,8 +183,29 @@ def test_adb_entries_are_not_run_by_single_instance_runner() -> None:
     )
 
     assert result["status"] == "requires_manual_config"
-    assert "single-instance" in result["detail"]
+    assert result["detail"] == entry.blocking_reason
     assert "image_ref_configured" in result
+
+
+def test_adb_entries_report_manual_config_even_without_image_ref() -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "adb-free-26ai"
+    )
+    options = module.MatrixRunOptions(
+        timeout_seconds=120.0,
+        preserve_containers=False,
+        allow_pull=False,
+        dry_run=False,
+        with_disconnected_replay=False,
+    )
+
+    result = module.run_entry(entry, image_ref=None, options=options)
+
+    assert result["status"] == "requires_manual_config"
+    assert result["container_mode"] == "adb-free-manual"
+    assert result["blocking_reason"] == entry.blocking_reason
+    assert result["image_ref_configured"] is False
 
 
 def test_dry_run_writes_sanitized_evidence_without_container_values(tmp_path: Path) -> None:
@@ -205,6 +228,8 @@ def test_dry_run_writes_sanitized_evidence_without_container_values(tmp_path: Pa
     report = json.loads(evidence.read_text(encoding="utf-8"))
     assert report["schema"] == module.MATRIX_SCHEMA
     assert report["results"][0]["status"] == "dry_run"
+    assert report["results"][0]["blocking_reason"]
+    assert report["results"][0]["container_mode"] == "single-instance"
     serialized = json.dumps(report)
     assert "ORACLE_PWD" not in serialized
     assert "NATS_SINKS_MATRIX_ORACLE_PASSWORD" not in serialized
@@ -237,6 +262,23 @@ def test_missing_local_image_is_skipped_without_allow_pull(
 
     assert result["status"] == "image_not_present"
     assert "internal mirror" in result["detail"]
+
+
+def test_include_all_records_blocking_reasons_without_image_refs(tmp_path: Path) -> None:
+    module = _load_script()
+    evidence = tmp_path / "report.json"
+
+    result = module.main(["--include", "all", "--evidence-file", str(evidence)])
+
+    assert result == 0
+    report = json.loads(evidence.read_text(encoding="utf-8"))
+    statuses = {item["id"]: item["status"] for item in report["results"]}
+    assert statuses["oracle-free-26ai"] == "requires_image_ref"
+    assert statuses["oracle-xe-11g-r2"] == "requires_image_ref"
+    assert statuses["adb-free-26ai"] == "requires_manual_config"
+    for item in report["results"]:
+        assert item["blocking_reason"]
+        assert item["container_mode"] in {"single-instance", "adb-free-manual"}
 
 
 def test_cleanup_runs_after_started_container(monkeypatch: pytest.MonkeyPatch) -> None:

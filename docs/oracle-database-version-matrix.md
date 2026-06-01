@@ -57,6 +57,13 @@ The default runner inventory lives in
 The runner inventory covers the same matrix IDs listed above. It is an
 execution inventory, not a compatibility claim.
 
+Each inventory entry carries a sanitized blocked reason. This lets maintainers
+produce release evidence for every matrix entry even when a live Oracle
+Database image is not available on the local machine. Single-instance entries
+without an explicit image reference report `requires_image_ref`; Autonomous
+Database Free container entries report `requires_manual_config` until a
+dedicated Autonomous Database Free runner profile exists.
+
 Public source references used for this inventory are
 [Oracle Container Registry Database Free](https://container-registry.oracle.com/ords/ocr/ba/database/free),
 [Oracle Autonomous Database Free Container Image](https://docs.oracle.com/en/cloud/paas/autonomous-database/adbsa/autonomous-database-container-free.html),
@@ -108,12 +115,21 @@ python scripts/run-oracle-db-version-matrix.py \
   --with-disconnected-replay
 ```
 
+Produce a blocked-results evidence report for the full inventory without
+starting Docker:
+
+```bash
+python scripts/run-oracle-db-version-matrix.py --include all
+```
+
 The runner writes sanitized evidence to
 `.local/oracle-db-version-matrix/oracle-db-version-matrix-report.json` by
 default. That path is ignored by Git. The report includes matrix IDs, source
 types, support statuses, and high-level test outcomes. It does not include
 passwords, full connection strings, container names, container IDs, local image
 layers, host-specific paths, raw Docker logs, payloads, or private endpoints.
+When an entry is still blocked, the report includes only the public matrix ID,
+container mode, declared source type, support status, and safe blocked reason.
 
 ## What The Live Runner Does
 
@@ -132,6 +148,10 @@ For single-instance Oracle Database entries, the runner:
 9. optionally enables disconnected replay certification;
 10. removes the container by default.
 
+For entries that cannot be run yet, the runner stops before Docker and records
+the blocked status. It does not invent a passing, expected, or failed
+compatibility claim for entries that were not actually started and certified.
+
 The runner refuses implicit or `latest` image tags. Use explicit tags or
 digests so the evidence can be repeated later.
 
@@ -144,8 +164,8 @@ Matrix evidence uses these status values:
 | `tested` | The selected container started and Oracle sink certification passed. |
 | `test_failed` | The selected container started, but certification failed. Raise a managed bug before fixing code. |
 | `dry_run` | The selected plan was validated without starting Docker. |
-| `requires_image_ref` | The inventory entry needs a concrete image reference from the operator. |
-| `requires_manual_config` | The entry is documented but not executable by the single-instance runner. |
+| `requires_image_ref` | The inventory entry needs a concrete image reference from the operator. The evidence includes the entry-specific blocked reason. |
+| `requires_manual_config` | The entry is documented but not executable by the single-instance runner. The evidence includes the profile-specific blocked reason. |
 | `image_not_present` | The image is absent locally and `--allow-pull` was not selected. |
 | `image_pull_failed` | Docker could not pull the selected image. |
 | `container_start_failed` | Docker did not start the selected container. |

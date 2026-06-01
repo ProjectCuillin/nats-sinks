@@ -13,6 +13,7 @@
       "service_name": "XE",
       "container_port": 1521,
       "readiness_patterns": ["DATABASE IS READY TO USE"],
+      "blocking_reason": "Blocked until an operator provides an approved Oracle Database 11g Release 2 XE SingleInstance image built or mirrored under the applicable Oracle license terms.",
       "notes": [
         "Historical XE version retained for compatibility investigation only.",
         "Use an operator-built or internally mirrored image that satisfies Oracle licensing requirements."
@@ -30,6 +31,7 @@
       "service_name": "ORCLPDB1",
       "container_port": 1521,
       "readiness_patterns": ["DATABASE IS READY TO USE"],
+      "blocking_reason": "Blocked until an operator provides an approved Oracle Database 12c Release 1 SingleInstance image built with separately obtained Oracle installation media.",
       "notes": [
         "Requires operator-provided Oracle Database installation media or an approved internal image."
       ]
@@ -46,6 +48,7 @@
       "service_name": "ORCLPDB1",
       "container_port": 1521,
       "readiness_patterns": ["DATABASE IS READY TO USE"],
+      "blocking_reason": "Blocked until an operator provides an approved Oracle Database 12c Release 2 SingleInstance image built with separately obtained Oracle installation media.",
       "notes": [
         "Requires operator-provided Oracle Database installation media or an approved internal image."
       ]
@@ -62,6 +65,7 @@
       "service_name": "XEPDB1",
       "container_port": 1521,
       "readiness_patterns": ["DATABASE IS READY TO USE"],
+      "blocking_reason": "Blocked until an operator provides an approved Oracle Database 18c XE SingleInstance image built after accepting the applicable Oracle terms.",
       "notes": [
         "Can be built locally through Oracle docker-images when the operator accepts the applicable terms."
       ]
@@ -78,6 +82,7 @@
       "service_name": "ORCLPDB1",
       "container_port": 1521,
       "readiness_patterns": ["DATABASE IS READY TO USE"],
+      "blocking_reason": "Blocked until an operator provides an approved Oracle Database 19c SingleInstance image built with separately obtained Oracle installation media.",
       "notes": [
         "Requires operator-provided Oracle Database installation media or an approved internal image."
       ]
@@ -94,6 +99,7 @@
       "service_name": "XEPDB1",
       "container_port": 1521,
       "readiness_patterns": ["DATABASE IS READY TO USE"],
+      "blocking_reason": "Blocked until an operator provides an approved Oracle Database 21c XE SingleInstance image built after accepting the applicable Oracle terms.",
       "notes": [
         "Can be built locally through Oracle docker-images when the operator accepts the applicable terms."
       ]
@@ -110,6 +116,7 @@
       "service_name": "FREEPDB1",
       "container_port": 1521,
       "readiness_patterns": ["DATABASE IS READY TO USE"],
+      "blocking_reason": "Blocked until a maintainer provides an explicit non-latest Oracle Database Free 23ai or 23c-era image tag or digest from Oracle Container Registry or an approved internal mirror.",
       "notes": [
         "Use an explicit Oracle Container Registry tag or an approved internal mirror."
       ]
@@ -126,6 +133,7 @@
       "service_name": "FREEPDB1",
       "container_port": 1521,
       "readiness_patterns": ["DATABASE IS READY TO USE"],
+      "blocking_reason": "Blocked until a maintainer provides an explicit non-latest Oracle Database Free 26ai image tag or digest from Oracle Container Registry or an approved internal mirror.",
       "notes": [
         "Use an explicit Oracle Container Registry tag or an approved internal mirror."
       ]
@@ -142,6 +150,7 @@
       "service_name": null,
       "container_port": 1522,
       "readiness_patterns": [],
+      "blocking_reason": "Blocked until the matrix runner has a dedicated Autonomous Database Free container profile for startup, readiness, wallet or TLS setup, service naming, and least-privilege user bootstrap.",
       "notes": [
         "ADB Free containers require additional operator setup and are documented in the matrix but not run by the single-instance runner."
       ]
@@ -158,6 +167,7 @@
       "service_name": null,
       "container_port": 1522,
       "readiness_patterns": [],
+      "blocking_reason": "Blocked until the matrix runner has a dedicated Autonomous Database Free container profile for startup, readiness, wallet or TLS setup, service naming, and least-privilege user bootstrap.",
       "notes": [
         "ADB Free containers require additional operator setup and are documented in the matrix but not run by the single-instance runner."
       ]
@@ -174,6 +184,7 @@
       "service_name": null,
       "container_port": 1522,
       "readiness_patterns": [],
+      "blocking_reason": "Blocked until the matrix runner has a dedicated Autonomous Database Free container profile for startup, readiness, wallet or TLS setup, service naming, and least-privilege user bootstrap.",
       "notes": [
         "ADB Free containers require additional operator setup and are documented in the matrix but not run by the single-instance runner."
       ]

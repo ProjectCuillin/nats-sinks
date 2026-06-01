@@ -578,6 +578,12 @@ removes the container by default. See
 [Oracle Database Version Matrix](oracle-database-version-matrix.md) for the
 inventory, status model, prerequisites, exclusions, and evidence format.
 
+If no suitable Oracle Database image is available locally, run
+`python scripts/run-oracle-db-version-matrix.py --include all` to produce a
+blocked-results report. The report records each matrix entry, its container
+mode, and the public reason it remains untested without starting Docker or
+embedding local registry details.
+
 ## Subject-Aware Observability Certification
 
 Subject-aware observability has its own focused certification suite because

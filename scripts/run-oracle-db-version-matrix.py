@@ -95,6 +95,7 @@ class MatrixEntry:
     container_port: int
     readiness_patterns: tuple[str, ...]
     notes: tuple[str, ...]
+    blocking_reason: str | None
 
 
 @dataclass(frozen=True)
@@ -171,6 +172,9 @@ def _entry_from_mapping(raw: Mapping[str, object]) -> MatrixEntry:
             raw.get("readiness_patterns"), field="readiness_patterns", entry_id=entry_id
         ),
         notes=_string_tuple(raw.get("notes"), field="notes", entry_id=entry_id),
+        blocking_reason=_optional_string(
+            raw.get("blocking_reason"), field="blocking_reason", entry_id=entry_id
+        ),
     )
 
 
@@ -435,10 +439,13 @@ def _status_record(
         "oracle_version": entry.oracle_version,
         "source_type": entry.source_type,
         "declared_support_status": entry.support_status,
+        "container_mode": entry.container_mode,
         "status": status,
         "detail": detail,
         "image_ref_configured": image_ref_present,
     }
+    if entry.blocking_reason is not None:
+        record["blocking_reason"] = entry.blocking_reason
     if test_command is not None:
         record["test_command"] = list(test_command)
     return record
@@ -453,23 +460,23 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
     """Run or dry-run one matrix entry and return sanitized evidence."""
 
     image_ref_present = bool(image_ref)
-    if image_ref is None:
-        return _status_record(
-            entry,
-            status="requires_image_ref",
-            detail="Operator must provide a concrete explicit image tag or digest.",
-            image_ref_present=image_ref_present,
-        )
-    validate_image_reference(image_ref)
     if entry.container_mode != "single-instance":
         return _status_record(
             entry,
             status="requires_manual_config",
-            detail=(
-                "This matrix entry is documented but not executable by the single-instance runner."
-            ),
+            detail=entry.blocking_reason
+            or "This matrix entry is documented but not executable by the single-instance runner.",
             image_ref_present=image_ref_present,
         )
+    if image_ref is None:
+        return _status_record(
+            entry,
+            status="requires_image_ref",
+            detail=entry.blocking_reason
+            or "Operator must provide a concrete explicit image tag or digest.",
+            image_ref_present=image_ref_present,
+        )
+    validate_image_reference(image_ref)
     if options.dry_run:
         return _status_record(
             entry,
@@ -604,6 +611,7 @@ def list_entries(entries: Sequence[MatrixEntry], *, json_output: bool) -> None:
                         "container_mode": entry.container_mode,
                         "image_ref_configured": entry.image_ref is not None,
                         "image_ref_hint": entry.image_ref_hint,
+                        "blocking_reason": entry.blocking_reason,
                     }
                     for entry in entries
                 ],
