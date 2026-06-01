@@ -70,6 +70,9 @@ def test_oracle_label_security_blueprint_is_discoverable() -> None:
     assert "commit-then-ACK" in content
     assert "does not create Oracle Label Security policies" in content
     assert "Oracle Database security administrator" in content
+    assert "v0.4.4 Row-Label Mapping Decision" in content
+    assert "first-party Oracle sink row-label mapping code" in content
+    assert "deferred" in content
     assert "Oracle Label Security Integration Test Target" in target_content
     assert "does not create Oracle Label Security policies" in target_content
     assert "unblocks the design work" in target_content
@@ -81,6 +84,7 @@ def test_oracle_label_security_blueprint_is_discoverable() -> None:
     assert "(oracle-label-security-test-target.md)" in defence_index
     assert "Oracle Label Security With Oracle Database" in oracle_sink
     assert "Oracle Label Security Integration Test Target" in oracle_sink
+    assert "row-label binding remains deferred" in oracle_sink
     assert "Oracle Label Security With Oracle Database" in security_profile
     assert "run-oracle-label-security-target-check.py" in testing
 

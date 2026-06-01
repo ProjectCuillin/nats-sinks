@@ -466,6 +466,11 @@ for the conceptual blueprint and
 for the optional synthetic target check that future row-label mapping work must
 use before claiming runtime support.
 
+The v0.4.4 row-label mapping decision is conservative: first-party runtime
+row-label binding remains deferred, and the supported pattern is still
+database-owned mapping from persisted metadata into an approved Oracle Label
+Security design.
+
 Example:
 
 ```json
