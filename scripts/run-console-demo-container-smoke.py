@@ -42,6 +42,8 @@ OUTPUT_TAIL_CHARS = 4000
 MAX_HTTP_RESPONSE_BYTES = 1_048_576
 MAX_TCP_PORT = 65535
 HTTP_OK = 200
+MIN_DYNAMIC_INTERVAL_SECONDS = 0.5
+MAX_DYNAMIC_INTERVAL_SECONDS = 30.0
 IMAGE_REFERENCE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 SENTINELS = (
     "SECRET_SENTINEL_PASSWORD",
@@ -169,6 +171,8 @@ def docker_run_command(
     container_name: str,
     host_port: int,
     password: str,
+    dynamic_enabled: str = "true",
+    dynamic_interval_seconds: str = "1",
 ) -> list[str]:
     """Return the fixed Docker run command with host-loopback publishing."""
 
@@ -182,8 +186,35 @@ def docker_run_command(
         f"127.0.0.1:{host_port}:8765",
         "-e",
         f"NATS_SINKS_CONSOLE_DEMO_PASSWORD={password}",
+        "-e",
+        f"NATS_SINKS_CONSOLE_DEMO_DYNAMIC={dynamic_enabled}",
+        "-e",
+        f"NATS_SINKS_CONSOLE_DEMO_DYNAMIC_INTERVAL_SECONDS={dynamic_interval_seconds}",
         image_tag,
     ]
+
+
+def demo_dynamic_environment() -> tuple[str, str]:
+    """Return validated dynamic-backend settings for the demo container."""
+
+    enabled = os.environ.get("NATS_SINKS_CONSOLE_DEMO_DYNAMIC", "true").strip().lower()
+    if enabled not in {"true", "false"}:
+        raise ConsoleDemoSmokeError("NATS_SINKS_CONSOLE_DEMO_DYNAMIC must be true or false.")
+    interval = os.environ.get("NATS_SINKS_CONSOLE_DEMO_DYNAMIC_INTERVAL_SECONDS", "1").strip()
+    try:
+        parsed_interval = float(interval)
+    except ValueError as exc:
+        raise ConsoleDemoSmokeError(
+            "NATS_SINKS_CONSOLE_DEMO_DYNAMIC_INTERVAL_SECONDS must be numeric."
+        ) from exc
+    if (
+        parsed_interval < MIN_DYNAMIC_INTERVAL_SECONDS
+        or parsed_interval > MAX_DYNAMIC_INTERVAL_SECONDS
+    ):
+        raise ConsoleDemoSmokeError(
+            "NATS_SINKS_CONSOLE_DEMO_DYNAMIC_INTERVAL_SECONDS must be between 0.5 and 30."
+        )
+    return enabled, interval
 
 
 def run_command(
@@ -288,7 +319,7 @@ def assert_no_sentinels(payloads: list[Any]) -> None:
             )
 
 
-def verify_demo(port: int, *, password: str) -> None:
+def verify_demo(port: int, *, password: str, expect_dynamic: bool = True) -> None:
     """Exercise the local demo API and static frontend entry point."""
 
     static_index = http_request(port=port, method="GET", path="/")
@@ -331,6 +362,8 @@ def verify_demo(port: int, *, password: str) -> None:
                 path=path,
             )
         )
+    if expect_dynamic:
+        payloads.extend(assert_dynamic_metrics(port, headers=auth_headers))
 
     alerts = payloads[8]
     first_alert = next(iter(alerts.get("alerts", [])), None) if isinstance(alerts, dict) else None
@@ -358,6 +391,45 @@ def verify_demo(port: int, *, password: str) -> None:
     if "local console login succeeded" not in actions and "login_success" not in actions:
         raise ConsoleDemoSmokeError("Audit log did not include login evidence.")
     assert_no_sentinels(payloads)
+
+
+def assert_dynamic_metrics(port: int, *, headers: dict[str, str]) -> list[dict[str, Any]]:
+    """Verify that the local synthetic backend is updating the metrics snapshot."""
+
+    first = assert_json_ok(
+        http_request(port=port, method="GET", path="/api/v1/metrics/current", headers=headers),
+        path="/api/v1/metrics/current",
+    )
+    time.sleep(2.2)
+    second = assert_json_ok(
+        http_request(port=port, method="GET", path="/api/v1/metrics/current", headers=headers),
+        path="/api/v1/metrics/current",
+    )
+    first_written = metric_value(first, "messages_written_total")
+    second_written = metric_value(second, "messages_written_total")
+    first_generated = float(first.get("generated_at_epoch_seconds", 0.0))
+    second_generated = float(second.get("generated_at_epoch_seconds", 0.0))
+    if second_generated <= first_generated or second_written <= first_written:
+        raise ConsoleDemoSmokeError("Synthetic console backend did not produce changing metrics.")
+    history = assert_json_ok(
+        http_request(port=port, method="GET", path="/api/v1/metrics/history", headers=headers),
+        path="/api/v1/metrics/history",
+    )
+    if not history.get("rows"):
+        raise ConsoleDemoSmokeError("Synthetic console demo did not record metric history.")
+    return [first, second, history]
+
+
+def metric_value(payload: dict[str, Any], name: str) -> float:
+    """Extract one metric value from a local console metrics response."""
+
+    rows = payload.get("rows", [])
+    if not isinstance(rows, list):
+        return 0.0
+    for row in rows:
+        if isinstance(row, dict) and row.get("name") == name:
+            return float(row.get("value", 0.0))
+    return 0.0
 
 
 def http_request_cookie(response: HttpResponse) -> str:
@@ -429,6 +501,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 timeout=float(args.build_timeout_seconds),
             )
         password = os.environ.get("NATS_SINKS_CONSOLE_DEMO_PASSWORD", DEFAULT_PASSWORD)
+        dynamic_enabled, dynamic_interval_seconds = demo_dynamic_environment()
         docker_rm(str(args.container_name))
         run_command(
             docker_run_command(
@@ -436,12 +509,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 container_name=str(args.container_name),
                 host_port=host_port,
                 password=password,
+                dynamic_enabled=dynamic_enabled,
+                dynamic_interval_seconds=dynamic_interval_seconds,
             ),
             timeout=30.0,
         )
         container_started = True
         wait_for_health(host_port, timeout_seconds=float(args.timeout_seconds))
-        verify_demo(host_port, password=password)
+        verify_demo(host_port, password=password, expect_dynamic=dynamic_enabled == "true")
         sys.stdout.write(
             f"Local Admin Console demo smoke passed. URL=http://127.0.0.1:{host_port}\n"
         )

@@ -309,13 +309,15 @@ def flow_graph_view(config: ConsoleConfig) -> dict[str, Any]:
             "edges": [],
             "error": result.error,
         }
+    metrics = current_metrics_view(config)
+    statuses = _flow_statuses(metrics)
     nodes: list[dict[str, Any]] = [
-        _node("nats", "NATS connection", "source", "unknown"),
-        _node("stream", "JetStream stream", "stream", "unknown"),
-        _node("consumer", "Durable consumer", "consumer", "unknown"),
-        _node("runner", "JetStreamSinkRunner", "runner", "unknown"),
-        _node("envelope", "NatsEnvelope", "stage", "unknown"),
-        _node("policy", "Policy gates", "stage", "unknown"),
+        _node("nats", "NATS connection", "source", statuses["source"]),
+        _node("stream", "JetStream stream", "stream", statuses["source"]),
+        _node("consumer", "Durable consumer", "consumer", statuses["source"]),
+        _node("runner", "JetStreamSinkRunner", "runner", statuses["runner"]),
+        _node("envelope", "NatsEnvelope", "stage", statuses["runner"]),
+        _node("policy", "Policy gates", "stage", statuses["policy"]),
     ]
     edges: list[dict[str, str]] = [
         _edge("nats", "stream"),
@@ -327,22 +329,50 @@ def flow_graph_view(config: ConsoleConfig) -> dict[str, Any]:
     previous = "policy"
     for name, sink in sorted(_configured_sinks(result).items()):
         node_id = f"sink:{name}"
-        nodes.append(_node(node_id, name, f"sink:{sink.type}", "unknown"))
+        nodes.append(_node(node_id, name, f"sink:{sink.type}", statuses["sink"]))
         edges.append(_edge(previous, node_id))
         previous = node_id
     if result.dead_letter.enabled:
-        nodes.append(_node("dlq", "Dead-letter path", "dlq", "unknown"))
+        nodes.append(_node("dlq", "Dead-letter path", "dlq", statuses["dlq"]))
         edges.append(_edge("runner", "dlq"))
     if result.metrics.snapshot_file:
-        nodes.append(_node("metrics", "Metrics snapshot", "observability", "unknown"))
+        nodes.append(_node("metrics", "Metrics snapshot", "observability", statuses["metrics"]))
         edges.append(_edge("runner", "metrics"))
     return {
         "schema": "nats_sinks.console.flow_graph.v1",
         "status": "ok",
         "mode": "logical",
+        "metrics_status": metrics.status,
         "nodes": nodes,
         "edges": edges,
         "raw_subjects_visible": False,
+    }
+
+
+def _flow_statuses(metrics: MetricsAdapterResult) -> dict[str, str]:
+    """Map safe aggregate metrics to graph node status labels."""
+
+    if metrics.status == "ok":
+        base = "healthy"
+    elif metrics.status == "stale":
+        base = "stale"
+    elif metrics.status in {"unconfigured", "unavailable"}:
+        base = "unknown"
+    else:
+        base = "warning"
+    row_values = {str(row["name"]): float(row["value"]) for row in metrics.rows}
+    failure_count = row_values.get(MetricNames.MESSAGES_FAILED_TOTAL, 0.0)
+    dlq_count = row_values.get(MetricNames.MESSAGES_DLQ_TOTAL, 0.0)
+    sink_errors = row_values.get(MetricNames.SINK_WRITE_ERRORS_TOTAL, 0.0)
+    ack_errors = row_values.get(MetricNames.ACK_ERRORS_TOTAL, 0.0)
+    policy_rejections = row_values.get(MetricNames.POLICY_MESSAGES_REJECTED_TOTAL, 0.0)
+    return {
+        "source": base,
+        "runner": "warning" if failure_count > 0 or ack_errors > 0 else base,
+        "policy": "warning" if policy_rejections > 0 else base,
+        "sink": "warning" if sink_errors > 0 else base,
+        "dlq": "warning" if dlq_count > 0 else base,
+        "metrics": base,
     }
 
 

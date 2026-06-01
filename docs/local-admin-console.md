@@ -621,8 +621,12 @@ The fixture-backed local demo container is tracked by
 maintainer and developer evaluation only. It does not connect to NATS, Oracle
 Database, Oracle MySQL Database, Oracle NoSQL Database, Oracle Coherence
 Community Edition, HTTP endpoints, object stores, or any sink destination.
+The dynamic synthetic backend extension is tracked by
+[#465](https://github.com/ProjectCuillin/nats-sinks/issues/465).
 
-Run the smoke test from the repository root:
+### Start The Test UI
+
+Run the maintained smoke helper from the repository root:
 
 ```bash
 python scripts/run-console-demo-container-smoke.py
@@ -634,8 +638,10 @@ The helper:
 - builds a disposable Oracle Linux 9 slim FIPS based demo image,
 - starts the container with the host port published on `127.0.0.1` only,
 - creates a local demo Security/Admin user,
+- starts a local synthetic metrics backend inside the container,
 - verifies health, bootstrap, login, status, config, metrics, graph, sink,
   alert, report, audit, and static frontend entry-point behavior,
+- verifies that the synthetic metrics backend is producing changing data,
 - verifies sentinel secret strings are absent from API and report payloads,
 - stops/removes the container and local demo image by default.
 
@@ -653,6 +659,44 @@ demo credentials are:
 
 Set `NATS_SINKS_CONSOLE_DEMO_PASSWORD` before running the helper to override
 the local demo password. Do not reuse this password anywhere else.
+
+When the container is kept running, open the printed `http://127.0.0.1:<port>`
+URL in a browser and sign in with the demo credentials. The Overview, Flows,
+Metrics, Alerts, DLQ, Reports, and Audit pages will show local synthetic data.
+The frontend refreshes the active page periodically, so counters and metric
+history move while the demo is running.
+
+### Synthetic Backend Behavior
+
+The demo backend is local to the container. It writes a bounded metrics
+snapshot to `/var/lib/nats-sinks-console-demo/metrics.json` once per second by
+default. The console API reads that file through the same safe metrics adapter
+used by the normal phase-1 console path.
+
+The generated data is deliberately synthetic:
+
+- aggregate message counters increase over time,
+- batch duration observations vary within small bounded values,
+- local warning conditions such as DLQ, policy rejection, and ACK/sink error
+  counters appear as safe aggregate signals,
+- the flow graph maps those aggregate signals into node statuses such as
+  `HEALTHY`, `WARNING`, or `STALE`,
+- no payloads, subjects, credentials, destination identities, classified data,
+  or real service details are generated.
+
+You can tune the interval for local review:
+
+```bash
+NATS_SINKS_CONSOLE_DEMO_DYNAMIC_INTERVAL_SECONDS=2 \
+  python scripts/run-console-demo-container-smoke.py --keep-running
+```
+
+To disable dynamic metrics and use the static fixture snapshot instead:
+
+```bash
+NATS_SINKS_CONSOLE_DEMO_DYNAMIC=false \
+  python scripts/run-console-demo-container-smoke.py --keep-running
+```
 
 Docker bridge networking requires the server inside the container to listen on
 the container interface, so the demo config sets `bind_host` to `0.0.0.0` and
@@ -679,6 +723,7 @@ The research split the implementation into these issues:
 | [#439](https://github.com/ProjectCuillin/nats-sinks/issues/439) | React/TypeScript/Blueprint frontend scaffold, app shell, and Playwright browser-test foundation. |
 | [#440](https://github.com/ProjectCuillin/nats-sinks/issues/440) | Phase-1 pages, graph, reports, alerts, audit, admin views. |
 | [#441](https://github.com/ProjectCuillin/nats-sinks/issues/441) | Local demo container and operator runbook. |
+| [#465](https://github.com/ProjectCuillin/nats-sinks/issues/465) | Dynamic synthetic data for the local demo UI. |
 
 ## Definition Of Done For Phase 1 MVP
 
