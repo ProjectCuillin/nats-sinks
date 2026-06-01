@@ -66,7 +66,8 @@ const SECRET_MARKERS = [
   "SECRET_SENTINEL_TOKEN",
   "SECRET_SENTINEL_PRIVATE_KEY",
   "SECRET_SENTINEL_PAYLOAD",
-  "SECRET_SENTINEL_DSN"
+  "SECRET_SENTINEL_DSN",
+  "SECRET_SENTINEL_RAW_SUBJECT"
 ];
 
 export function redactForDisplay(value: unknown): unknown {

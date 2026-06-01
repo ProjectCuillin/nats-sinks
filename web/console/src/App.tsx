@@ -4,7 +4,6 @@ import {
   Classes,
   FormGroup,
   H3,
-  HTMLSelect,
   InputGroup,
   Navbar,
   Spinner,
@@ -21,9 +20,14 @@ import {
   postEndpoint,
   redactForDisplay
 } from "./api";
+import { FlowsPage } from "./features/flows/FlowWorkspace";
 import type {
   BootstrapResponse,
   ClassificationBanner,
+  FlowEdgePayload,
+  FlowInspectorPayload,
+  FlowMetricSummary,
+  FlowNodePayload,
   NavItem,
   SessionResponse
 } from "./types";
@@ -80,6 +84,7 @@ export function App(): JSX.Element {
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [selectedPage, setSelectedPage] = useState("overview");
+  const [inspectorPayload, setInspectorPayload] = useState<unknown>(null);
   const [pageState, setPageState] = useState<PageState>({
     loading: false,
     error: null,
@@ -143,6 +148,7 @@ export function App(): JSX.Element {
     if (showLoading) {
       setPageState({ loading: true, error: null, payload: null });
     }
+    setInspectorPayload(null);
     try {
       const payload = await fetchEndpoint<unknown>(item.endpoint);
       setPageState({ loading: false, error: null, payload: redactForDisplay(payload) });
@@ -186,9 +192,11 @@ export function App(): JSX.Element {
           selectedPage={selectedPage}
           session={session}
           onAlertAction={handleAlertAction}
+          onInspect={setInspectorPayload}
           onLoadEndpoint={async (endpoint) => redactForDisplay(await fetchEndpoint(endpoint))}
           onLogout={handleLogout}
           onSelectPage={setSelectedPage}
+          inspectorPayload={inspectorPayload}
         />
       )}
       <ClassificationBanner banner={banner} position="bottom" />
@@ -291,18 +299,22 @@ function AuthenticatedShell({
   selectedPage,
   session,
   onAlertAction,
+  onInspect,
   onLoadEndpoint,
   onLogout,
-  onSelectPage
+  onSelectPage,
+  inspectorPayload
 }: {
   banner: ClassificationBanner;
   bootstrap: BootstrapResponse | null;
   csrfToken: string | null;
   currentNav: NavItem;
+  inspectorPayload: unknown;
   pageState: PageState;
   selectedPage: string;
   session: SessionResponse;
   onAlertAction: (alertId: string, action: "ack" | "notes") => Promise<void>;
+  onInspect: (payload: unknown) => void;
   onLoadEndpoint: (endpoint: string) => Promise<unknown>;
   onLogout: () => Promise<void>;
   onSelectPage: (page: string) => void;
@@ -346,11 +358,7 @@ function AuthenticatedShell({
             <p className="eyebrow">Phase 1</p>
             <h1>{currentNav.label}</h1>
           </div>
-          <HTMLSelect
-            aria-label="View mode"
-            value="runtime"
-            options={[{ label: "Runtime Health", value: "runtime" }]}
-          />
+          <Tag intent="primary">READ ONLY</Tag>
         </section>
         <PageBody
           csrfToken={csrfToken}
@@ -358,10 +366,11 @@ function AuthenticatedShell({
           pageState={pageState}
           session={session}
           onAlertAction={onAlertAction}
+          onInspect={onInspect}
           onLoadEndpoint={onLoadEndpoint}
         />
       </main>
-      <Inspector payload={pageState.payload} />
+      <Inspector payload={inspectorPayload ?? pageState.payload} />
     </div>
   );
 }
@@ -371,6 +380,7 @@ function PageBody({
   pageState,
   session,
   onAlertAction,
+  onInspect,
   onLoadEndpoint
 }: {
   csrfToken: string | null;
@@ -378,6 +388,7 @@ function PageBody({
   pageState: PageState;
   session: SessionResponse;
   onAlertAction: (alertId: string, action: "ack" | "notes") => Promise<void>;
+  onInspect: (payload: FlowInspectorPayload) => void;
   onLoadEndpoint: (endpoint: string) => Promise<unknown>;
 }): JSX.Element {
   if (pageState.loading) {
@@ -400,7 +411,7 @@ function PageBody({
     case "overview":
       return <OverviewPage payload={payload} />;
     case "flows":
-      return <FlowsPage payload={payload} />;
+      return <FlowsPage payload={payload} onInspect={onInspect} />;
     case "sinks":
       return <SinksPage payload={payload} />;
     case "metrics":
@@ -441,80 +452,6 @@ function OverviewPage({ payload }: { payload: Record<string, unknown> }): JSX.El
       <MetricCard label="Delivery Controls" value="DISABLED" tone="neutral" />
       <MetricCard label="Read Only" value={String(payload.read_only ?? true).toUpperCase()} />
       <MetricCard label="Metrics Age" value={formatValue(payload.metrics_age_seconds)} />
-    </div>
-  );
-}
-
-function FlowsPage({ payload }: { payload: Record<string, unknown> }): JSX.Element {
-  const [mode, setMode] = useState("Logical Flow");
-  const [zoom, setZoom] = useState(1);
-  const [selectedNode, setSelectedNode] = useState<Record<string, unknown> | null>(null);
-  const nodes = arrayValue(payload, "nodes");
-  const edges = arrayValue(payload, "edges");
-  return (
-    <div className="flow-layout">
-      <div className="flow-toolbar">
-        <HTMLSelect
-          aria-label="Graph mode"
-          value={mode}
-          onChange={(event) => setMode(event.currentTarget.value)}
-          options={[
-            "Logical Flow",
-            "Runtime Health",
-            "Failure / DLQ Path",
-            "Security / Custody Path",
-            "Fanout / Routing View",
-            "Observability View"
-          ]}
-        />
-        <Button icon={IconNames.ZOOM_IN} onClick={() => setZoom((value) => value + 0.1)}>
-          Zoom
-        </Button>
-        <Button icon={IconNames.ZOOM_OUT} onClick={() => setZoom((value) => Math.max(0.5, value - 0.1))}>
-          Shrink
-        </Button>
-        <Button icon={IconNames.FULLSCREEN} onClick={() => setZoom(1)}>
-          Fit
-        </Button>
-        <Button icon={IconNames.RESET} onClick={() => setSelectedNode(null)}>
-          Reset
-        </Button>
-        <Tag>{mode}</Tag>
-      </div>
-      <div className="flow-canvas" style={{ transform: `scale(${zoom})`, transformOrigin: "top left" }}>
-        {nodes.map((node, index) => {
-          const rendered = asRecord(node);
-          return (
-            <button
-              key={String(rendered.id ?? index)}
-              className="flow-node"
-              onClick={() => setSelectedNode(rendered)}
-              type="button"
-            >
-              <strong>{String(rendered.label ?? rendered.id ?? "node")}</strong>
-              <span>{String(rendered.kind ?? "stage")}</span>
-              <Tag minimal>{String(rendered.status ?? "UNKNOWN").toUpperCase()}</Tag>
-            </button>
-          );
-        })}
-      </div>
-      <Card className="data-card">
-        <h2>Edges</h2>
-        <ul className="compact-list">
-          {edges.map((edge, index) => {
-            const rendered = asRecord(edge);
-            return (
-              <li key={`${String(rendered.source)}-${String(rendered.target)}-${index}`}>
-                {String(rendered.source)} to {String(rendered.target)}
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      <Card className="data-card">
-        <h2>Selected Node</h2>
-        <pre>{JSON.stringify(selectedNode ?? { state: "No node selected" }, null, 2)}</pre>
-      </Card>
     </div>
   );
 }
@@ -739,6 +676,16 @@ function JsonCard({ payload }: { payload: unknown }): JSX.Element {
 }
 
 function Inspector({ payload }: { payload: unknown }): JSX.Element {
+  const rendered = asRecord(payload);
+  if (rendered.inspector_type === "flow-node") {
+    return <FlowNodeInspector payload={rendered as FlowInspectorPayload} />;
+  }
+  if (rendered.inspector_type === "flow-edge") {
+    return <FlowEdgeInspector payload={rendered as FlowInspectorPayload} />;
+  }
+  if (rendered.inspector_type === "flow-summary") {
+    return <FlowSummaryInspector payload={rendered as FlowInspectorPayload} />;
+  }
   const status = recordValue(payload, "status") ?? "unknown";
   return (
     <aside className="inspector-drawer">
@@ -746,6 +693,122 @@ function Inspector({ payload }: { payload: unknown }): JSX.Element {
       <p>Status: {String(status).toUpperCase()}</p>
       <p className="muted">Select graph nodes and report sections for more detail.</p>
     </aside>
+  );
+}
+
+function FlowSummaryInspector({ payload }: { payload: FlowInspectorPayload }): JSX.Element {
+  if (payload.inspector_type !== "flow-summary") {
+    return <Inspector payload={payload} />;
+  }
+  const graph = payload.graph;
+  return (
+    <aside className="inspector-drawer flow-rich-inspector">
+      <h2>Flow Inspector</h2>
+      <Tag intent="primary">{payload.mode}</Tag>
+      <MetricLine label="Graph status" value={String(graph.status ?? "unknown").toUpperCase()} />
+      <MetricLine label="Metrics freshness" value={String(graph.metrics_status ?? "unknown").toUpperCase()} />
+      <MetricLine label="Nodes" value={String(graph.nodes?.length ?? 0)} />
+      <MetricLine label="Edges" value={String(graph.edges?.length ?? 0)} />
+      <Card className="inspector-card">
+        <strong>Read-only view</strong>
+        <p className="muted">This console graph does not ACK, NAK, replay, pause, resume, restart, or mutate destinations.</p>
+      </Card>
+      <LegendList />
+    </aside>
+  );
+}
+
+function FlowNodeInspector({ payload }: { payload: FlowInspectorPayload }): JSX.Element {
+  if (payload.inspector_type !== "flow-node") {
+    return <Inspector payload={payload} />;
+  }
+  const node = payload.node;
+  return (
+    <aside className="inspector-drawer flow-rich-inspector">
+      <h2>{node.label}</h2>
+      <Tag intent="primary">{node.subtitle ?? node.type ?? "node"}</Tag>
+      <Tag>{String(node.status ?? "unknown").toUpperCase()}</Tag>
+      <MetricBlock metrics={node.metrics} />
+      <Card className="inspector-card">
+        <h3>Links</h3>
+        <MetricLine label="Upstream" value={String(payload.upstream.length)} />
+        <MetricLine label="Downstream" value={String(payload.downstream.length)} />
+      </Card>
+      <Card className="inspector-card">
+        <h3>Redacted Config</h3>
+        <pre>{JSON.stringify(node.redacted_config ?? { state: "Unavailable" }, null, 2)}</pre>
+      </Card>
+      <div className="inspector-action-row">
+        <Button small icon={IconNames.ARROW_LEFT}>Focus upstream</Button>
+        <Button small icon={IconNames.ARROW_RIGHT}>Focus downstream</Button>
+        <Button small icon={IconNames.CLIPBOARD}>Copy redacted summary</Button>
+      </div>
+    </aside>
+  );
+}
+
+function FlowEdgeInspector({ payload }: { payload: FlowInspectorPayload }): JSX.Element {
+  if (payload.inspector_type !== "flow-edge") {
+    return <Inspector payload={payload} />;
+  }
+  const edge = payload.edge;
+  return (
+    <aside className="inspector-drawer flow-rich-inspector">
+      <h2>{payload.source?.label ?? edge.source} to {payload.target?.label ?? edge.target}</h2>
+      <Tag intent="primary">{edge.type ?? "traffic"}</Tag>
+      <Tag>{String(edge.status ?? "unknown").toUpperCase()}</Tag>
+      <MetricBlock metrics={edge.metrics} />
+      <Card className="inspector-card">
+        <h3>Steering Config</h3>
+        <MetricLine label="Summary" value={edge.steering?.summary ?? "Unavailable"} />
+        <MetricLine label="Route" value={edge.steering?.route_name ?? "Unavailable"} />
+        <MetricLine label="Sink" value={edge.steering?.sink_name ?? "Unavailable"} />
+        <p className="muted">Raw subjects, payloads, credentials, and unsafe destination identifiers are hidden.</p>
+        <pre>{JSON.stringify(edge.steering?.redacted_config ?? { state: "Unavailable" }, null, 2)}</pre>
+      </Card>
+      <div className="inspector-action-row">
+        <Button small icon={IconNames.FLOW_LINEAR}>Focus path</Button>
+        <Button small icon={IconNames.CLIPBOARD}>Copy redacted steering summary</Button>
+      </div>
+    </aside>
+  );
+}
+
+function MetricBlock({ metrics }: { metrics?: FlowMetricSummary }): JSX.Element {
+  return (
+    <Card className="inspector-card">
+      <h3>Metrics</h3>
+      <MetricLine label="Total in" value={formatValue(metrics?.total_in)} />
+      <MetricLine label="Total out" value={formatValue(metrics?.total_out ?? metrics?.total)} />
+      <MetricLine label="msg/s" value={formatValue(metrics?.rate_out_per_sec ?? metrics?.rate_per_sec)} />
+      <MetricLine label="Failures" value={formatValue(metrics?.failed)} />
+      <MetricLine label="Retries" value={formatValue(metrics?.retries)} />
+      <MetricLine label="DLQ" value={formatValue(metrics?.dlq)} />
+      <MetricLine label="Last updated" value={formatValue(metrics?.last_seen)} />
+    </Card>
+  );
+}
+
+function MetricLine({ label, value }: { label: string; value: string }): JSX.Element {
+  return (
+    <div className="inspector-metric-line">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function LegendList(): JSX.Element {
+  return (
+    <Card className="inspector-card">
+      <h3>Legend</h3>
+      {["HEALTHY", "WARNING", "FAILING", "STALE", "DISABLED", "UNKNOWN"].map((label) => (
+        <div className="inspector-metric-line" key={label}>
+          <span>{label}</span>
+          <Tag>{label}</Tag>
+        </div>
+      ))}
+    </Card>
   );
 }
 

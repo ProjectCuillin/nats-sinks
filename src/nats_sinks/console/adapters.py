@@ -298,7 +298,7 @@ def sink_inventory_view(config: ConsoleConfig) -> dict[str, Any]:
 
 
 def flow_graph_view(config: ConsoleConfig) -> dict[str, Any]:
-    """Return deterministic logical flow graph data for the console UI."""
+    """Return deterministic sanitized flow graph data for the console UI."""
 
     result = _load_app_config(config)
     if isinstance(result, ConfigAdapterResult):
@@ -310,41 +310,430 @@ def flow_graph_view(config: ConsoleConfig) -> dict[str, Any]:
             "error": result.error,
         }
     metrics = current_metrics_view(config)
+    row_values = {str(row["name"]): float(row["value"]) for row in metrics.rows}
     statuses = _flow_statuses(metrics)
+    totals = _flow_metric_summary(row_values)
+    stream_label = _safe_label(result.nats.stream, fallback="JetStream stream")
+    consumer_label = _safe_label(result.nats.consumer, fallback="Durable consumer")
     nodes: list[dict[str, Any]] = [
-        _node("nats", "NATS connection", "source", statuses["source"]),
-        _node("stream", "JetStream stream", "stream", statuses["source"]),
-        _node("consumer", "Durable consumer", "consumer", statuses["source"]),
-        _node("runner", "JetStreamSinkRunner", "runner", statuses["runner"]),
-        _node("envelope", "NatsEnvelope", "stage", statuses["runner"]),
-        _node("policy", "Policy gates", "stage", statuses["policy"]),
+        _node(
+            "nats",
+            "NATS inflow",
+            "nats_source",
+            "source",
+            statuses["source"],
+            layer="inflow",
+            metrics=totals,
+            badges=[_rate_badge(totals)],
+            redacted_config={"server": DESTINATION_REDACTION, "subject": SUBJECT_REDACTION},
+        ),
+        _node(
+            "stream",
+            stream_label,
+            "jetstream_stream",
+            "JetStream stream",
+            statuses["source"],
+            layer="jetstream",
+            metrics=totals,
+            badges=[
+                _total_badge(
+                    row_values.get(MetricNames.MESSAGES_FETCHED_TOTAL, 0.0),
+                    "fetched",
+                )
+            ],
+            redacted_config={"stream": stream_label},
+        ),
+        _node(
+            "consumer",
+            consumer_label,
+            "durable_consumer",
+            "durable consumer",
+            statuses["source"],
+            layer="consumer",
+            metrics=totals,
+            badges=[
+                {
+                    "label": "durable" if result.nats.durable else "ephemeral",
+                    "intent": "primary",
+                }
+            ],
+            redacted_config={"consumer": consumer_label, "ack_policy": "commit first / ACK last"},
+        ),
+        _node(
+            "runner",
+            "nats-sinks runner",
+            "runner",
+            "commit first / ACK last",
+            statuses["runner"],
+            layer="runner",
+            metrics=totals,
+            badges=[{"label": "active", "intent": "success"}],
+            redacted_config={"delivery": "at-least-once; commit first; ACK last"},
+        ),
+        _node(
+            "envelope",
+            "NatsEnvelope",
+            "stage",
+            "envelope normalization",
+            statuses["runner"],
+            layer="runner",
+            metrics=totals,
+            badges=[{"label": "normalized", "intent": "primary"}],
+        ),
+        _node(
+            "authenticity",
+            "message authenticity",
+            "policy_gate",
+            "optional authenticity gate",
+            statuses["authenticity"],
+            layer="policy",
+            metrics=totals,
+            badges=[_enabled_badge(result.message_authenticity.enabled)],
+        ),
+        _node(
+            "encryption",
+            "payload encryption",
+            "policy_gate",
+            "payload bytes only",
+            statuses["encryption"],
+            layer="policy",
+            metrics=totals,
+            badges=[_enabled_badge(result.encryption.enabled)],
+        ),
+        _node(
+            "security-labels",
+            "security labels",
+            "policy_gate",
+            "metadata profile",
+            statuses["policy"],
+            layer="policy",
+            metrics=totals,
+            badges=[{"label": "redacted labels", "intent": "primary"}],
+        ),
+        _node(
+            "pre-sink-policy",
+            "pre-sink policy",
+            "policy_gate",
+            "policy gate",
+            statuses["policy"],
+            layer="policy",
+            metrics=totals,
+            badges=[_enabled_badge(result.pre_sink_policy.enabled)],
+        ),
+        _node(
+            "size-policy",
+            "size policy",
+            "policy_gate",
+            "bounded input gate",
+            statuses["policy"],
+            layer="policy",
+            metrics=totals,
+            badges=[_enabled_badge(result.size_policy.enabled)],
+        ),
+        _node(
+            "route-selector",
+            "route selector",
+            "route_selector",
+            "routing policy",
+            statuses["routing"],
+            layer="routing",
+            metrics=totals,
+            badges=[_enabled_badge(result.routing.enabled)],
+            redacted_config={"mode": result.routing.mode, "raw_subjects_visible": False},
+        ),
     ]
-    edges: list[dict[str, str]] = [
-        _edge("nats", "stream"),
-        _edge("stream", "consumer"),
-        _edge("consumer", "runner"),
-        _edge("runner", "envelope"),
-        _edge("envelope", "policy"),
+    edges: list[dict[str, Any]] = [
+        _edge(
+            "nats-to-stream",
+            "nats",
+            "stream",
+            "traffic",
+            statuses["source"],
+            totals,
+            "safe subject family",
+        ),
+        _edge(
+            "stream-to-consumer",
+            "stream",
+            "consumer",
+            "traffic",
+            statuses["source"],
+            totals,
+            "durable pull",
+        ),
+        _edge(
+            "consumer-to-runner",
+            "consumer",
+            "runner",
+            "traffic",
+            statuses["runner"],
+            totals,
+            "batch fetch",
+        ),
+        _edge(
+            "runner-to-envelope",
+            "runner",
+            "envelope",
+            "traffic",
+            statuses["runner"],
+            totals,
+            "normalize",
+        ),
+        _edge(
+            "envelope-to-authenticity",
+            "envelope",
+            "authenticity",
+            "policy",
+            statuses["authenticity"],
+            totals,
+            "auth gate",
+        ),
+        _edge(
+            "authenticity-to-encryption",
+            "authenticity",
+            "encryption",
+            "policy",
+            statuses["encryption"],
+            totals,
+            "payload gate",
+        ),
+        _edge(
+            "encryption-to-security-labels",
+            "encryption",
+            "security-labels",
+            "policy",
+            statuses["policy"],
+            totals,
+            "labels",
+        ),
+        _edge(
+            "security-labels-to-pre-sink-policy",
+            "security-labels",
+            "pre-sink-policy",
+            "policy",
+            statuses["policy"],
+            totals,
+            "policy pass",
+        ),
+        _edge(
+            "pre-sink-policy-to-size-policy",
+            "pre-sink-policy",
+            "size-policy",
+            "policy",
+            statuses["policy"],
+            totals,
+            "size pass",
+        ),
+        _edge(
+            "size-policy-to-route-selector",
+            "size-policy",
+            "route-selector",
+            "steering",
+            statuses["routing"],
+            totals,
+            "route",
+        ),
     ]
-    previous = "policy"
+    routing_enabled = result.routing.enabled or bool(result.routing.routes)
+    fanout_needed = len(_configured_sinks(result)) > 1 or routing_enabled
+    previous = "route-selector"
+    if fanout_needed:
+        nodes.append(
+            _node(
+                "fanout",
+                "fanout",
+                "fanout",
+                f"{len(_configured_sinks(result))} sinks",
+                statuses["routing"],
+                layer="routing",
+                metrics=totals,
+                badges=[{"label": f"{len(_configured_sinks(result))} sinks", "intent": "primary"}],
+            )
+        )
+        edges.append(
+            _edge(
+                "route-selector-to-fanout",
+                "route-selector",
+                "fanout",
+                "steering",
+                statuses["routing"],
+                totals,
+                "fanout",
+            )
+        )
+        previous = "fanout"
     for name, sink in sorted(_configured_sinks(result).items()):
         node_id = f"sink:{name}"
-        nodes.append(_node(node_id, name, f"sink:{sink.type}", statuses["sink"]))
-        edges.append(_edge(previous, node_id))
-        previous = node_id
+        destination_id = f"destination:{name}"
+        safe_sink_name = _safe_label(name, fallback="sink")
+        sink_metrics = {
+            **totals,
+            "failed": row_values.get(MetricNames.SINK_WRITE_ERRORS_TOTAL, 0.0),
+        }
+        nodes.append(
+            _node(
+                node_id,
+                safe_sink_name,
+                "sink",
+                f"{sink.type} sink",
+                statuses["sink"],
+                layer="sinks",
+                metrics=sink_metrics,
+                badges=[_rate_badge(totals), {"label": sink.type, "intent": "primary"}],
+                redacted_config={
+                    "sink": safe_sink_name,
+                    "type": sink.type,
+                    "destination": DESTINATION_REDACTION,
+                    "idempotency": _idempotency_summary(sink),
+                },
+            )
+        )
+        nodes.append(
+            _node(
+                destination_id,
+                _destination_label(sink.type),
+                "destination",
+                _destination_subtitle(sink.type),
+                statuses["sink"],
+                layer="destinations",
+                metrics=sink_metrics,
+                badges=[{"label": "durable boundary", "intent": "success"}],
+                redacted_config={"destination": DESTINATION_REDACTION, "sink": safe_sink_name},
+            )
+        )
+        route_name = _route_name_for_sink(result, name)
+        edges.append(
+            _edge(
+                f"{previous}-to-{node_id}",
+                previous,
+                node_id,
+                "steering",
+                statuses["sink"],
+                sink_metrics,
+                route_name or safe_sink_name,
+                steering={
+                    "summary": "redacted route or fanout branch selected this sink",
+                    "route_name": route_name,
+                    "fanout_branch": safe_sink_name if fanout_needed else None,
+                    "sink_name": safe_sink_name,
+                    "policy": "raw subjects hidden; destination identity redacted",
+                    "redacted_config": {
+                        "sink": safe_sink_name,
+                        "subject": SUBJECT_REDACTION,
+                        "destination": DESTINATION_REDACTION,
+                    },
+                },
+            )
+        )
+        edges.append(
+            _edge(
+                f"{node_id}-to-{destination_id}",
+                node_id,
+                destination_id,
+                "traffic",
+                statuses["sink"],
+                sink_metrics,
+                _destination_label(sink.type),
+                steering={
+                    "summary": "sink commit is the durable success boundary before ACK",
+                    "sink_name": safe_sink_name,
+                    "redacted_config": {"destination": DESTINATION_REDACTION},
+                },
+            )
+        )
     if result.dead_letter.enabled:
-        nodes.append(_node("dlq", "Dead-letter path", "dlq", statuses["dlq"]))
-        edges.append(_edge("runner", "dlq"))
+        dlq_metrics = {**totals, "dlq": row_values.get(MetricNames.MESSAGES_DLQ_TOTAL, 0.0)}
+        nodes.append(
+            _node(
+                "dlq",
+                "dead-letter",
+                "dlq",
+                "DLQ",
+                statuses["dlq"],
+                layer="dlq",
+                metrics=dlq_metrics,
+                badges=[{"label": f"DLQ {int(dlq_metrics['dlq'])}", "intent": "warning"}],
+                redacted_config={"subject": SUBJECT_REDACTION, "payloads_visible": False},
+            )
+        )
+        edges.append(
+            _edge(
+                "runner-to-dlq",
+                "runner",
+                "dlq",
+                "dlq",
+                statuses["dlq"],
+                dlq_metrics,
+                f"DLQ {int(dlq_metrics['dlq'])}",
+                steering={
+                    "summary": (
+                        "permanent failure can publish sanitized DLQ evidence before ACK policy"
+                    ),
+                    "policy": (
+                        "payload visibility follows runtime DLQ config; "
+                        "console does not show payloads"
+                    ),
+                    "redacted_config": {"dlq_subject": SUBJECT_REDACTION},
+                },
+            )
+        )
     if result.metrics.snapshot_file:
-        nodes.append(_node("metrics", "Metrics snapshot", "observability", statuses["metrics"]))
-        edges.append(_edge("runner", "metrics"))
+        nodes.append(
+            _node(
+                "metrics",
+                "metrics snapshot",
+                "observability",
+                "observational only",
+                statuses["metrics"],
+                layer="observability",
+                metrics=totals,
+                badges=[{"label": metrics.status, "intent": "primary"}],
+                redacted_config={"snapshot_file": DESTINATION_REDACTION},
+            )
+        )
+        edges.append(
+            _edge(
+                "runner-to-metrics",
+                "runner",
+                "metrics",
+                "observability",
+                statuses["metrics"],
+                totals,
+                "observability",
+                steering={
+                    "summary": "metrics are observational and never a delivery-success signal",
+                    "redacted_config": {"snapshot_file": DESTINATION_REDACTION},
+                },
+            )
+        )
     return {
         "schema": "nats_sinks.console.flow_graph.v1",
         "status": "ok",
         "mode": "logical",
         "metrics_status": metrics.status,
+        "metrics_freshness": {
+            "status": metrics.status,
+            "snapshot_age_seconds": metrics.age_seconds,
+        },
+        "config_fingerprint": None,
         "nodes": nodes,
         "edges": edges,
+        "groups": [
+            {
+                "id": "sinks",
+                "label": "Sinks",
+                "collapsed": False,
+                "node_ids": [node["id"] for node in nodes if node.get("layer") == "sinks"],
+            }
+        ],
+        "legend": [
+            {"status": "healthy", "label": "Healthy"},
+            {"status": "warning", "label": "Warning"},
+            {"status": "failing", "label": "Failing"},
+            {"status": "stale", "label": "Stale"},
+            {"status": "disabled", "label": "Disabled"},
+            {"status": "unknown", "label": "Unknown"},
+        ],
         "raw_subjects_visible": False,
     }
 
@@ -369,7 +758,10 @@ def _flow_statuses(metrics: MetricsAdapterResult) -> dict[str, str]:
     return {
         "source": base,
         "runner": "warning" if failure_count > 0 or ack_errors > 0 else base,
+        "authenticity": base,
+        "encryption": base,
         "policy": "warning" if policy_rejections > 0 else base,
+        "routing": base,
         "sink": "warning" if sink_errors > 0 else base,
         "dlq": "warning" if dlq_count > 0 else base,
         "metrics": base,
@@ -578,12 +970,157 @@ def _metric_row_dict(row: Any) -> dict[str, Any]:
     }
 
 
-def _node(node_id: str, label: str, kind: str, status: str) -> dict[str, str]:
-    return {"id": node_id, "label": label, "kind": kind, "status": status}
+def _node(
+    node_id: str,
+    label: str,
+    node_type: str,
+    subtitle: str,
+    status: str,
+    *,
+    layer: str,
+    metrics: Mapping[str, Any] | None = None,
+    badges: list[dict[str, Any]] | None = None,
+    redacted_config: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": node_id,
+        "type": node_type,
+        "kind": node_type,
+        "label": label,
+        "subtitle": subtitle,
+        "status": status,
+        "layer": layer,
+        "metrics": dict(metrics or {}),
+        "badges": list(badges or []),
+        "redacted_config": dict(redacted_config or {}),
+        "details": {"help": "Read-only local console graph node."},
+    }
 
 
-def _edge(source: str, target: str) -> dict[str, str]:
-    return {"source": source, "target": target}
+def _edge(
+    edge_id: str,
+    source: str,
+    target: str,
+    edge_type: str,
+    status: str,
+    metrics: Mapping[str, Any],
+    label: str,
+    *,
+    steering: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    rate = metrics.get("rate_out_per_sec") or metrics.get("rate_per_sec") or 0.0
+    width_hint = 1.5 + min(float(rate) / 25.0, 5.0)
+    return {
+        "id": edge_id,
+        "source": source,
+        "target": target,
+        "type": edge_type,
+        "label": label,
+        "status": status,
+        "animated": bool(rate and status in {"healthy", "warning"}),
+        "width_hint": width_hint,
+        "metrics": dict(metrics),
+        "steering": dict(
+            steering
+            or {
+                "summary": "redacted internal flow relationship",
+                "policy": "raw subjects and destination identity hidden",
+                "redacted_config": {"subject": SUBJECT_REDACTION},
+            }
+        ),
+    }
+
+
+def _flow_metric_summary(row_values: Mapping[str, float]) -> dict[str, Any]:
+    fetched = row_values.get(MetricNames.MESSAGES_FETCHED_TOTAL, 0.0)
+    prepared = row_values.get(MetricNames.MESSAGES_PREPARED_TOTAL, fetched)
+    written = row_values.get(MetricNames.MESSAGES_WRITTEN_TOTAL, 0.0)
+    failed = row_values.get(MetricNames.MESSAGES_FAILED_TOTAL, 0.0)
+    dlq = row_values.get(MetricNames.MESSAGES_DLQ_TOTAL, 0.0)
+    return {
+        "total_in": fetched,
+        "total_out": written,
+        "total": max(fetched, prepared, written),
+        "rate_in_per_sec": None,
+        "rate_out_per_sec": _safe_demo_rate(written),
+        "rate_per_sec": _safe_demo_rate(written),
+        "failed": failed,
+        "retries": 0.0,
+        "dlq": dlq,
+        "latency_ms_p50": None,
+        "latency_ms_p95": None,
+        "last_seen": None,
+    }
+
+
+def _safe_demo_rate(total: float) -> float | None:
+    """Return a bounded display-only rate hint from point-in-time counters."""
+
+    if total <= 0:
+        return None
+    return round(min(max(total / 60.0, 0.1), 999.0), 1)
+
+
+def _rate_badge(metrics: Mapping[str, Any]) -> dict[str, Any]:
+    rate = metrics.get("rate_out_per_sec") or metrics.get("rate_per_sec")
+    if isinstance(rate, int | float):
+        return {"label": f"{rate:g} msg/s", "intent": "success"}
+    return {"label": "UNKNOWN", "intent": "primary"}
+
+
+def _total_badge(total: float, label: str) -> dict[str, Any]:
+    return {"label": f"{int(total)} {label}", "intent": "primary"}
+
+
+def _enabled_badge(enabled: bool) -> dict[str, Any]:
+    return {
+        "label": "enabled" if enabled else "disabled",
+        "intent": "success" if enabled else "none",
+    }
+
+
+def _safe_label(value: str, *, fallback: str) -> str:
+    rendered = value.strip()
+    if not rendered:
+        return fallback
+    if any(marker in rendered.lower() for marker in ("secret", "password", "token", "private")):
+        return fallback
+    return rendered[:80]
+
+
+def _destination_label(sink_type: str) -> str:
+    labels = {
+        "coherence": "Oracle Coherence",
+        "file": "file destination",
+        "http": "HTTP endpoint family",
+        "mysql": "Oracle MySQL Database",
+        "oci_object_storage": "OCI Object Storage",
+        "oracle": "Oracle Database",
+        "oracle_nosql": "Oracle NoSQL Database",
+        "review_package": "review package",
+        "s3": "S3-compatible object store",
+        "spool": "local spool",
+    }
+    return labels.get(sink_type, "durable destination")
+
+
+def _destination_subtitle(sink_type: str) -> str:
+    if sink_type in {"oracle", "mysql", "oracle_nosql"}:
+        return "database destination"
+    if sink_type in {"s3", "oci_object_storage"}:
+        return "object storage destination"
+    if sink_type in {"file", "spool", "review_package"}:
+        return "filesystem destination"
+    return "destination"
+
+
+def _route_name_for_sink(config: AppConfig, sink_name: str) -> str | None:
+    for route in config.routing.routes:
+        if any(target.sink == sink_name for target in route.targets):
+            return route.name
+    if any(target.sink == sink_name for target in config.routing.default_targets):
+        return "default route"
+    return None
 
 
 def _stable_fingerprint(value: Any) -> str:

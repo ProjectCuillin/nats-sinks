@@ -424,8 +424,10 @@ the main operational pages against the local API boundary:
 
 - Overview cards for status, metrics freshness, config state, and read-only
   delivery controls.
-- Flow graph view with logical/runtime/security/failure/fanout/observability
-  modes, zoom controls, node cards, edge listing, and an inspector panel.
+- Interactive Flow graph view with logical/runtime/security/failure/fanout/
+  observability modes, zoom/pan/fit controls, search and focus tools,
+  operational graph nodes, live-styled traffic edges, DLQ highlighting, and a
+  context-aware inspector panel.
 - Sink inventory, metrics table, active-config review, alerts, DLQ summary,
   observability policy, security/classification, reports, audit, admin, and
   help pages.
@@ -474,9 +476,15 @@ Primary status labels should use text as well as color:
 
 ## Flow Graph
 
-The graph is a centerpiece feature. It should show the logical flow from NATS
-JetStream through nats-sinks runtime stages to configured sinks and
-observability outputs:
+The Flow graph is the main operator view for understanding how data moves
+through a local nats-sinks deployment. It is read-only: selecting graph objects,
+changing graph modes, pausing UI refresh, or focusing paths does not ACK, NAK,
+replay, pause, resume, restart, or mutate delivery state.
+
+The current implementation uses a bundled React/TypeScript graph canvas based
+on `@xyflow/react` with ELK layered layout. The graph is laid out left to right
+and shows the logical flow from NATS JetStream through nats-sinks runtime
+stages to configured sinks and observability outputs:
 
 - NATS server or connection,
 - JetStream stream,
@@ -498,9 +506,64 @@ observability outputs:
 - observability export,
 - optional NATS monitoring.
 
-The graph must not show raw payloads. Raw subjects must be hidden by default.
-If a reviewed subject-family policy provides prepared low-cardinality labels,
-the graph may show those labels.
+Graph modes are available from the floating toolbar:
+
+- `Logical Flow` shows the full topology and relationship labels.
+- `Runtime Health` emphasizes status and safe aggregate counters.
+- `Failure / DLQ Path` highlights failed, retried, and DLQ paths while muting
+  healthy paths.
+- `Security / Custody Path` emphasizes authenticity, encryption, label policy,
+  policy gates, and custody stages where configured.
+- `Fanout / Routing View` emphasizes route selectors, fanout branches, sink
+  branches, and redacted steering summaries.
+- `Observability View` shows the metrics snapshot and observability export
+  path and reminds operators that observability success is not delivery
+  success.
+
+Nodes use compact operational graph objects rather than static cards. Each
+node can show an icon, label, type/subtitle, text status, safe aggregate count
+or rate badge, failure/retry/DLQ indicators where known, and a stale/unknown
+state where metrics are absent. Edges are directional graph links with compact
+labels such as route names, fanout counts, policy outcomes, or message-rate
+hints. Active edges can use subtle animated strokes or particles to show data
+movement. These effects are disabled when the user pauses the graph, when an
+edge has no traffic, or when the browser reports `prefers-reduced-motion`.
+
+The toolbar provides:
+
+- graph mode selection,
+- node/sink/route search,
+- status filtering,
+- fit, zoom, and reset controls,
+- DLQ-path focus,
+- layer/tools panel toggle,
+- live or paused mode,
+- edge-label toggle,
+- traffic-animation toggle,
+- compact-node toggle.
+
+The in-canvas tools panel provides layer toggles, a compact selection/search
+list, a simple status/throughput context area, and a reminder that metrics are
+observational only. Selecting a node or edge updates the right inspector.
+
+The node inspector shows redacted configuration, upstream and downstream link
+counts, safe metrics, recent status, and read-only focus/copy actions. The edge
+inspector shows source and target, throughput, failure/retry/DLQ counters where
+known, route or fanout steering metadata, fallback/DLQ behavior, policy notes,
+and redacted steering configuration. Steering configuration explains why data
+flows across a link, for example a subject-family route, fanout branch, sink
+name, priority lane, policy gate, DLQ fallback, or safe destination family.
+
+The graph must not show raw payloads, secrets, full connection strings, private
+keys, raw unsafe subjects, or unsafe destination identifiers. Raw subjects are
+hidden by default. If a reviewed subject-family policy provides prepared
+low-cardinality labels, the graph may show those labels. Otherwise it should
+show redacted labels, subject-family labels, hashes, or `REDACTED`.
+
+Known future improvements include richer edge bundling for very large graphs,
+server-sent events or WebSocket streaming for lower-latency updates, advanced
+graph clustering, and deeper metric series. These remain UI backlog items and
+must preserve the phase-1 read-only boundary.
 
 ## Alerts And Reports
 

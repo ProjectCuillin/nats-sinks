@@ -1,0 +1,28 @@
+{
+  "id": "local-admin-console-interactive-flow-graph",
+  "title": "[Feature][UI]: Redesign Local Admin Console Flows page as an interactive graph",
+  "area": "Metrics and observability",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.4",
+  "labels": ["enhancement", "UI", "observability", "security", "testing", "documentation", "backlog"],
+  "problem": "The phase-1 Local Admin Console Flows page exposes useful topology data, but the visualization is too static. It reads like rectangular cards plus an edge list instead of a polished, interactive, dark-mode operational graph that helps administrators understand how NATS JetStream traffic moves through nats-sinks policy, routing, fanout, sinks, destinations, observability, and DLQ paths.",
+  "proposal": "Replace the static Flows page visualization with a read-only interactive graph workspace using the existing React, TypeScript, and Blueprint frontend. Add a graph canvas with custom operational nodes, routed/curved traffic edges, compact toolbar controls, search and focus behavior, node and edge inspectors, safe redacted steering details, mode-aware highlighting, subtle optional traffic animation, and documentation that explains the graph model and security boundaries.",
+  "users": "Administrators, maintainers, operators, and security reviewers using the optional local-first nats-sinks Local Admin Console to inspect flow health, routing, sink fanout, destination status, DLQ paths, and observability output without changing message delivery behavior.",
+  "delivery_semantics": "This is a read-only console visualization change. It must not add ACK, NAK, replay, pause, resume, restart, config-apply, destination mutation, sink writes, or any other control-plane action. Missing or stale metrics must show unknown, stale, or unavailable states instead of affecting delivery semantics.",
+  "security": "The graph and inspectors must never expose secrets, credentials, private keys, raw payloads, unsafe raw subjects, full DSNs, or sensitive destination identifiers. Steering configuration must be redacted and bounded. The UI must keep classification banners, authentication, role constraints, and local-first no-telemetry behavior intact.",
+  "acceptance": [
+    "The Flows page renders a large dark interactive graph canvas instead of a static card grid plus textual edge list.",
+    "The graph lays out NATS/source, JetStream, consumers, runner, policy gates, routing/fanout, sinks, destinations, DLQ, and observability paths from left to right.",
+    "Custom nodes show icons, labels, status, counters, rate or unknown/stale badges, and selected/hover states.",
+    "Custom edges show redacted labels, status, throughput width hints, DLQ/failure styling, and optional reduced-motion-aware traffic animation.",
+    "Clicking a node opens a rich read-only inspector with redacted node details and focus actions.",
+    "Clicking an edge opens a rich read-only inspector with redacted steering/routing details.",
+    "Search, focus upstream/downstream, DLQ path highlighting, fit/reset, live/paused, edge-label toggle, animation toggle, and graph-mode controls are available.",
+    "No secrets, raw payloads, or unsafe raw subjects render in the DOM or API fixtures.",
+    "Documentation explains the flow graph purpose, graph modes, node/edge types, redaction model, stale states, and limitations.",
+    "Frontend tests cover graph rendering, selection, edge steering inspector, stale/unknown states, redaction, search/focus, and reduced-motion behavior."
+  ],
+  "tests": "Add frontend tests for the interactive Flows page and update existing console tests. Run the frontend build/test command if available, focused Python console tests where touched, linting for edited files, and documentation checks.",
+  "documentation": "Update docs/local-admin-console.md and any relevant console frontend documentation with the graph workspace behavior, graph modes, node and edge semantics, read-only boundaries, redaction behavior, and future improvements.",
+  "closeout": "Close after the interactive graph page, tests, documentation, changelog entry, sanitized evidence, and pull request merge are included in the target release."
+}
