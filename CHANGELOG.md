@@ -117,6 +117,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Documented the v0.4.4 Oracle Label Security row-label mapping decision for
+  issue #398. First-party runtime row-label binding remains deferred until a
+  prepared OLS target has passed the synthetic gated probe, while
+  documentation-only and database-owned mapping patterns remain the supported
+  approach.
 - Clarified Oracle Linux 9 service-deployment support in documentation and
   installer validation. The systemd installer now fails early on unsupported
   Oracle Linux major versions, while documenting that slim-container validation

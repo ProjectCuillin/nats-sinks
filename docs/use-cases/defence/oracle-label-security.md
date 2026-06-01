@@ -110,6 +110,22 @@ Do not assume that the current Oracle sink automatically populates an Oracle
 Label Security row-label column. It stores the generic metadata needed for an
 approved database-side mapping pattern.
 
+## v0.4.4 Row-Label Mapping Decision
+
+The v0.4.4 decision is to keep first-party Oracle sink row-label mapping code
+deferred. Documentation-only and database-owned mapping remain the supported
+patterns until a prepared Oracle Label Security target has been configured and
+the [Oracle Label Security Integration Test Target](oracle-label-security-test-target.md)
+probe has passed with synthetic labels.
+
+This is deliberate. Row-label mapping affects database-side access control,
+runtime privileges, schema design, and operator expectations. Adding a
+disabled-by-default configuration block without live OLS evidence would create
+false confidence. Future runtime mapping work should start from the gated test
+target, bind only validated values into a reviewed row-label column, fail
+closed on missing or invalid mappings, and prove that policy or privilege
+failures prevent ACK until the normal retry, redelivery, or DLQ policy applies.
+
 ## Synthetic Event Example
 
 This example is fake and unclassified. It illustrates metadata shape only.
