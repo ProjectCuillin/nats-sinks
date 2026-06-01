@@ -273,6 +273,7 @@ def test_docker_smoke_script_can_select_first_party_nats_image() -> None:
         build_timeout_seconds=600.0,
         keep_running=False,
         keep_output=False,
+        nats_connect_host="127.0.0.1",
     )
 
     module.validate_args(args)
@@ -308,6 +309,7 @@ def test_docker_smoke_script_rejects_ambiguous_nats_image_options() -> None:
         build_timeout_seconds=600.0,
         keep_running=False,
         keep_output=False,
+        nats_connect_host="127.0.0.1",
     )
 
     with pytest.raises(module.SmokeTestError, match="Use either"):
@@ -316,6 +318,11 @@ def test_docker_smoke_script_rejects_ambiguous_nats_image_options() -> None:
     args.build_first_party_nats_image = False
     args.nats_image = "bad image tag"
     with pytest.raises(module.SmokeTestError, match="--nats-image"):
+        module.validate_args(args)
+
+    args.nats_image = None
+    args.nats_connect_host = "bad host name"
+    with pytest.raises(module.SmokeTestError, match="--nats-connect-host"):
         module.validate_args(args)
 
 

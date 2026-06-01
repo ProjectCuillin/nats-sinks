@@ -37,12 +37,16 @@ def test_container_e2e_suite_declares_expected_backends() -> None:
     module = _load_suite_script()
 
     assert [runner.name for runner in module.BACKEND_RUNNERS] == [
+        "Five-Minute Local MVP Demo on Debian",
+        "Five-Minute Local MVP Demo on Oracle Linux",
         "HTTP Sink NGINX FIPS Endpoint",
         "Oracle MySQL Database",
         "Oracle NoSQL Database",
         "Oracle Coherence Community Edition",
     ]
     assert [runner.script.name for runner in module.BACKEND_RUNNERS] == [
+        "run-local-mvp-demo-container-e2e.py",
+        "run-local-mvp-demo-container-e2e.py",
         "run-http-sink-nginx-e2e.py",
         "run-mysql-sink-e2e.py",
         "run-oracle-nosql-sink-e2e.py",
@@ -55,7 +59,7 @@ def test_container_e2e_suite_builds_fixed_commands() -> None:
 
     module = _load_suite_script()
     command = module.backend_command(
-        module.BACKEND_RUNNERS[2],
+        module.BACKEND_RUNNERS[4],
         timeout_seconds=300.0,
         preserve_artifacts=True,
     )
@@ -93,7 +97,7 @@ def test_container_e2e_suite_runs_backend_without_shell(monkeypatch: pytest.Monk
     monkeypatch.setattr(module.subprocess, "run", fake_run)
 
     module.run_backend(
-        module.BACKEND_RUNNERS[3],
+        module.BACKEND_RUNNERS[5],
         timeout_seconds=300.0,
         preserve_artifacts=False,
     )
@@ -126,6 +130,26 @@ def test_container_e2e_suite_fails_closed_on_backend_failure(
     monkeypatch.setattr(module.subprocess, "run", fake_run)
 
     assert module.main(["--timeout-seconds", "300"]) == 1
+
+
+def test_container_e2e_suite_passes_extra_args_to_mvp_demo_runner() -> None:
+    """The full suite should run Debian and Oracle Linux demo targets separately."""
+
+    module = _load_suite_script()
+    command = module.backend_command(
+        module.BACKEND_RUNNERS[1],
+        timeout_seconds=300.0,
+        preserve_artifacts=False,
+    )
+
+    assert command == [
+        sys.executable,
+        str(REPO_ROOT / "scripts" / "run-local-mvp-demo-container-e2e.py"),
+        "--target",
+        "oracle-linux",
+        "--timeout-seconds",
+        "300",
+    ]
 
 
 def test_check_sinks_exposes_single_full_container_e2e_gate() -> None:
