@@ -89,6 +89,39 @@ behavior. Accessibility checks should cover visible focus, keyboard operation,
 table headings, status text that does not rely only on color, and sufficient
 contrast in the Blueprint dark theme.
 
+## Local Admin Console Demo Container Validation
+
+The optional Local Admin Console also has a local container smoke helper for
+manual and release-prep evaluation:
+
+```bash
+python scripts/run-console-demo-container-smoke.py
+```
+
+The helper builds the frontend bundle, builds a disposable Oracle Linux 9 slim
+FIPS based demo image, publishes the demo only on the host loopback address,
+creates a local demo Security/Admin user, verifies the API and static frontend
+entry point, checks reports and audit evidence, asserts sentinel secret
+redaction, and removes the container and image by default.
+
+To keep the container running for manual browser inspection:
+
+```bash
+python scripts/run-console-demo-container-smoke.py --keep-running
+```
+
+This demo is fixture-backed and does not contact live NATS, Oracle Database,
+Oracle MySQL Database, Oracle NoSQL Database, Oracle Coherence Community
+Edition, HTTP endpoints, object stores, or any sink destination. It is included
+in the explicit container-backed e2e suite:
+
+```bash
+NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh
+```
+
+Keep this gate off in default unit tests and CI unless Docker image builds and
+local browser/frontend tooling are available.
+
 ## Service Installer Container Validation
 
 The service installer has a separate opt-in container validation helper because

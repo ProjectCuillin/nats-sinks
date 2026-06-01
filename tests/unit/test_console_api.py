@@ -9,7 +9,12 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from nats_sinks.console.api import ConsoleApiState, api_response_for_path, security_headers
+from nats_sinks.console.api import (
+    ConsoleApiState,
+    api_response_for_path,
+    security_headers,
+    static_asset_for_path,
+)
 from nats_sinks.console.cli import app
 from nats_sinks.console.config import (
     CONSOLE_CONFIG_SCHEMA,
@@ -78,6 +83,24 @@ def test_unknown_endpoint_returns_sanitized_not_found() -> None:
         "error": "not_found",
         "message": "Console API endpoint not found.",
     }
+
+
+def test_static_asset_resolution_serves_spa_without_touching_api(tmp_path: Path) -> None:
+    static_root = tmp_path / "dist"
+    static_root.mkdir()
+    (static_root / "index.html").write_text("<main>console</main>", encoding="utf-8")
+    assets = static_root / "assets"
+    assets.mkdir()
+    script = assets / "index.js"
+    script.write_text("console.log('local')", encoding="utf-8")
+    config = ConsoleConfig(schema=CONSOLE_CONFIG_SCHEMA, static_assets_path=static_root)
+
+    assert static_asset_for_path(config, "/") == static_root.resolve() / "index.html"
+    assert static_asset_for_path(config, "/assets/index.js") == script.resolve()
+    assert static_asset_for_path(config, "/flows") == static_root.resolve() / "index.html"
+    assert static_asset_for_path(config, "/api/v1/healthz") is None
+    assert static_asset_for_path(config, "/assets/../index.js") is None
+    assert static_asset_for_path(config, "/missing.js") is None
 
 
 def test_state_changing_method_is_blocked_in_backend_skeleton() -> None:

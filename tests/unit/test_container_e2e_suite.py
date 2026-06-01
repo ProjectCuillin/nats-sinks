@@ -37,12 +37,14 @@ def test_container_e2e_suite_declares_expected_backends() -> None:
     module = _load_suite_script()
 
     assert [runner.name for runner in module.BACKEND_RUNNERS] == [
+        "Local Admin Console Demo",
         "HTTP Sink NGINX FIPS Endpoint",
         "Oracle MySQL Database",
         "Oracle NoSQL Database",
         "Oracle Coherence Community Edition",
     ]
     assert [runner.script.name for runner in module.BACKEND_RUNNERS] == [
+        "run-console-demo-container-smoke.py",
         "run-http-sink-nginx-e2e.py",
         "run-mysql-sink-e2e.py",
         "run-oracle-nosql-sink-e2e.py",
@@ -62,7 +64,7 @@ def test_container_e2e_suite_builds_fixed_commands() -> None:
 
     assert command == [
         sys.executable,
-        str(REPO_ROOT / "scripts" / "run-oracle-nosql-sink-e2e.py"),
+        str(REPO_ROOT / "scripts" / "run-mysql-sink-e2e.py"),
         "--timeout-seconds",
         "300",
         "--preserve-artifacts",
@@ -93,7 +95,7 @@ def test_container_e2e_suite_runs_backend_without_shell(monkeypatch: pytest.Monk
     monkeypatch.setattr(module.subprocess, "run", fake_run)
 
     module.run_backend(
-        module.BACKEND_RUNNERS[3],
+        module.BACKEND_RUNNERS[4],
         timeout_seconds=300.0,
         preserve_artifacts=False,
     )

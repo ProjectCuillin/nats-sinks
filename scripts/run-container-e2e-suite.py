@@ -37,6 +37,10 @@ class BackendRunner:
 
 BACKEND_RUNNERS: tuple[BackendRunner, ...] = (
     BackendRunner(
+        name="Local Admin Console Demo",
+        script=REPO_ROOT / "scripts" / "run-console-demo-container-smoke.py",
+    ),
+    BackendRunner(
         name="HTTP Sink NGINX FIPS Endpoint",
         script=REPO_ROOT / "scripts" / "run-http-sink-nginx-e2e.py",
     ),

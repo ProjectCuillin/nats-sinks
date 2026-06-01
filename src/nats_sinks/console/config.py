@@ -144,6 +144,7 @@ class ConsoleConfig(BaseModel):
     allow_non_loopback_bind: bool = False
     port: int = Field(default=8765, ge=1, le=65535)
     database_path: Path = Path(".local/nats-sinks-console/console.db")
+    static_assets_path: Path | None = None
     active_nats_sinks_config_path: Path | None = None
     runtime_status_snapshot_path: Path | None = None
     metrics_snapshot_path: Path | None = None
@@ -163,6 +164,7 @@ class ConsoleConfig(BaseModel):
 
     @field_validator(
         "database_path",
+        "static_assets_path",
         "active_nats_sinks_config_path",
         "runtime_status_snapshot_path",
         "metrics_snapshot_path",

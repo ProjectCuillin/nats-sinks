@@ -616,21 +616,52 @@ Integration and demo tests:
 
 ## Local Demo Container Guidance
 
-The first implementation should include a fixture-backed local demo container,
-tracked by
-[#441](https://github.com/ProjectCuillin/nats-sinks/issues/441). Until that
-issue lands, there is no supported console container command to run.
+The fixture-backed local demo container is tracked by
+[#441](https://github.com/ProjectCuillin/nats-sinks/issues/441). It is for
+maintainer and developer evaluation only. It does not connect to NATS, Oracle
+Database, Oracle MySQL Database, Oracle NoSQL Database, Oracle Coherence
+Community Edition, HTTP endpoints, object stores, or any sink destination.
 
-The target operator flow is:
+Run the smoke test from the repository root:
 
-1. Build or start a local-only demo container from the repository.
-2. Bind only to `127.0.0.1` unless explicitly overridden.
-3. Use synthetic fixture config, metrics, runtime status, and observability
-   policy files.
-4. Create an initial local Security/Admin user.
-5. Open the console on the documented local port.
-6. Verify overview, graph, metrics, reports, and audit pages.
-7. Stop and remove the container by default.
+```bash
+python scripts/run-console-demo-container-smoke.py
+```
+
+The helper:
+
+- builds the frontend assets,
+- builds a disposable Oracle Linux 9 slim FIPS based demo image,
+- starts the container with the host port published on `127.0.0.1` only,
+- creates a local demo Security/Admin user,
+- verifies health, bootstrap, login, status, config, metrics, graph, sink,
+  alert, report, audit, and static frontend entry-point behavior,
+- verifies sentinel secret strings are absent from API and report payloads,
+- stops/removes the container and local demo image by default.
+
+To keep the console running for manual browser inspection:
+
+```bash
+python scripts/run-console-demo-container-smoke.py --keep-running
+```
+
+The script prints the local URL when the container is ready. The disposable
+demo credentials are:
+
+- username: `admin`
+- password: `nats-sinks-local-demo-only`
+
+Set `NATS_SINKS_CONSOLE_DEMO_PASSWORD` before running the helper to override
+the local demo password. Do not reuse this password anywhere else.
+
+Docker bridge networking requires the server inside the container to listen on
+the container interface, so the demo config sets `bind_host` to `0.0.0.0` and
+requires explicit `allow_non_loopback_bind`. The smoke helper still publishes
+the container port only to the host loopback address:
+
+```text
+127.0.0.1:<host-port>:8765
+```
 
 The demo must work without internet access after assets are built and must not
 require live NATS, Oracle Database, Oracle MySQL, Oracle NoSQL Database, Oracle
