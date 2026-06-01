@@ -55,15 +55,30 @@ OS_ID_LIKE=${ID_LIKE:-}
 OS_MATCH=" $OS_ID $OS_ID_LIKE "
 
 PACKAGE_MANAGER=""
+PACKAGE_UPDATE_COMMAND=""
+PACKAGE_INSTALL_COMMAND=""
+PYTHON_COMMAND="python3"
 SERVICE_SHELL=""
 
 case "$OS_MATCH" in
   *" debian "* | *" ubuntu "*)
     PACKAGE_MANAGER="apt"
+    PACKAGE_UPDATE_COMMAND="apt-get update"
+    PACKAGE_INSTALL_COMMAND="apt-get install -y python3 python3-venv python3-pip curl"
     SERVICE_SHELL="/usr/sbin/nologin"
     ;;
   *" ol "* | *" oracle "* | *" oraclelinux "*)
-    PACKAGE_MANAGER="dnf"
+    if command -v dnf >/dev/null 2>&1; then
+      PACKAGE_MANAGER="dnf"
+      PACKAGE_INSTALL_COMMAND="dnf install -y python3.11 python3.11-pip curl"
+    elif command -v microdnf >/dev/null 2>&1; then
+      PACKAGE_MANAGER="microdnf"
+      PACKAGE_INSTALL_COMMAND="microdnf install -y python3.11 python3.11-pip curl"
+    else
+      echo "Unsupported Oracle Linux package manager: neither dnf nor microdnf is available." >&2
+      exit 2
+    fi
+    PYTHON_COMMAND="python3.11"
     SERVICE_SHELL="/sbin/nologin"
     ;;
   *)
@@ -101,19 +116,10 @@ install_project_file() {
   rm -f "$temp_file"
 }
 
-case "$PACKAGE_MANAGER" in
-  apt)
-    apt-get update
-    apt-get install -y python3 python3-venv python3-pip curl
-    ;;
-  dnf)
-    dnf install -y python3 python3-pip curl
-    ;;
-  *)
-    echo "Internal installer error: unknown package manager '$PACKAGE_MANAGER'." >&2
-    exit 2
-    ;;
-esac
+if [ -n "$PACKAGE_UPDATE_COMMAND" ]; then
+  $PACKAGE_UPDATE_COMMAND
+fi
+$PACKAGE_INSTALL_COMMAND
 
 if ! id nats-sink >/dev/null 2>&1; then
   useradd --system --home-dir /var/lib/nats-sink --create-home --shell "$SERVICE_SHELL" nats-sink
@@ -122,9 +128,10 @@ fi
 install -d -o nats-sink -g nats-sink /var/lib/nats-sink
 install -d -o nats-sink -g nats-sink /var/lib/node_exporter/textfile_collector
 install -d /etc/nats-sinks
+install -d /etc/systemd/system
 install -d /opt/nats-sinks
 
-python3 -m venv /opt/nats-sinks/venv
+"$PYTHON_COMMAND" -m venv /opt/nats-sinks/venv
 /opt/nats-sinks/venv/bin/python -m pip install --upgrade pip
 /opt/nats-sinks/venv/bin/python -m pip install "$NATS_SINKS_PACKAGE_SPEC"
 
