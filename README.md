@@ -160,8 +160,7 @@ If the sink fails before durable commit, the core does not ACK. If commit succee
 
 ## Status
 
-The current release is `0.4.2`. Active development is staged for `v0.4.3` on
-the release branch. See
+The current release is `0.4.3`. See
 [Project Status](https://nats-sinks.readthedocs.io/en/latest/project-status/)
 for maturity, release, and certification notes.
 

@@ -10,6 +10,10 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.4.3] - 2026-06-01
+
 ### Added
 
 - Added README front-door restructuring for issue #343. The README now keeps
