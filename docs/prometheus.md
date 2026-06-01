@@ -499,7 +499,7 @@ a comment:
 ## Linux Service Setup
 
 From a checkout, the unified helper script detects Debian-family systems and
-Oracle Linux by reading `/etc/os-release`, installs the sink service assets,
+Oracle Linux 9 by reading `/etc/os-release`, installs the sink service assets,
 observability policy example, Prometheus textfile service/timer, optional
 native Prometheus HTTP service, and the disabled NATS server monitoring
 service/timer:
@@ -526,8 +526,8 @@ For a Debian-family host, the single-command GitHub install is:
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
 ```
 
-For an Oracle Linux host, use the same command. The installer detects Oracle
-Linux and selects `dnf` automatically:
+For an Oracle Linux 9 host, use the same command. The installer detects Oracle
+Linux 9 and selects `dnf` automatically:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
@@ -594,9 +594,9 @@ Then restart node_exporter:
 sudo systemctl restart prometheus-node-exporter
 ```
 
-## Oracle Linux Manual Service Setup
+## Oracle Linux 9 Manual Service Setup
 
-Manual Oracle Linux steps:
+Manual Oracle Linux 9 steps:
 
 ```bash
 sudo dnf install -y python3 python3-pip
@@ -617,7 +617,7 @@ sudo systemctl daemon-reload
 ```
 
 Install and configure node_exporter according to the packaging standard used in
-your Oracle Linux environment. The required node_exporter flag is:
+your Oracle Linux 9 environment. The required node_exporter flag is:
 
 ```text
 --collector.textfile.directory=/var/lib/node_exporter/textfile_collector

@@ -111,6 +111,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Clarified Oracle Linux 9 service-deployment support in documentation and
+  installer validation. The systemd installer now fails early on unsupported
+  Oracle Linux major versions, while documenting that slim-container validation
+  covers the minimal Oracle Linux 9 path and full Oracle Linux 9 VMs should use
+  the same `dnf`, systemd, and Python 3.11 flow.
 - Fixed bug #470 by making Oracle Database version matrix image cleanup
   best-effort as documented, so Docker cleanup timeouts no longer mask the
   underlying sanitized matrix result during release validation.

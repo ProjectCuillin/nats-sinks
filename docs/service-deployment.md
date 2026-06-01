@@ -1,6 +1,6 @@
 # Running nats-sink As A Service
 
-This page provides systemd guidance for Oracle Linux and Debian. The service
+This page provides systemd guidance for Oracle Linux 9 and Debian. The service
 model works for every sink type. The examples run `nats-sink` from a Python
 virtual environment, load JSON configuration from `/etc/nats-sinks/config.json`,
 and optionally load secrets from `/etc/nats-sinks/nats-sink.env`.
@@ -19,9 +19,9 @@ health must not be treated as durable sink success.
 
 ## Generic Single-Command Install From GitHub
 
-For a fresh Debian-family or Oracle Linux host, use the unified installer. The
+For a fresh Debian-family or Oracle Linux 9 host, use the unified installer. The
 script reads `/etc/os-release`, selects `apt` for Debian/Ubuntu-like systems or
-`dnf` for Oracle Linux, installs the service assets, and enables only the main
+`dnf` for Oracle Linux 9, installs the service assets, and enables only the main
 `nats-sink.service`.
 
 The currently documented latest release is `v0.4.3`. The release process must
@@ -73,15 +73,24 @@ installer detects the Debian family and installs `python3`, `python3-venv`,
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
 ```
 
-## Oracle Linux Single-Command Install From GitHub
+## Oracle Linux 9 Single-Command Install From GitHub
 
-On Oracle Linux, use the same generic command. The installer detects Oracle
-Linux and installs `python3.11`, `python3.11-pip`, and `curl` with `dnf` or
-`microdnf`, depending on what the base image or host provides.
+On Oracle Linux 9, use the same generic command. The installer detects Oracle
+Linux 9 from `/etc/os-release` and installs `python3.11`, `python3.11-pip`,
+and `curl` with `dnf` on full hosts or `microdnf` in slim/container images.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
 ```
+
+The install path is not tied to Oracle Linux 9 slim. The slim container check is
+the minimal validation target: it proves the installer does not depend on
+packages that only happen to exist in a full VM image. A full Oracle Linux 9 VM
+should follow the same path with `dnf`, normal systemd, `/sbin/nologin`,
+`useradd`, and the same `/etc/nats-sinks` and `/opt/nats-sinks` layout. The
+usual production caveats still apply: package repositories, proxies, internal
+mirrors, and local hardening policies must allow installation of Python 3.11,
+`pip`, `curl`, and the selected `nats-sinks` package.
 
 In sensitive production environments, prefer downloading the installer first,
 reviewing it, and then running it:
@@ -207,7 +216,7 @@ sudo scripts/install-systemd.sh
 ```
 
 The script reads `/etc/os-release`, detects Debian-family systems or Oracle
-Linux, installs the right Python package prerequisites, creates the `nats-sink`
+Linux 9, installs the right Python package prerequisites, creates the `nats-sink`
 service user, installs the main `nats-sink.service`, installs the disabled
 Local Admin Console service asset, installs the disabled Prometheus textfile
 service/timer assets, installs the disabled native Prometheus HTTP service
@@ -230,7 +239,7 @@ The Python package installed into `/opt/nats-sinks/venv` is controlled by
 `NATS_SINKS_INSTALL_REF` installs the latest `nats-sinks` package from PyPI,
 while release tags such as `v0.4.3` install the matching package version such
 as `nats-sinks==0.4.3`. Debian-family systems create the virtual environment
-with `python3`; Oracle Linux creates it with `python3.11` because nats-sinks
+with `python3`; Oracle Linux 9 creates it with `python3.11` because nats-sinks
 requires Python 3.11 or newer. Operators can override the package spec when
 they need optional extras, for example `nats-sinks[oracle]==0.4.3` for Oracle
 support or `nats-sinks[console]==0.4.3` for the Local Admin Console.
@@ -242,7 +251,7 @@ that delegate to `scripts/install-systemd.sh`.
 ## Installer Container Validation
 
 The single-command installer can be validated locally in fresh Debian and
-Oracle Linux containers:
+Oracle Linux 9 containers:
 
 ```bash
 python scripts/run-systemd-install-container-e2e.py --distro all
@@ -295,7 +304,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable nats-sink
 ```
 
-## Oracle Linux Manual Steps
+## Oracle Linux 9 Manual Steps
 
 ```bash
 sudo dnf install -y python3.11 python3.11-pip

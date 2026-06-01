@@ -7,7 +7,7 @@ set -eu
 # Unified systemd installer for nats-sinks.
 #
 # The script intentionally detects only the Linux families we document and
-# test for service deployment: Debian-family systems and Oracle Linux.  It
+# test for service deployment: Debian-family systems and Oracle Linux 9.  It
 # keeps observability service assets installed but disabled by default, so no
 # external metric sharing happens until an operator reviews and enables the
 # observability policy and the selected Prometheus, OTLP, or NATS monitoring
@@ -52,6 +52,7 @@ fi
 
 OS_ID=${ID:-}
 OS_ID_LIKE=${ID_LIKE:-}
+OS_VERSION_ID=${VERSION_ID:-}
 OS_MATCH=" $OS_ID $OS_ID_LIKE "
 
 PACKAGE_MANAGER=""
@@ -68,6 +69,15 @@ case "$OS_MATCH" in
     SERVICE_SHELL="/usr/sbin/nologin"
     ;;
   *" ol "* | *" oracle "* | *" oraclelinux "*)
+    case "$OS_VERSION_ID" in
+      9 | 9.*)
+        ;;
+      *)
+        echo "Unsupported Oracle Linux 9 release target: VERSION_ID='$OS_VERSION_ID'." >&2
+        echo "Supported family is Oracle Linux 9." >&2
+        exit 2
+        ;;
+    esac
     if command -v dnf >/dev/null 2>&1; then
       PACKAGE_MANAGER="dnf"
       PACKAGE_INSTALL_COMMAND="dnf install -y python3.11 python3.11-pip curl"
@@ -75,7 +85,7 @@ case "$OS_MATCH" in
       PACKAGE_MANAGER="microdnf"
       PACKAGE_INSTALL_COMMAND="microdnf install -y python3.11 python3.11-pip curl"
     else
-      echo "Unsupported Oracle Linux package manager: neither dnf nor microdnf is available." >&2
+      echo "Unsupported Oracle Linux 9 package manager: neither dnf nor microdnf is available." >&2
       exit 2
     fi
     PYTHON_COMMAND="python3.11"
@@ -83,7 +93,7 @@ case "$OS_MATCH" in
     ;;
   *)
     echo "Unsupported Linux distribution for this installer: ID='$OS_ID' ID_LIKE='$OS_ID_LIKE'." >&2
-    echo "Supported families are Debian and Oracle Linux." >&2
+    echo "Supported families are Debian and Oracle Linux 9." >&2
     exit 2
     ;;
 esac

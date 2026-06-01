@@ -74,7 +74,7 @@ for the detailed capability inventory and maturity notes.
 The quickest local demo uses Docker, NATS JetStream, and the file sink. It does
 not require Oracle Database, a cloud account, a wallet, or secrets.
 
-For a disposable developer demo on Debian, Ubuntu, or Oracle Linux with Docker,
+For a disposable developer demo on Debian, Ubuntu, or Oracle Linux 9 with Docker,
 Git, and Python `>=3.11` already installed:
 
 ```bash
@@ -900,7 +900,7 @@ for each new validation run and must not contain server addresses, usernames,
 passwords, tokens, certificate contents, wallet material, connection strings,
 or sensitive payloads.
 
-To run `nats-sink` as a systemd service on Oracle Linux or Debian, see
+To run `nats-sink` as a systemd service on Oracle Linux 9 or Debian, see
 [Service Deployment](https://nats-sinks.readthedocs.io/en/latest/service-deployment/). The repository includes
 example service files under `examples/systemd/` and a unified OS-detecting
 installer at `scripts/install-systemd.sh`. The documented one-command

@@ -53,7 +53,7 @@ image, run:
 python scripts/run-docker-local-smoke.py --build-first-party-nats-image
 ```
 
-If the first local build needs more time to pull Oracle Linux packages and the
+If the first local build needs more time to pull Oracle Linux 9 packages and the
 pinned NATS Server archive, raise the bounded build timeout:
 
 ```bash

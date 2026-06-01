@@ -71,7 +71,7 @@ hardening and file ownership. The quick pattern is to install the Oracle MySQL
 extra, place the reviewed configuration at `/etc/nats-sinks/config.json`, and
 store `ORACLE_MYSQL_PASSWORD` in `/etc/nats-sinks/nats-sink.env`.
 
-### Oracle Linux
+### Oracle Linux 9
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[mysql]' sh

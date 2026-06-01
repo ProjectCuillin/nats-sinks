@@ -66,7 +66,7 @@ hardening. The quick pattern is to install the base package, place
 `foundry-demo.json` at `/etc/nats-sinks/config.json`, and store
 `FOUNDRY_TOKEN` in `/etc/nats-sinks/nats-sink.env`.
 
-### Oracle Linux
+### Oracle Linux 9
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh

@@ -39,6 +39,8 @@ def test_unified_systemd_installer_detects_supported_linux_families() -> None:
     assert 'pip install "$NATS_SINKS_PACKAGE_SPEC"' in script
     assert "apt-get install -y python3 python3-venv python3-pip curl" in script
     assert "dnf install -y python3.11 python3.11-pip curl" in script
+    assert "OS_VERSION_ID" in script
+    assert "Supported family is Oracle Linux 9." in script
     assert "install -d /etc/systemd/system" in script
     assert "Unsupported Linux distribution" in script
     assert "nats-sink-prometheus-textfile.timer" in script
@@ -66,7 +68,7 @@ def test_unified_systemd_installer_supports_oracle_linux_slim_microdnf() -> None
     assert "python3.11" in script
     assert "PACKAGE_INSTALL_COMMAND" in script
     assert "PYTHON_COMMAND" in script
-    assert "Unsupported Oracle Linux package manager" in script
+    assert "Unsupported Oracle Linux 9 package manager" in script
 
 
 def test_legacy_systemd_installers_delegate_to_unified_script() -> None:
@@ -95,7 +97,7 @@ def test_service_deployment_docs_use_concrete_latest_install_commands() -> None:
     )
     assert "Generic Single-Command Install From GitHub" in service_docs
     assert "Debian Single-Command Install From GitHub" in service_docs
-    assert "Oracle Linux Single-Command Install From GitHub" in service_docs
+    assert "Oracle Linux 9 Single-Command Install From GitHub" in service_docs
     assert service_docs.index("Generic Single-Command Install From GitHub") < service_docs.index(
         "Layout"
     )
@@ -103,7 +105,7 @@ def test_service_deployment_docs_use_concrete_latest_install_commands() -> None:
         "Layout"
     )
     assert service_docs.index(
-        "Oracle Linux Single-Command Install From GitHub"
+        "Oracle Linux 9 Single-Command Install From GitHub"
     ) < service_docs.index("Layout")
     assert "the pinned `NATS_SINKS_INSTALL_REF` tag" in release_docs
     assert "`NATS_SINKS_PACKAGE_SPEC` version" in release_docs
