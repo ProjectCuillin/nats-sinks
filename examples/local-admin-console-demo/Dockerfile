@@ -25,6 +25,7 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 COPY web/console/dist ./web/console/dist
 COPY examples/local-admin-console-demo/fixtures ./demo/fixtures
+COPY examples/local-admin-console-demo/synthetic-flow-backend.py ./demo/synthetic-flow-backend.py
 COPY examples/local-admin-console-demo/console-demo-entrypoint.sh /usr/local/bin/nats-sinks-console-demo
 
 RUN microdnf install -y --setopt=install_weak_deps=0 python3.11 python3.11-pip shadow-utils ca-certificates \
@@ -37,6 +38,7 @@ RUN microdnf install -y --setopt=install_weak_deps=0 python3.11 python3.11-pip s
     && mkdir -p /var/lib/nats-sinks-console-demo /tmp/nats-sinks-console-demo \
     && chown -R nats-sinks:nats-sinks /var/lib/nats-sinks-console-demo /tmp/nats-sinks-console-demo \
     && chmod 0755 /usr/local/bin/nats-sinks-console-demo \
+    && chmod 0755 /opt/nats-sinks/demo/synthetic-flow-backend.py \
     && chmod -R go-w /opt/nats-sinks \
     && chmod 1777 /tmp
 

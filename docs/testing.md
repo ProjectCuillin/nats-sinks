@@ -100,9 +100,11 @@ python scripts/run-console-demo-container-smoke.py
 
 The helper builds the frontend bundle, builds a disposable Oracle Linux 9 slim
 FIPS based demo image, publishes the demo only on the host loopback address,
-creates a local demo Security/Admin user, verifies the API and static frontend
-entry point, checks reports and audit evidence, asserts sentinel secret
-redaction, and removes the container and image by default.
+creates a local demo Security/Admin user, starts a synthetic metrics backend
+inside the container, verifies the API and static frontend entry point, checks
+reports and audit evidence, asserts sentinel secret redaction, proves that
+the synthetic metrics are changing, and removes the container and image by
+default.
 
 To keep the container running for manual browser inspection:
 
@@ -110,10 +112,16 @@ To keep the container running for manual browser inspection:
 python scripts/run-console-demo-container-smoke.py --keep-running
 ```
 
-This demo is fixture-backed and does not contact live NATS, Oracle Database,
-Oracle MySQL Database, Oracle NoSQL Database, Oracle Coherence Community
-Edition, HTTP endpoints, object stores, or any sink destination. It is included
-in the explicit container-backed e2e suite:
+Open the printed `http://127.0.0.1:<port>` URL and sign in with the disposable
+local credentials documented in the console runbook. The active console page
+auto-refreshes while the container runs, so the synthetic counters, metrics
+history, graph statuses, and local alerts continue to move during manual
+review.
+
+This demo uses a synthetic backend local to the container and does not contact
+live NATS, Oracle Database, Oracle MySQL Database, Oracle NoSQL Database,
+Oracle Coherence Community Edition, HTTP endpoints, object stores, or any sink
+destination. It is included in the explicit container-backed e2e suite:
 
 ```bash
 NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh

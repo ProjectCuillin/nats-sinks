@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import time
 from http import HTTPStatus
 from pathlib import Path
 
@@ -174,6 +175,21 @@ def test_flow_graph_and_sink_inventory_are_deterministic_and_safe(tmp_path: Path
     rendered = json.dumps({"graph": graph, "inventory": inventory}, sort_keys=True)
     for sentinel in SECRET_SENTINELS:
         assert sentinel not in rendered
+
+
+def test_flow_graph_reflects_safe_aggregate_metric_status(tmp_path: Path) -> None:
+    """Graph nodes should become visibly active from safe aggregate metrics."""
+
+    metrics_path = tmp_path / "metrics.json"
+    _metrics_file(metrics_path, generated_at=time.time())
+
+    graph = flow_graph_view(_console_config(tmp_path, metrics_path=metrics_path))
+    statuses = {node["id"]: node["status"] for node in graph["nodes"]}
+
+    assert graph["metrics_status"] == "ok"
+    assert statuses["nats"] == "healthy"
+    assert statuses["runner"] == "healthy"
+    assert statuses["dlq"] == "warning"
 
 
 def test_alerts_are_derived_from_safe_aggregate_metrics(tmp_path: Path) -> None:

@@ -12,6 +12,12 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added dynamic synthetic Local Admin Console demo data for issue #465. The
+  demo image now starts a local metrics generator inside the container, the
+  console flow graph maps safe aggregate metric signals to visible node
+  statuses, the frontend refreshes the active page periodically, and the demo
+  smoke helper verifies changing metrics while preserving loopback-only
+  exposure, synthetic data, and secret-sentinel redaction.
 - Added the optional Local Admin Console demo container and runbook for issue
   #441. The new fixture-backed Oracle Linux 9 slim FIPS demo image serves the
   bundled React console from the same local origin as the API, creates a

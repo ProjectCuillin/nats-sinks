@@ -67,6 +67,8 @@ const REPORTS = [
   { label: "Audit Log", endpoint: "/reports/audit" }
 ];
 
+const AUTO_REFRESH_MS = 5000;
+
 type PageState = {
   loading: boolean;
   error: string | null;
@@ -124,14 +126,23 @@ export function App(): JSX.Element {
       return;
     }
     void loadPage(currentNav);
+    const timer = window.setInterval(() => {
+      void loadPage(currentNav, { showLoading: false });
+    }, AUTO_REFRESH_MS);
+    return () => window.clearInterval(timer);
   }, [currentNav, session?.authenticated]);
 
-  async function loadPage(item: NavItem): Promise<void> {
+  async function loadPage(
+    item: NavItem,
+    { showLoading = true }: { showLoading?: boolean } = {}
+  ): Promise<void> {
     if (!item.endpoint) {
       setPageState({ loading: false, error: null, payload: helpPayload() });
       return;
     }
-    setPageState({ loading: true, error: null, payload: null });
+    if (showLoading) {
+      setPageState({ loading: true, error: null, payload: null });
+    }
     try {
       const payload = await fetchEndpoint<unknown>(item.endpoint);
       setPageState({ loading: false, error: null, payload: redactForDisplay(payload) });
