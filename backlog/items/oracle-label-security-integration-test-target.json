@@ -1,0 +1,34 @@
+{
+  "id": "oracle-label-security-integration-test-target",
+  "title": "[Feature]: Add an Oracle Label Security integration test target",
+  "area": "Oracle sink",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.4",
+  "labels": ["enhancement", "security", "sink-oracle", "testing", "deployment", "backlog"],
+  "problem": "Optional Oracle Label Security row-label mapping cannot be certified safely without an Oracle Database test target where Oracle Label Security is available, configured with synthetic policies, and isolated from real classification vocabularies or production authorizations.",
+  "proposal": "Evaluate and add an environment-gated Oracle Label Security integration test target for nats-sinks. The target should provide either a supported local container path when Oracle Label Security is available in a locally runnable Oracle Database image, or a documented OCI/manual test-target path when local container coverage is not feasible. The test target should create only synthetic policies, labels, users, tables, and payloads; keep setup scripts least-privileged after administrative preparation; and produce sanitized evidence that can be used by the future row-label mapping feature.",
+  "users": "Maintainers, Oracle Database administrators, security architects, and contributors who need repeatable evidence before implementing Oracle Label Security row-label mapping in the Oracle sink.",
+  "delivery_semantics": "This issue establishes the test target and certification boundary for future row-label mapping. It must not change normal message delivery semantics by itself. Any future mapping test must prove that Oracle Label Security policy failures remain inside the durable database write boundary and prevent ACK until durable success or the configured failure policy applies.",
+  "security": "The test target must use only synthetic labels and policy names. It must not include real classification vocabularies, compartment names, group names, clearances, user authorizations, credentials, endpoints, wallet material, payloads, or production policy details in code, examples, logs, test reports, issue comments, or documentation. The sink runtime must not administer Oracle Label Security policies; setup remains an explicit test-environment responsibility.",
+  "acceptance": [
+    "The issue documents whether a local Oracle Database container can support the Oracle Label Security test target or whether OCI/manual test-target setup is required.",
+    "An environment-gated integration test harness or documented manual certification path exists for a synthetic Oracle Label Security test schema.",
+    "Setup guidance separates administrative Oracle Label Security policy preparation from the nats-sinks runtime identity.",
+    "Tests skip safely when the Oracle Label Security test target is not configured.",
+    "All scripts, examples, and evidence use synthetic labels only and redact credentials, endpoints, wallet paths, policy details, and payloads.",
+    "Documentation explains how this test target unblocks optional Oracle sink row-label mapping support in a later issue."
+  ],
+  "tests": "Add deterministic unit tests for any helper scripts or configuration validators. Add environment-gated live integration tests only when an Oracle Label Security-enabled target is explicitly configured. Tests must use synthetic labels, fail safely when the target is missing, and avoid printing private connection details or policy vocabulary.",
+  "documentation": "Update Oracle Label Security documentation and Oracle sink testing guidance with the chosen test-target strategy, setup boundary, environment gates, and limitations. Link this issue from the optional row-label mapping issue.",
+  "closeout": "Close after the test target strategy, harness or documented manual path, tests, documentation, and sanitized evidence are complete and released.",
+  "relationships": {
+    "blocks": [
+      "backlog:oracle-label-security-row-label-mapping"
+    ],
+    "related": [
+      "backlog:oracle-label-security-patterns-research",
+      "backlog:oracle-label-security-blueprint-docs",
+      "backlog:oracle-label-security-synthetic-examples"
+    ]
+  }
+}

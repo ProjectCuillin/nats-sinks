@@ -3,7 +3,7 @@
   "title": "[Feature]: Evaluate optional Oracle Label Security row-label mapping support",
   "area": "Oracle sink",
   "priority": "P3 - backlog candidate",
-  "target_release": "unscheduled",
+  "target_release": "v0.4.4",
   "labels": ["enhancement", "security", "sink-oracle", "configuration", "testing", "backlog"],
   "problem": "The Oracle sink currently stores classification and structured security label metadata as ordinary columns and JSON metadata. Deployments that use Oracle Label Security may want first-party support for safely mapping validated event labels into an Oracle Label Security policy label column, but this should not be added casually because row-label mapping affects database-side access control, privileges, schema design, testing, and operator expectations.",
   "proposal": "Evaluate and, if justified, implement optional Oracle sink configuration for Oracle Label Security row-label mapping. The design should consider a disabled-by-default configuration block, strict allow-list validation of source fields, deterministic mapping from validated security label metadata to a database row-label bind value, safe column identifier validation, clear behavior when mapping is missing or invalid, and live integration tests gated behind an Oracle Label Security-enabled database. The feature should not create policies, grant privileges, or administer user authorizations from the sink runtime.",
@@ -22,6 +22,9 @@
   "documentation": "Update Oracle sink configuration, security label profile, and the Oracle Label Security blueprint if runtime mapping support is added. If deferred, document the reason and point users to the blueprint and synthetic examples.",
   "closeout": "Close after the release containing the design decision or implementation is published. Include the release tag, decision outcome, test evidence, documentation links, and whether an Oracle Label Security test environment is still required.",
   "relationships": {
+    "blocked_by": [
+      "backlog:oracle-label-security-integration-test-target"
+    ],
     "related": [
       "backlog:oracle-label-security-patterns-research",
       "backlog:oracle-label-security-blueprint-docs",
