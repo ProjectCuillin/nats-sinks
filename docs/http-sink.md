@@ -9,6 +9,81 @@ The sink never ACKs NATS messages. It returns success only after every request
 in the batch has received one of the configured success status codes. The core
 runner ACKs afterward.
 
+## Simple First Setup
+
+Use this path with a local or reviewed non-production HTTP endpoint that
+supports idempotent requests. For loopback demos only, set
+`allow_http_for_local_testing=true`.
+
+```bash
+python -m pip install nats-sinks
+```
+
+Save a minimal configuration as `http-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "http-events-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "http",
+    "url": "http://127.0.0.1:8080/nats-sink",
+    "endpoint_allowed_hosts": ["127.0.0.1"],
+    "allow_http_for_local_testing": true
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add EVENTS --subjects "events.>" --storage file --retention limits --defaults
+nats-sink validate http-demo.json
+nats-sink run http-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub events.created '{"event_id":"HTTP-DEMO-001","status":"created"}'
+nats pub events.created '{"event_id":"HTTP-DEMO-002","status":"created"}'
+```
+
+Check the endpoint logs for two accepted requests. Production endpoints should
+use HTTPS and honor the propagated idempotency key.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for the
+long-running service model. The quick pattern is to install the base package,
+place `http-demo.json` at `/etc/nats-sinks/config.json`, and keep endpoint
+credentials or headers in `/etc/nats-sinks/nats-sink.env` when needed.
+
+### Oracle Linux
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh
+sudo install -o root -g nats-sink -m 0640 http-demo.json /etc/nats-sinks/config.json
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh
+sudo install -o root -g nats-sink -m 0640 http-demo.json /etc/nats-sinks/config.json
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two manual messages from the simple
+first setup and verify the endpoint accepted both requests.
+
 ## Delivery Contract
 
 ```mermaid

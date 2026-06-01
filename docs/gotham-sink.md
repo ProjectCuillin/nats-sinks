@@ -11,6 +11,91 @@ tests, but it must be validated against an approved non-production Gotham
 environment, approved object model, approved service identity, and exact Gotham
 API surface before any production-ready claim is made.
 
+## Simple First Setup
+
+Use this path only with an approved non-production Gotham environment or local
+contract-test target. The object and property type identifiers must come from
+the approved Gotham object model. Keep token values in environment variables,
+not in JSON configuration, documentation, issue comments, or shell history.
+
+```bash
+python -m pip install nats-sinks
+export GOTHAM_TOKEN='<non-production-gotham-token>'
+```
+
+Save a minimal configuration as `gotham-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "gotham-events-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "gotham",
+    "gotham_base_url": "https://gotham.example.invalid",
+    "object_type": "com.example.object.event",
+    "external_id_property_type": "com.example.property.externalId",
+    "subject_property_type": "com.example.property.subject",
+    "payload_property_type": "com.example.property.payload",
+    "bearer_token_env": "GOTHAM_TOKEN",
+    "endpoint_allowed_hosts": ["gotham.example.invalid"]
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add EVENTS --subjects "events.>" --storage file --retention limits --defaults
+nats-sink validate gotham-demo.json
+nats-sink run gotham-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub events.created '{"event_id":"GOTHAM-DEMO-001","status":"created"}'
+nats pub events.created '{"event_id":"GOTHAM-DEMO-002","status":"created"}'
+```
+
+Verify the two created or accepted objects in the approved non-production
+Gotham target or local contract-test receiver.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for systemd
+hardening. The quick pattern is to install the base package, place
+`gotham-demo.json` at `/etc/nats-sinks/config.json`, and store `GOTHAM_TOKEN`
+in `/etc/nats-sinks/nats-sink.env`.
+
+### Oracle Linux
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh
+sudo install -o root -g nats-sink -m 0640 gotham-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh
+sudo install -o root -g nats-sink -m 0640 gotham-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two manual messages from the simple
+first setup and verify them in the non-production Gotham target.
+
 ## Research Decision
 
 Issue #151 evaluated the public Gotham documentation and selected RevDB object
