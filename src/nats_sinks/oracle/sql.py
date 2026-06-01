@@ -23,6 +23,7 @@ from nats_sinks.core.errors import ConfigurationError
 from nats_sinks.oracle.config import OracleColumnMapping, OracleStagingCleanupMode, OracleWriteMode
 
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_$#]{0,127}$")
+MAX_DOTTED_IDENTIFIER_PARTS = 2
 
 FIELD_TO_BIND = {
     "stream_name": "stream_name",
@@ -80,6 +81,8 @@ def validate_identifier(identifier: str) -> str:
         raise ConfigurationError(f"invalid Oracle identifier {identifier!r}")
     parts = identifier.split(".")
     if not parts or any(not part for part in parts):
+        raise ConfigurationError(f"invalid Oracle identifier {identifier!r}")
+    if len(parts) > MAX_DOTTED_IDENTIFIER_PARTS:
         raise ConfigurationError(f"invalid Oracle identifier {identifier!r}")
     for part in parts:
         if not _IDENTIFIER_RE.fullmatch(part):

@@ -240,13 +240,20 @@ class ReviewPackageSink:
 
     def _json_bytes(self, value: Any) -> bytes:
         if self.config.pretty:
-            rendered = json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True)
+            rendered = json.dumps(
+                value,
+                ensure_ascii=False,
+                indent=2,
+                sort_keys=True,
+                allow_nan=False,
+            )
         else:
             rendered = json.dumps(
                 value,
                 ensure_ascii=False,
                 separators=(",", ":"),
                 sort_keys=True,
+                allow_nan=False,
             )
         return f"{rendered}\n".encode()
 

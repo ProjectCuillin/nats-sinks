@@ -98,7 +98,7 @@ def _epoch_ns_to_datetime(value: object, *, field: str) -> datetime | None:
 
     if value is None:
         return None
-    if not isinstance(value, int):
+    if isinstance(value, bool) or not isinstance(value, int):
         raise SerializationError(f"spool record field {field} must be an integer or null")
     return datetime.fromtimestamp(value / 1_000_000_000, tz=UTC)
 
@@ -161,6 +161,7 @@ def build_plain_record(
             "labels": list(envelope.labels),
             "labels_string": labels_to_storage_string(envelope.labels),
             "mission_metadata": envelope.mission_metadata_for_json_storage(),
+            "security_labels": envelope.security_labels_for_json_storage(),
             "custody": envelope.custody_for_json_storage(),
             "reply": envelope.reply,
             "domain": envelope.domain,
@@ -271,7 +272,7 @@ def envelope_from_plain_record(record: Mapping[str, Any]) -> NatsEnvelope:
     return NatsEnvelope(
         subject=subject,
         data=_b64_decode(envelope.get("data_b64"), field="envelope.data_b64"),
-        headers={str(key): str(value) for key, value in headers.items()},
+        headers=_string_mapping(headers, field="envelope.headers"),
         stream=_optional_str(envelope.get("stream"), field="envelope.stream"),
         consumer=_optional_str(envelope.get("consumer"), field="envelope.consumer"),
         stream_sequence=_optional_int(
@@ -298,6 +299,10 @@ def envelope_from_plain_record(record: Mapping[str, Any]) -> NatsEnvelope:
         mission_metadata=_optional_mapping(
             envelope.get("mission_metadata"),
             field="envelope.mission_metadata",
+        ),
+        security_labels=_optional_mapping(
+            envelope.get("security_labels"),
+            field="envelope.security_labels",
         ),
         custody=_optional_mapping(envelope.get("custody"), field="envelope.custody"),
         reply=_optional_str(envelope.get("reply"), field="envelope.reply"),
@@ -354,7 +359,7 @@ def _optional_str(value: object, *, field: str) -> str | None:
 def _optional_int(value: object, *, field: str) -> int | None:
     if value is None:
         return None
-    if not isinstance(value, int):
+    if isinstance(value, bool) or not isinstance(value, int):
         raise SerializationError(f"spool record field {field} must be an integer or null")
     return value
 
@@ -373,3 +378,12 @@ def _optional_mapping(value: object, *, field: str) -> Mapping[str, Any] | None:
     if not isinstance(value, Mapping):
         raise SerializationError(f"spool record field {field} must be an object or null")
     return dict(value)
+
+
+def _string_mapping(value: Mapping[object, object], *, field: str) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for key, item in value.items():
+        if not isinstance(key, str) or not isinstance(item, str):
+            raise SerializationError(f"spool record field {field} must map strings to strings")
+        result[key] = item
+    return result

@@ -1,0 +1,25 @@
+{
+  "id": "gotham-url-invalid-port",
+  "title": "[Bug]: Gotham sink URL validation accepts invalid port text",
+  "area": "Configuration",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["sink-new", "security", "testing"],
+  "summary": "The experimental Palantir Gotham sink URL validator can accept a base or OAuth URL with a malformed port.",
+  "observed": "The validator checks scheme, host, userinfo, query, and fragment but does not force safe port parsing.",
+  "expected": "Gotham endpoint URLs must reject malformed and out-of-range ports during configuration validation.",
+  "reproduction": "Run the focused Python quality regression test for Gotham invalid port validation.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_gotham_config_rejects_invalid_endpoint_port",
+  "impact": "Malformed endpoint settings can survive config validation and fail later at the client boundary.",
+  "delivery_semantics": "The fix prevents invalid Gotham destinations from entering delivery processing.",
+  "security": "Endpoint validation should fail closed at the outbound integration boundary.",
+  "acceptance": [
+    "Gotham base URLs reject non-numeric ports.",
+    "Gotham OAuth token URLs reject out-of-range ports.",
+    "Valid local loopback test URLs remain accepted when local HTTP testing is explicitly enabled."
+  ],
+  "tests": "Run the focused Python quality regression test and the Gotham sink tests.",
+  "documentation": "No public documentation change is required because the existing endpoint contract remains unchanged.",
+  "closeout": "Close only after the release containing the Gotham URL validation fix is published."
+}

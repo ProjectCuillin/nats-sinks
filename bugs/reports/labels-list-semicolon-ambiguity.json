@@ -1,0 +1,25 @@
+{
+  "id": "labels-list-semicolon-ambiguity",
+  "title": "[Bug]: Label lists can persist semicolon-joined values ambiguously",
+  "area": "Core runtime and delivery semantics",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["nats", "testing"],
+  "summary": "A label value supplied inside a list can contain the semicolon separator used by scalar sink storage.",
+  "observed": "List values are normalized item by item, so a label such as alpha;beta can persist identically to two separate labels.",
+  "expected": "Label normalization should split semicolon-separated label text consistently regardless of whether it came from a header string or a list item.",
+  "reproduction": "Run the focused Python quality regression test for list labels containing semicolon-separated values.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_label_lists_split_semicolon_items_consistently",
+  "impact": "Scalar label columns can become ambiguous during audit, routing review, and replay diagnostics.",
+  "delivery_semantics": "The fix changes metadata normalization before sink writes and preserves durable delivery behavior.",
+  "security": "Unambiguous label normalization helps policy and audit consumers interpret persisted metadata safely.",
+  "acceptance": [
+    "Semicolon-separated label text is split consistently in string and list inputs.",
+    "Duplicate labels are still removed while preserving first occurrence.",
+    "Empty label segments remain discarded."
+  ],
+  "tests": "Run the focused Python quality regression test and message metadata tests.",
+  "documentation": "No public documentation change is required because this aligns list behavior with documented semicolon-separated label handling.",
+  "closeout": "Close only after the release containing the label normalization fix is published."
+}

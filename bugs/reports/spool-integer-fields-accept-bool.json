@@ -1,0 +1,25 @@
+{
+  "id": "spool-integer-fields-accept-bool",
+  "title": "[Bug]: Spool replay accepts booleans for integer timestamp and sequence fields",
+  "area": "Core runtime and delivery semantics",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["security", "testing"],
+  "summary": "Spool record replay integer helpers accept booleans because bool is a subclass of int in Python.",
+  "observed": "Malformed replay records can use true or false for sequence or epoch timestamp fields and still reconstruct.",
+  "expected": "Replay integer fields must reject booleans and accept only real integers or null.",
+  "reproduction": "Run the focused Python quality regression test for spool boolean integer rejection.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_spool_replay_rejects_boolean_integer_fields",
+  "impact": "Malformed local records can be accepted with misleading sequence or timestamp values.",
+  "delivery_semantics": "The fix rejects malformed replay records before any downstream sink write.",
+  "security": "Strict type validation keeps replay evidence deterministic and reviewable.",
+  "acceptance": [
+    "Spool replay rejects booleans in sequence fields.",
+    "Spool replay rejects booleans in epoch timestamp fields.",
+    "Real integer and null values remain accepted."
+  ],
+  "tests": "Run the focused Python quality regression test and spool record tests.",
+  "documentation": "No public documentation change is required because this is replay validation hardening.",
+  "closeout": "Close only after the release containing the spool integer validation fix is published."
+}

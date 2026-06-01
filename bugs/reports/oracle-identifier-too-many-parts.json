@@ -1,0 +1,25 @@
+{
+  "id": "oracle-identifier-too-many-parts",
+  "title": "[Bug]: Oracle identifier validation allows more than schema and table parts",
+  "area": "Oracle sink",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["sink-oracle", "security", "testing"],
+  "summary": "Oracle SQL identifier validation allows any number of dot-separated identifier parts.",
+  "observed": "Values with more than table or schema.table can pass the allow-list check.",
+  "expected": "Oracle dynamic SQL identifiers should be limited to a single object name or schema-qualified object name.",
+  "reproduction": "Run the focused Python quality regression test for Oracle identifier depth validation.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_oracle_identifier_rejects_more_than_schema_and_table",
+  "impact": "Over-qualified identifiers are outside the documented contract and make generated SQL harder to review.",
+  "delivery_semantics": "The fix rejects invalid Oracle configuration before delivery work starts.",
+  "security": "A small identifier grammar keeps dynamic SQL generation reviewable.",
+  "acceptance": [
+    "Oracle identifiers reject values with more than two dot-separated parts.",
+    "Single object and schema.object identifiers remain accepted.",
+    "Existing Oracle SQL generation tests remain green."
+  ],
+  "tests": "Run the focused Python quality regression test and Oracle SQL tests.",
+  "documentation": "No public documentation change is required because this aligns validation with the documented object-name contract.",
+  "closeout": "Close only after the release containing the Oracle identifier validation fix is published."
+}

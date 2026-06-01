@@ -1,0 +1,25 @@
+{
+  "id": "metadata-standard-header-case-duplicate",
+  "title": "[Bug]: Metadata capture can duplicate case-varied NATS standard headers",
+  "area": "Core runtime and delivery semantics",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["nats", "testing"],
+  "summary": "Generic metadata capture can store both canonical and case-varied forms of the same NATS reserved header.",
+  "observed": "Known standard headers are looked up case-insensitively, but the later future-header pass checks exact key membership.",
+  "expected": "A case-varied NATS reserved header should be captured once under the canonical standard header name.",
+  "reproduction": "Run the focused Python quality regression test for case-varied standard header capture.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_metadata_standard_headers_do_not_duplicate_case_variants",
+  "impact": "Duplicate metadata keys make persisted metadata harder to compare, replay, and audit.",
+  "delivery_semantics": "The fix affects persisted metadata shape only and preserves commit-then-ACK semantics.",
+  "security": "Stable metadata capture reduces ambiguity at audit and policy-review boundaries.",
+  "acceptance": [
+    "Case-varied NATS reserved headers are captured once.",
+    "Unknown future NATS headers are still preserved.",
+    "Metadata snapshot generation remains backward compatible for normal headers."
+  ],
+  "tests": "Run the focused Python quality regression test and existing metadata tests.",
+  "documentation": "No public documentation change is required because this is an internal normalization correction.",
+  "closeout": "Close only after the release containing the metadata normalization fix is published."
+}

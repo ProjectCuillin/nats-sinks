@@ -1,0 +1,25 @@
+{
+  "id": "spool-header-value-type-coercion",
+  "title": "[Bug]: Spool replay coerces non-string header values instead of rejecting them",
+  "area": "Core runtime and delivery semantics",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["security", "testing"],
+  "summary": "Spool replay reconstructs envelope headers by stringifying every key and value.",
+  "observed": "A malformed on-disk spool record with a non-string header value can be repaired silently during replay.",
+  "expected": "Spool replay should reject malformed header values instead of coercing them.",
+  "reproduction": "Run the focused Python quality regression test for spool header value type validation.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_spool_replay_rejects_non_string_header_values",
+  "impact": "Malformed local spool records can be replayed with changed metadata rather than being treated as invalid evidence.",
+  "delivery_semantics": "The fix fails malformed spool replay records instead of silently changing data before sink writes.",
+  "security": "Strict replay validation preserves custody and audit trust in local buffer records.",
+  "acceptance": [
+    "Spool replay rejects non-string header keys.",
+    "Spool replay rejects non-string header values.",
+    "Valid string header mappings continue to reconstruct successfully."
+  ],
+  "tests": "Run the focused Python quality regression test and spool record tests.",
+  "documentation": "No public documentation change is required because this is replay validation hardening.",
+  "closeout": "Close only after the release containing the spool header validation fix is published."
+}

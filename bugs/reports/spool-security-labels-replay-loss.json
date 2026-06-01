@@ -1,0 +1,25 @@
+{
+  "id": "spool-security-labels-replay-loss",
+  "title": "[Bug]: Spool replay records do not preserve security labels",
+  "area": "Core runtime and delivery semantics",
+  "severity": "medium",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["security", "testing"],
+  "summary": "Disconnected spool replay preserves mission metadata and custody but omits the envelope security-label profile.",
+  "observed": "A spooled envelope with security labels reconstructs without those labels during replay.",
+  "expected": "Spool records must preserve security labels so replayed writes retain the same metadata as the original delivery attempt.",
+  "reproduction": "Run the focused Python quality regression test for spool security-label replay preservation.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_spool_record_preserves_security_labels_on_replay",
+  "impact": "Replay after backend recovery can lose security-label metadata before writing to the durable sink.",
+  "delivery_semantics": "The fix preserves metadata across local buffering and replay without changing ACK-after-commit behavior.",
+  "security": "Security labels are policy-relevant metadata and must survive disconnected buffering.",
+  "acceptance": [
+    "Plain spool records include security labels when present.",
+    "Reconstructed envelopes preserve security labels.",
+    "Existing spool records without security labels remain readable."
+  ],
+  "tests": "Run the focused Python quality regression test and spool sink tests.",
+  "documentation": "Update release notes if needed to mention security-label preservation during spool replay.",
+  "closeout": "Close only after the release containing the spool replay metadata fix is published."
+}

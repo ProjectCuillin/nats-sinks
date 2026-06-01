@@ -159,9 +159,19 @@ def advisory_kind_from_subject(subject: str) -> str:
     """Return a low-cardinality advisory kind inferred from a NATS subject."""
 
     for subject_prefix, kind in ADVISORY_KIND_BY_SUBJECT_TOKEN:
-        if subject == subject_prefix or subject.startswith(subject_prefix):
+        if _matches_advisory_kind_prefix(subject, subject_prefix):
             return kind
     return ADVISORY_KIND_UNSUPPORTED
+
+
+def _matches_advisory_kind_prefix(subject: str, subject_prefix: str) -> bool:
+    """Return true when an advisory subject matches a complete kind token."""
+
+    if subject == subject_prefix:
+        return True
+    if subject_prefix.endswith("."):
+        return subject.startswith(subject_prefix)
+    return subject.startswith(f"{subject_prefix}.")
 
 
 def _reject_duplicate_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:

@@ -111,20 +111,27 @@ def parse_rfc3339_to_epoch_ns(value: str | None) -> int | None:
 
 def _case_insensitive_lookup(headers: Mapping[str, str], name: str) -> str | None:
     for key, value in headers.items():
-        if key.lower() == name.lower():
+        if isinstance(key, str) and key.casefold() == name.casefold():
             return value
     return None
 
 
 def _standard_headers(headers: Mapping[str, str]) -> dict[str, str]:
     standard: dict[str, str] = {}
+    standard_names: set[str] = set()
     for name in (*NATS_RESERVED_HEADER_NAMES, *NON_NATS_STANDARD_HEADER_NAMES):
         value = _case_insensitive_lookup(headers, name)
         if value is not None:
             standard[name] = value
+            standard_names.add(name.casefold())
     for key, value in headers.items():
-        if key.lower().startswith("nats-") and key not in standard:
-            standard[key] = value
+        raw_key: object = key
+        if not isinstance(raw_key, str):
+            continue
+        key_name = raw_key.casefold()
+        if key_name.startswith("nats-") and key_name not in standard_names:
+            standard[raw_key] = value
+            standard_names.add(key_name)
     return standard
 
 

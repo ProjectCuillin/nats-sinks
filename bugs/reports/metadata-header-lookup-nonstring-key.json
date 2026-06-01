@@ -1,0 +1,25 @@
+{
+  "id": "metadata-header-lookup-nonstring-key",
+  "title": "[Bug]: Case-insensitive header lookup can fail on non-string mapping keys",
+  "area": "Core runtime and delivery semantics",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["nats", "testing"],
+  "summary": "The shared case-insensitive header lookup assumes every mapping key is a string.",
+  "observed": "Direct Python API use or tests with defensive mappings can raise an attribute error instead of ignoring non-string header keys.",
+  "expected": "Header lookup should skip non-string keys and compare string keys case-insensitively.",
+  "reproduction": "Run the focused Python quality regression test for non-string header lookup keys.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_case_insensitive_header_ignores_non_string_keys",
+  "impact": "Unexpected mapping keys can escape framework error handling in callers that use the helper directly.",
+  "delivery_semantics": "The fix is a defensive normalization improvement and does not change ACK behavior.",
+  "security": "Skipping malformed header keys keeps external input handling fail-closed and deterministic.",
+  "acceptance": [
+    "Non-string header keys do not raise from case-insensitive lookup.",
+    "String header keys continue to match case-insensitively.",
+    "Existing metadata, mission metadata, security-label, and routing behavior remains compatible."
+  ],
+  "tests": "Run the focused Python quality regression test and metadata-related unit tests.",
+  "documentation": "No public documentation change is required because this is a defensive helper correction.",
+  "closeout": "Close only after the release containing the header lookup hardening fix is published."
+}
