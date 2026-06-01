@@ -89,6 +89,35 @@ behavior. Accessibility checks should cover visible focus, keyboard operation,
 table headings, status text that does not rely only on color, and sufficient
 contrast in the Blueprint dark theme.
 
+## Service Installer Container Validation
+
+The service installer has a separate opt-in container validation helper because
+it pulls operating-system images, installs distro packages, and exercises
+system-level installation paths. Run it when service-deployment documentation,
+systemd unit files, console service wiring, or installer behavior changes:
+
+```bash
+python scripts/run-systemd-install-container-e2e.py --distro all
+```
+
+The helper validates both `debian:bookworm-slim` and Oracle Linux 9 slim by
+running `scripts/install-systemd.sh`, installing the local package with the
+`console` extra, checking `nats-sink` and `nats-sink-console`, verifying
+installed configuration and service files, and creating the first local
+Security/Admin console user. It uses a fake `systemctl` inside the containers
+because ordinary Docker containers do not boot systemd; host service startup
+still needs normal operator validation on a real systemd host.
+
+The same validation can be included in the larger sink check through an
+explicit local gate:
+
+```bash
+NATS_SINKS_RUN_SYSTEMD_INSTALL_CONTAINER_E2E=1 scripts/check-sinks.sh
+```
+
+Keep this gate off in default unit tests and CI unless the environment is
+prepared for Docker image pulls and package-manager network access.
+
 ## Routing And Fan-Out Certification
 
 Routing and fan-out tests remain deterministic and local. They do not connect

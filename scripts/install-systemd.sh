@@ -140,7 +140,12 @@ if [ ! -f /etc/nats-sinks/observability.prometheus.json ]; then
   install_project_file examples/systemd/observability.prometheus.json 0640 root nats-sink /etc/nats-sinks/observability.prometheus.json
 fi
 
+if [ ! -f /etc/nats-sinks/console.json ]; then
+  install_project_file examples/systemd/console.json 0640 root nats-sink /etc/nats-sinks/console.json
+fi
+
 install_project_file examples/systemd/nats-sink.service 0644 root root /etc/systemd/system/nats-sink.service
+install_project_file examples/systemd/nats-sink-console.service 0644 root root /etc/systemd/system/nats-sink-console.service
 install_project_file examples/systemd/nats-sink-prometheus-textfile.service 0644 root root /etc/systemd/system/nats-sink-prometheus-textfile.service
 install_project_file examples/systemd/nats-sink-prometheus-textfile.timer 0644 root root /etc/systemd/system/nats-sink-prometheus-textfile.timer
 install_project_file examples/systemd/nats-sink-prometheus-http.service 0644 root root /etc/systemd/system/nats-sink-prometheus-http.service
@@ -155,6 +160,8 @@ echo "Installed nats-sink service for detected OS ID='$OS_ID'."
 echo "Installed Python package: $NATS_SINKS_PACKAGE_SPEC"
 echo "Installed service assets from ref: $NATS_SINKS_INSTALL_REF"
 echo "Edit /etc/nats-sinks/config.json and /etc/nats-sinks/nats-sink.env, then run: systemctl start nats-sink"
+echo "Local Admin Console service is installed but disabled by default."
+echo "To enable after installing the console extra and creating a local admin: systemctl enable --now nats-sink-console.service"
 echo "Prometheus textfile export is installed but disabled by policy and timer."
 echo "To enable after policy review: systemctl enable --now nats-sink-prometheus-textfile.timer"
 echo "Prometheus HTTP endpoint service is installed but disabled by policy and systemd."

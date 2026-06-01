@@ -29,6 +29,13 @@ When a release is prepared, move those entries into the versioned section for
 the new tag and confirm that the README, docs site, examples, package metadata,
 and CLI behavior describe the same release.
 
+Service deployment documentation contains concrete single-command installer
+examples for the latest supported release. During release preparation, update
+the pinned `NATS_SINKS_INSTALL_REF` tag and `NATS_SINKS_PACKAGE_SPEC` version in
+[Running nats-sink As A Service](service-deployment.md) and any linked
+observability deployment pages so they reference the release being published,
+not an older tag or a placeholder.
+
 GitHub Issues are the live backlog. The changelog is not a planning backlog; it
 is the record of shipped or staged user-visible behavior. Before preparing a
 release, review the issues labeled for the release and confirm each feature

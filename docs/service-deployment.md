@@ -17,6 +17,80 @@ store. Use [Service Registration And Discovery](service-discovery.md) when a
 deployment registers the worker with Consul or an approved equivalent; registry
 health must not be treated as durable sink success.
 
+## Generic Single-Command Install From GitHub
+
+For a fresh Debian-family or Oracle Linux host, use the unified installer. The
+script reads `/etc/os-release`, selects `apt` for Debian/Ubuntu-like systems or
+`dnf` for Oracle Linux, installs the service assets, and enables only the main
+`nats-sink.service`.
+
+The currently documented latest release is `v0.4.3`. The release process must
+update this section whenever a new release becomes the latest supported
+service-deployment target.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
+```
+
+The one-command form installs the Python package into
+`/opt/nats-sinks/venv`, creates the dedicated `nats-sink` service account,
+writes default configuration under `/etc/nats-sinks`, installs systemd unit
+files, and leaves optional observability and console services disabled until an
+operator explicitly enables them.
+
+For Oracle-backed deployments, include the Oracle optional dependency in the
+package spec:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle]==0.4.3' sh
+```
+
+For the optional Local Admin Console, install the console extra and then create
+the first local Security/Admin account before enabling the disabled console
+service:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 NATS_SINKS_PACKAGE_SPEC='nats-sinks[console]==0.4.3' sh
+sudo env NATS_SINKS_CONSOLE_INITIAL_PASSWORD='replace-with-local-secret' \
+  /opt/nats-sinks/venv/bin/nats-sink-console user create-admin \
+    --config /etc/nats-sinks/console.json \
+    --username admin \
+    --password-env NATS_SINKS_CONSOLE_INITIAL_PASSWORD
+sudo systemctl enable --now nats-sink-console.service
+```
+
+The console service binds to `127.0.0.1` by default and is not enabled by the
+installer. Review `/etc/nats-sinks/console.json` and configure the
+classification banner before making the console available to operators.
+
+## Debian Single-Command Install From GitHub
+
+On Debian or Ubuntu-like systems, use the same generic command above. The
+installer detects the Debian family and installs `python3`, `python3-venv`,
+`python3-pip`, and `curl` with `apt`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
+```
+
+## Oracle Linux Single-Command Install From GitHub
+
+On Oracle Linux, use the same generic command. The installer detects Oracle
+Linux and installs `python3`, `python3-pip`, and `curl` with `dnf`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
+```
+
+In sensitive production environments, prefer downloading the installer first,
+reviewing it, and then running it:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh
+less install-systemd.sh
+sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh install-systemd.sh
+```
+
 ## Layout
 
 ```text
@@ -24,9 +98,11 @@ health must not be treated as durable sink success.
 /etc/nats-sinks/config.json       Runtime JSON config
 /etc/nats-sinks/nats-sink.env     Secret environment file
 /etc/nats-sinks/observability.prometheus.json
+/etc/nats-sinks/console.json
 /var/lib/nats-sink                Service working directory
 /var/lib/node_exporter/textfile_collector
 /etc/systemd/system/nats-sink.service
+/etc/systemd/system/nats-sink-console.service
 /etc/systemd/system/nats-sink-prometheus-textfile.service
 /etc/systemd/system/nats-sink-prometheus-textfile.timer
 /etc/systemd/system/nats-sink-prometheus-http.service
@@ -121,7 +197,7 @@ sequenceDiagram
     Obs->>Snapshot: write sanitized snapshot
 ```
 
-## Unified Installer
+## Installer Details
 
 Install from a checkout with the unified script:
 
@@ -132,14 +208,14 @@ sudo scripts/install-systemd.sh
 The script reads `/etc/os-release`, detects Debian-family systems or Oracle
 Linux, installs the right Python package prerequisites, creates the `nats-sink`
 service user, installs the main `nats-sink.service`, installs the disabled
-Prometheus textfile service/timer assets, installs the disabled native
-Prometheus HTTP service asset, installs the disabled OTLP service/timer assets,
-installs the disabled NATS monitoring service/timer assets, and enables only
-the main sink service. Prometheus, OTLP, Elastic Observability, Grafana Alloy,
-Splunk HEC, OCI Monitoring, StatsD, Datadog, Amazon CloudWatch, Azure Monitor,
-syslog, and NATS monitoring sharing
-remain disabled until the observability policy and the selected observability
-service are explicitly enabled.
+Local Admin Console service asset, installs the disabled Prometheus textfile
+service/timer assets, installs the disabled native Prometheus HTTP service
+asset, installs the disabled OTLP service/timer assets, installs the disabled
+NATS monitoring service/timer assets, and enables only the main sink service.
+The console, Prometheus, OTLP, Elastic Observability, Grafana Alloy, Splunk HEC,
+OCI Monitoring, StatsD, Datadog, Amazon CloudWatch, Azure Monitor, syslog, and
+NATS monitoring sharing remain disabled until the relevant policy, dependency
+extra, and service are explicitly enabled.
 
 The installer works in two modes. When it is run from a local git checkout, it
 copies tracked example configuration files and systemd unit files from that
@@ -149,74 +225,43 @@ That makes the documented install command a true one-line GitHub install rather
 than a command that silently depends on being inside a cloned repository.
 
 The Python package installed into `/opt/nats-sinks/venv` is controlled by
-`NATS_SINKS_PACKAGE_SPEC`. If that variable is not set, `main` installs the
-latest `nats-sinks` package from PyPI, while release tags such as `v0.3.0`
-install the matching package version such as `nats-sinks==0.3.0`. Operators can
-override the package spec when they need optional extras, for example
-`nats-sinks[oracle]==0.3.0` for Oracle support.
+`NATS_SINKS_PACKAGE_SPEC`. If that variable is not set, the branch named by
+`NATS_SINKS_INSTALL_REF` installs the latest `nats-sinks` package from PyPI,
+while release tags such as `v0.4.3` install the matching package version such
+as `nats-sinks==0.4.3`. Operators can override the package spec when they need
+optional extras, for example `nats-sinks[oracle]==0.4.3` for Oracle support or
+`nats-sinks[console]==0.4.3` for the Local Admin Console.
 
 The older `scripts/install-systemd-debian.sh` and
 `scripts/install-systemd-oracle-linux.sh` paths remain compatibility wrappers
 that delegate to `scripts/install-systemd.sh`.
 
-### Debian Single-Command Install From GitHub
+## Installer Container Validation
 
-On Debian or Ubuntu-like systems, an administrator with `sudo` access can
-download the installer from GitHub and run it as root with one command:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main sh
-```
-
-The command runs the installer as root, installs the Python package into
-`/opt/nats-sinks/venv`, creates the dedicated `nats-sink` system account, and
-configures `nats-sink.service` to run as that low-privilege service user.
-
-For a release-pinned install after this script is included in a tagged release,
-use the same tag in both the download URL and `NATS_SINKS_INSTALL_REF`:
+The single-command installer can be validated locally in fresh Debian and
+Oracle Linux containers:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/vX.Y.Z/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=vX.Y.Z sh
+python scripts/run-systemd-install-container-e2e.py --distro all
 ```
 
-For Oracle-backed deployments, include the Oracle optional dependency in the
-package spec:
+The helper runs `scripts/install-systemd.sh` inside short-lived
+`debian:bookworm-slim` and Oracle Linux 9 slim containers, installs the package
+from the local checkout with the `console` extra, verifies the `nats-sink` and
+`nats-sink-console` commands, checks that all service assets are installed, and
+creates the first local console Security/Admin user through the documented
+password-environment path. The containers use a fake `systemctl` because normal
+Docker containers do not boot systemd; the check proves installer behavior and
+installed unit files, not host systemd boot behavior.
+
+Release validation can include the same check through the explicit local gate:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/vX.Y.Z/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=vX.Y.Z NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle]==X.Y.Z' sh
+NATS_SINKS_RUN_SYSTEMD_INSTALL_CONTAINER_E2E=1 scripts/check-sinks.sh
 ```
 
-### Oracle Linux Single-Command Install From GitHub
-
-On Oracle Linux, use the same unified installer. The script detects Oracle
-Linux from `/etc/os-release` and uses `dnf` for the required operating-system
-packages:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main sh
-```
-
-For a release-pinned install after this script is included in a tagged release:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/vX.Y.Z/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=vX.Y.Z sh
-```
-
-The same Oracle optional dependency override can be used on Oracle Linux:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/vX.Y.Z/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=vX.Y.Z NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle]==X.Y.Z' sh
-```
-
-The one-command form is convenient for labs, test hosts, and controlled
-automation. In sensitive production environments, prefer downloading the
-installer first, reviewing it, and then running it:
-
-```bash
-curl -fsSLO https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh
-less install-systemd.sh
-sudo env NATS_SINKS_INSTALL_REF=main sh install-systemd.sh
-```
+The gate is local and opt-in because it pulls base images and installs
+operating-system packages.
 
 ## Debian Manual Steps
 
@@ -233,7 +278,9 @@ sudo /opt/nats-sinks/venv/bin/python -m pip install nats-sinks
 sudo install -m 0640 -o root -g nats-sink examples/file-basic/config.json /etc/nats-sinks/config.json
 sudo install -m 0640 -o root -g nats-sink examples/systemd/nats-sink.env /etc/nats-sinks/nats-sink.env
 sudo install -m 0640 -o root -g nats-sink examples/systemd/observability.prometheus.json /etc/nats-sinks/observability.prometheus.json
+sudo install -m 0640 -o root -g nats-sink examples/systemd/console.json /etc/nats-sinks/console.json
 sudo install -m 0644 examples/systemd/nats-sink.service /etc/systemd/system/nats-sink.service
+sudo install -m 0644 examples/systemd/nats-sink-console.service /etc/systemd/system/nats-sink-console.service
 sudo install -m 0644 examples/systemd/nats-sink-prometheus-textfile.service /etc/systemd/system/nats-sink-prometheus-textfile.service
 sudo install -m 0644 examples/systemd/nats-sink-prometheus-textfile.timer /etc/systemd/system/nats-sink-prometheus-textfile.timer
 sudo install -m 0644 examples/systemd/nats-sink-prometheus-http.service /etc/systemd/system/nats-sink-prometheus-http.service
@@ -259,7 +306,9 @@ sudo /opt/nats-sinks/venv/bin/python -m pip install nats-sinks
 sudo install -m 0640 -o root -g nats-sink examples/file-basic/config.json /etc/nats-sinks/config.json
 sudo install -m 0640 -o root -g nats-sink examples/systemd/nats-sink.env /etc/nats-sinks/nats-sink.env
 sudo install -m 0640 -o root -g nats-sink examples/systemd/observability.prometheus.json /etc/nats-sinks/observability.prometheus.json
+sudo install -m 0640 -o root -g nats-sink examples/systemd/console.json /etc/nats-sinks/console.json
 sudo install -m 0644 examples/systemd/nats-sink.service /etc/systemd/system/nats-sink.service
+sudo install -m 0644 examples/systemd/nats-sink-console.service /etc/systemd/system/nats-sink-console.service
 sudo install -m 0644 examples/systemd/nats-sink-prometheus-textfile.service /etc/systemd/system/nats-sink-prometheus-textfile.service
 sudo install -m 0644 examples/systemd/nats-sink-prometheus-textfile.timer /etc/systemd/system/nats-sink-prometheus-textfile.timer
 sudo install -m 0644 examples/systemd/nats-sink-prometheus-http.service /etc/systemd/system/nats-sink-prometheus-http.service
@@ -286,6 +335,26 @@ Restart after config changes:
 ```bash
 sudo systemctl restart nats-sink
 ```
+
+Enable the optional Local Admin Console only after installing the `console`
+extra, reviewing `/etc/nats-sinks/console.json`, configuring the display
+classification banner, and creating the first local Security/Admin user:
+
+```bash
+sudo env NATS_SINKS_CONSOLE_INITIAL_PASSWORD='replace-with-local-secret' \
+  /opt/nats-sinks/venv/bin/nats-sink-console user create-admin \
+    --config /etc/nats-sinks/console.json \
+    --username admin \
+    --password-env NATS_SINKS_CONSOLE_INITIAL_PASSWORD
+sudo systemctl enable --now nats-sink-console.service
+systemctl status nats-sink-console.service
+journalctl -u nats-sink-console.service -n 50
+```
+
+The console is a local operations UI and API. It is installed as a disabled
+service asset, binds to `127.0.0.1` by default, and must not be treated as part
+of the JetStream delivery path. Console failures must not change commit-then-ACK
+delivery behavior.
 
 Enable the Prometheus textfile timer only after the observability policy has
 been reviewed and explicitly enabled:

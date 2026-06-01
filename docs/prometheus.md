@@ -523,28 +523,28 @@ service assets.
 For a Debian-family host, the single-command GitHub install is:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main sh
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
 ```
 
 For an Oracle Linux host, use the same command. The installer detects Oracle
 Linux and selects `dnf` automatically:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main sh
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
 ```
 
-For release-pinned production automation after this script is present in a
-tagged release, replace `main` in both places with the release tag:
+For release-pinned production automation, keep the same release tag in the raw
+GitHub URL and `NATS_SINKS_INSTALL_REF`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/vX.Y.Z/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=vX.Y.Z sh
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 sh
 ```
 
 For Oracle deployments that need the optional Oracle driver dependency, pass an
 explicit package spec:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/vX.Y.Z/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=vX.Y.Z NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle]==X.Y.Z' sh
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/v0.4.3/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=v0.4.3 NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle]==0.4.3' sh
 ```
 
 In high-trust environments, download and inspect the script first, then run it
