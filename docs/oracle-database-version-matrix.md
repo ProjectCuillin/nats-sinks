@@ -109,6 +109,13 @@ python scripts/run-oracle-db-version-matrix.py \
   --allow-pull
 ```
 
+When `--allow-pull` downloads an image for the current run, the runner removes
+that pulled image after the container has been removed. This keeps local
+workstations from retaining large Oracle Database images between deliberate
+certification runs. Images that were already present before the run are left in
+place. Use `--preserve-pulled-images` when you intentionally want to keep a
+freshly pulled image for debugging or repeated local investigation.
+
 Run disconnected replay as part of the selected version check:
 
 ```bash
@@ -173,6 +180,17 @@ compatibility claim for entries that were not actually started and certified.
 
 The runner refuses implicit or `latest` image tags. Use explicit tags or
 digests so the evidence can be repeated later.
+
+The broader sink gate can use the same pull-fresh cleanup flow:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_ALLOW_PULL=1 \
+scripts/check-sinks.sh
+```
+
+Set `NATS_SINKS_ORACLE_DB_VERSION_MATRIX_PRESERVE_PULLED_IMAGES=1` only when
+you deliberately want the matrix image to remain cached locally.
 
 ## Status Values
 

@@ -110,6 +110,7 @@ class MatrixRunOptions:
 
     timeout_seconds: float
     preserve_containers: bool
+    preserve_pulled_images: bool
     allow_pull: bool
     dry_run: bool
     with_disconnected_replay: bool
@@ -435,6 +436,12 @@ def cleanup_container(name: str) -> None:
     run_command(["docker", "rm", "-f", name], timeout_seconds=60.0)
 
 
+def cleanup_image(image_ref: str) -> None:
+    """Remove an image pulled by this matrix run without raising cleanup errors."""
+
+    run_command(["docker", "image", "rm", "-f", image_ref], timeout_seconds=120.0)
+
+
 def certification_env(
     entry: MatrixEntry,
     *,
@@ -492,7 +499,7 @@ def _status_record(
     return record
 
 
-def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidence.
+def run_entry(  # noqa: PLR0911,PLR0912 - each status maps to explicit sanitized evidence.
     entry: MatrixEntry,
     *,
     image_ref: str | None,
@@ -527,6 +534,7 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
             test_command=pytest_command(),
         )
 
+    pulled_image = False
     if not docker_image_present(image_ref):
         if not options.allow_pull:
             return _status_record(
@@ -549,95 +557,100 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
                 detail="Docker could not pull the selected image.",
                 image_ref_present=image_ref_present,
             )
+        pulled_image = True
 
-    host_port = choose_loopback_port()
-    admin_password = generate_password()
-    runtime_password = generate_password()
-    runtime_user = runtime_user_name()
-    name = container_name(entry.entry_id)
-    command = docker_command(
-        entry,
-        image_ref=image_ref,
-        host_port=host_port,
-        name=name,
-        password=admin_password,
-    )
-
-    started = run_command(command, timeout_seconds=120.0)
-    if started.returncode != 0:
-        return _status_record(
-            entry,
-            status="container_start_failed",
-            detail="Docker did not start the selected Oracle Database container.",
-            image_ref_present=image_ref_present,
-        )
     try:
-        readiness = wait_for_readiness(
-            name=name,
-            patterns=entry.readiness_patterns,
-            timeout_seconds=options.timeout_seconds,
-        )
-        if readiness == READINESS_SETUP_FAILED:
-            return _status_record(
-                entry,
-                status="container_setup_failed",
-                detail="Oracle Database container reported setup failure before readiness.",
-                image_ref_present=image_ref_present,
-            )
-        if readiness != READINESS_READY:
-            return _status_record(
-                entry,
-                status="readiness_timeout",
-                detail="Oracle Database container did not report readiness before timeout.",
-                image_ref_present=image_ref_present,
-            )
-        bootstrap_env = dict(os.environ)
-        bootstrap_env.update(
-            {
-                MATRIX_BOOTSTRAP_DSN_ENV_NAME: f"127.0.0.1:{host_port}/{entry.service_name}",
-                MATRIX_ADMIN_PASSWORD_ENV_NAME: admin_password,
-                MATRIX_RUNTIME_PASSWORD_ENV_NAME: runtime_password,
-                MATRIX_RUNTIME_USER_ENV_NAME: runtime_user,
-            }
-        )
-        bootstrap = run_command(
-            bootstrap_runtime_user_command(),
-            env=bootstrap_env,
-            timeout_seconds=120.0,
-        )
-        if bootstrap.returncode != 0:
-            return _status_record(
-                entry,
-                status="runtime_user_bootstrap_failed",
-                detail="The runner could not create the generated least-privilege test user.",
-                image_ref_present=image_ref_present,
-            )
-        completed = run_command(
-            pytest_command(),
-            env=certification_env(
-                entry,
-                host_port=host_port,
-                runtime_user=runtime_user,
-                runtime_password_env_name=MATRIX_RUNTIME_PASSWORD_ENV_NAME,
-                runtime_password=runtime_password,
-                with_disconnected_replay=options.with_disconnected_replay,
-            ),
-            timeout_seconds=options.timeout_seconds,
-        )
-        return _status_record(
+        host_port = choose_loopback_port()
+        admin_password = generate_password()
+        runtime_password = generate_password()
+        runtime_user = runtime_user_name()
+        name = container_name(entry.entry_id)
+        command = docker_command(
             entry,
-            status="tested" if completed.returncode == 0 else "test_failed",
-            detail=(
-                "Oracle sink certification completed successfully."
-                if completed.returncode == 0
-                else "Oracle sink certification returned a non-zero exit code."
-            ),
-            image_ref_present=image_ref_present,
-            test_command=pytest_command(),
+            image_ref=image_ref,
+            host_port=host_port,
+            name=name,
+            password=admin_password,
         )
+
+        started = run_command(command, timeout_seconds=120.0)
+        if started.returncode != 0:
+            return _status_record(
+                entry,
+                status="container_start_failed",
+                detail="Docker did not start the selected Oracle Database container.",
+                image_ref_present=image_ref_present,
+            )
+        try:
+            readiness = wait_for_readiness(
+                name=name,
+                patterns=entry.readiness_patterns,
+                timeout_seconds=options.timeout_seconds,
+            )
+            if readiness == READINESS_SETUP_FAILED:
+                return _status_record(
+                    entry,
+                    status="container_setup_failed",
+                    detail="Oracle Database container reported setup failure before readiness.",
+                    image_ref_present=image_ref_present,
+                )
+            if readiness != READINESS_READY:
+                return _status_record(
+                    entry,
+                    status="readiness_timeout",
+                    detail="Oracle Database container did not report readiness before timeout.",
+                    image_ref_present=image_ref_present,
+                )
+            bootstrap_env = dict(os.environ)
+            bootstrap_env.update(
+                {
+                    MATRIX_BOOTSTRAP_DSN_ENV_NAME: f"127.0.0.1:{host_port}/{entry.service_name}",
+                    MATRIX_ADMIN_PASSWORD_ENV_NAME: admin_password,
+                    MATRIX_RUNTIME_PASSWORD_ENV_NAME: runtime_password,
+                    MATRIX_RUNTIME_USER_ENV_NAME: runtime_user,
+                }
+            )
+            bootstrap = run_command(
+                bootstrap_runtime_user_command(),
+                env=bootstrap_env,
+                timeout_seconds=120.0,
+            )
+            if bootstrap.returncode != 0:
+                return _status_record(
+                    entry,
+                    status="runtime_user_bootstrap_failed",
+                    detail="The runner could not create the generated least-privilege test user.",
+                    image_ref_present=image_ref_present,
+                )
+            completed = run_command(
+                pytest_command(),
+                env=certification_env(
+                    entry,
+                    host_port=host_port,
+                    runtime_user=runtime_user,
+                    runtime_password_env_name=MATRIX_RUNTIME_PASSWORD_ENV_NAME,
+                    runtime_password=runtime_password,
+                    with_disconnected_replay=options.with_disconnected_replay,
+                ),
+                timeout_seconds=options.timeout_seconds,
+            )
+            return _status_record(
+                entry,
+                status="tested" if completed.returncode == 0 else "test_failed",
+                detail=(
+                    "Oracle sink certification completed successfully."
+                    if completed.returncode == 0
+                    else "Oracle sink certification returned a non-zero exit code."
+                ),
+                image_ref_present=image_ref_present,
+                test_command=pytest_command(),
+            )
+        finally:
+            if not options.preserve_containers:
+                cleanup_container(name)
     finally:
-        if not options.preserve_containers:
-            cleanup_container(name)
+        if pulled_image and not options.preserve_pulled_images and not options.preserve_containers:
+            cleanup_image(image_ref)
 
 
 def write_evidence(path: Path, report: Mapping[str, object]) -> None:
@@ -690,6 +703,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--timeout-seconds", type=float, default=DEFAULT_TIMEOUT_SECONDS)
     parser.add_argument("--allow-pull", action="store_true")
     parser.add_argument("--preserve-containers", action="store_true")
+    parser.add_argument("--preserve-pulled-images", action="store_true")
     parser.add_argument("--with-disconnected-replay", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--list", action="store_true")
@@ -709,6 +723,7 @@ def validate_options(args: argparse.Namespace) -> MatrixRunOptions:
     return MatrixRunOptions(
         timeout_seconds=timeout,
         preserve_containers=bool(args.preserve_containers),
+        preserve_pulled_images=bool(args.preserve_pulled_images),
         allow_pull=bool(args.allow_pull),
         dry_run=bool(args.dry_run),
         with_disconnected_replay=bool(args.with_disconnected_replay),

@@ -215,6 +215,7 @@ def test_adb_entries_are_not_run_by_single_instance_runner() -> None:
     options = module.MatrixRunOptions(
         timeout_seconds=120.0,
         preserve_containers=False,
+        preserve_pulled_images=False,
         allow_pull=False,
         dry_run=False,
         with_disconnected_replay=False,
@@ -239,6 +240,7 @@ def test_adb_entries_report_manual_config_even_without_image_ref() -> None:
     options = module.MatrixRunOptions(
         timeout_seconds=120.0,
         preserve_containers=False,
+        preserve_pulled_images=False,
         allow_pull=False,
         dry_run=False,
         with_disconnected_replay=False,
@@ -298,6 +300,7 @@ def test_missing_local_image_is_skipped_without_allow_pull(
         options=module.MatrixRunOptions(
             timeout_seconds=120.0,
             preserve_containers=False,
+            preserve_pulled_images=False,
             allow_pull=False,
             dry_run=False,
             with_disconnected_replay=False,
@@ -362,6 +365,7 @@ def test_cleanup_runs_after_started_container(monkeypatch: pytest.MonkeyPatch) -
         options=module.MatrixRunOptions(
             timeout_seconds=120.0,
             preserve_containers=False,
+            preserve_pulled_images=False,
             allow_pull=False,
             dry_run=False,
             with_disconnected_replay=False,
@@ -371,6 +375,193 @@ def test_cleanup_runs_after_started_container(monkeypatch: pytest.MonkeyPatch) -
     assert result["status"] == "readiness_timeout"
     assert calls[0][:4] == ["docker", "run", "-d", "--name"]
     assert cleaned == ["container-oracle-free-26ai"]
+
+
+def test_pulled_image_is_removed_after_certification_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Images pulled by the matrix runner should not linger by default."""
+
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-23ai"
+    )
+    image_ref = "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64"
+    calls: list[list[str]] = []
+    cleaned_containers: list[str] = []
+    cleaned_images: list[str] = []
+    monkeypatch.setattr(module, "choose_loopback_port", lambda: 41521)
+    monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
+    monkeypatch.setattr(module, "runtime_user_name", lambda: "NATS_MATRIX_ABC123DEF456")
+    monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: False)
+    monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: module.READINESS_READY)
+    monkeypatch.setattr(module, "cleanup_container", cleaned_containers.append)
+    monkeypatch.setattr(module, "cleanup_image", cleaned_images.append)
+
+    def fake_run(
+        command: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(module, "run_command", fake_run)
+
+    result = module.run_entry(
+        entry,
+        image_ref=image_ref,
+        options=module.MatrixRunOptions(
+            timeout_seconds=120.0,
+            preserve_containers=False,
+            preserve_pulled_images=False,
+            allow_pull=True,
+            dry_run=False,
+            with_disconnected_replay=False,
+        ),
+    )
+
+    assert result["status"] == "tested"
+    assert calls[0] == module.docker_pull_command(entry, image_ref=image_ref)
+    assert cleaned_containers == ["container-oracle-free-23ai"]
+    assert cleaned_images == [image_ref]
+
+
+def test_existing_local_image_is_not_removed_after_certification_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cleanup path must never remove images that predated the run."""
+
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-23ai"
+    )
+    image_ref = "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64"
+    cleaned_images: list[str] = []
+    monkeypatch.setattr(module, "choose_loopback_port", lambda: 41521)
+    monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
+    monkeypatch.setattr(module, "runtime_user_name", lambda: "NATS_MATRIX_ABC123DEF456")
+    monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: True)
+    monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: module.READINESS_READY)
+    monkeypatch.setattr(module, "cleanup_container", lambda name: None)
+    monkeypatch.setattr(module, "cleanup_image", cleaned_images.append)
+
+    def fake_run(
+        command: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(module, "run_command", fake_run)
+
+    result = module.run_entry(
+        entry,
+        image_ref=image_ref,
+        options=module.MatrixRunOptions(
+            timeout_seconds=120.0,
+            preserve_containers=False,
+            preserve_pulled_images=False,
+            allow_pull=True,
+            dry_run=False,
+            with_disconnected_replay=False,
+        ),
+    )
+
+    assert result["status"] == "tested"
+    assert cleaned_images == []
+
+
+def test_pulled_image_cleanup_can_be_disabled_for_debugging(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Maintainers can opt out when they need to inspect a pulled image locally."""
+
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-23ai"
+    )
+    image_ref = "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64"
+    cleaned_images: list[str] = []
+    monkeypatch.setattr(module, "choose_loopback_port", lambda: 41521)
+    monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
+    monkeypatch.setattr(module, "runtime_user_name", lambda: "NATS_MATRIX_ABC123DEF456")
+    monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: False)
+    monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: module.READINESS_READY)
+    monkeypatch.setattr(module, "cleanup_container", lambda name: None)
+    monkeypatch.setattr(module, "cleanup_image", cleaned_images.append)
+
+    def fake_run(
+        command: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(module, "run_command", fake_run)
+
+    result = module.run_entry(
+        entry,
+        image_ref=image_ref,
+        options=module.MatrixRunOptions(
+            timeout_seconds=120.0,
+            preserve_containers=False,
+            preserve_pulled_images=True,
+            allow_pull=True,
+            dry_run=False,
+            with_disconnected_replay=False,
+        ),
+    )
+
+    assert result["status"] == "tested"
+    assert cleaned_images == []
+
+
+def test_pulled_image_is_removed_after_container_start_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Even failed starts should not leave a runner-pulled image behind."""
+
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-23ai"
+    )
+    image_ref = "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64"
+    calls: list[list[str]] = []
+    cleaned_images: list[str] = []
+    monkeypatch.setattr(module, "choose_loopback_port", lambda: 41521)
+    monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
+    monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: False)
+    monkeypatch.setattr(module, "cleanup_image", cleaned_images.append)
+
+    def fake_run(
+        command: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        if command[0:2] == ["docker", "pull"]:
+            return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+        return subprocess.CompletedProcess(args=command, returncode=1, stdout="", stderr="")
+
+    monkeypatch.setattr(module, "run_command", fake_run)
+
+    result = module.run_entry(
+        entry,
+        image_ref=image_ref,
+        options=module.MatrixRunOptions(
+            timeout_seconds=120.0,
+            preserve_containers=False,
+            preserve_pulled_images=False,
+            allow_pull=True,
+            dry_run=False,
+            with_disconnected_replay=False,
+        ),
+    )
+
+    assert result["status"] == "container_start_failed"
+    assert calls[0] == module.docker_pull_command(entry, image_ref=image_ref)
+    assert cleaned_images == [image_ref]
 
 
 def test_container_setup_failure_is_reported_without_waiting_for_timeout(
@@ -408,6 +599,7 @@ def test_container_setup_failure_is_reported_without_waiting_for_timeout(
         options=module.MatrixRunOptions(
             timeout_seconds=120.0,
             preserve_containers=False,
+            preserve_pulled_images=False,
             allow_pull=False,
             dry_run=False,
             with_disconnected_replay=False,

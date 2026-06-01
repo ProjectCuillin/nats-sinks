@@ -35,10 +35,32 @@ contains the explicit 23ai image reference:
 python scripts/run-oracle-db-version-matrix.py --include oracle-free-23ai
 ```
 
+To pull a fresh Oracle Database Free 23ai image for a deliberate local test and
+remove that image again after the run, enable image pulling explicitly:
+
+```bash
+python scripts/run-oracle-db-version-matrix.py \
+  --include oracle-free-23ai \
+  --allow-pull
+```
+
+The runner removes only images that it pulled during the current run. If the
+image was already present locally, it remains untouched. Use
+`--preserve-pulled-images` only when you intentionally want to keep the pulled
+image for debugging.
+
 The same entry is included in the broader explicit sink gate:
 
 ```bash
 NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 scripts/check-sinks.sh
+```
+
+For a pull-fresh local gate:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_ALLOW_PULL=1 \
+scripts/check-sinks.sh
 ```
 
 ## Limitations
