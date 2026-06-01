@@ -1,0 +1,29 @@
+{
+  "schema": "nats_sinks.console.config.v1",
+  "enabled": true,
+  "bind_host": "127.0.0.1",
+  "allow_non_loopback_bind": false,
+  "port": 8765,
+  "database_path": "/var/lib/nats-sink/console.db",
+  "active_nats_sinks_config_path": "/etc/nats-sinks/config.json",
+  "metrics_snapshot_path": "/var/lib/nats-sink/metrics.json",
+  "metrics_poll_interval_seconds": 5,
+  "metrics_history_retention_seconds": 86400,
+  "metrics_stale_after_seconds": 60,
+  "audit_retention_days": 90,
+  "session_timeout_minutes": 30,
+  "login_lockout_threshold": 5,
+  "login_lockout_window_seconds": 300,
+  "classification": {
+    "label": "CLASSIFICATION NOT CONFIGURED",
+    "short_label": "NOT CONFIGURED",
+    "caveat": "LOCAL CONSOLE",
+    "releasability": "LOCAL",
+    "environment_name": "LOCAL SERVICE",
+    "system_name": "nats-sinks",
+    "foreground_color": "#ffffff",
+    "background_color": "#5c0000",
+    "border_color": "#ff7373",
+    "warning_text": "Configure this banner according to local policy before use."
+  }
+}

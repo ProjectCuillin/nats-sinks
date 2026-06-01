@@ -1,0 +1,30 @@
+{
+  "id": "systemd-installer-oracle-linux-slim-microdnf",
+  "title": "[Bug]: Systemd installer fails in Oracle Linux 9 slim containers without dnf",
+  "area": "Operations and deployment",
+  "severity": "medium",
+  "priority": "P1 - release blocker",
+  "target_release": "v0.4.4",
+  "labels": ["deployment", "testing", "oracle-linux"],
+  "summary": "The unified service installer selects the Oracle Linux package-manager path but assumes the dnf command exists, which fails in Oracle Linux 9 slim containers that provide microdnf instead.",
+  "observed": "The Oracle Linux 9 slim installer validation exits before package installation with a missing dnf command.",
+  "expected": "The installer should support Oracle Linux 9 slim by selecting an available Oracle Linux package manager and installing the required Python, pip, and curl packages.",
+  "reproduction": "Run the service installer container validation against the Oracle Linux 9 slim target.",
+  "failing_test": "Add a deterministic unit guard that requires the installer to support microdnf for Oracle Linux slim images.",
+  "impact": "Fresh Oracle Linux 9 slim service-deployment validation cannot complete, which blocks release confidence for documented Oracle Linux install guidance.",
+  "delivery_semantics": "No JetStream delivery behavior changes. The bug affects installation before the nats-sink worker starts.",
+  "security": "The fix must keep package installation explicit and must not add unreviewed external services or broaden runtime privileges.",
+  "acceptance": [
+    "The installer supports Oracle Linux systems where microdnf is available and dnf is not.",
+    "The deterministic unit guard proves Oracle Linux slim package-manager support is documented in the installer.",
+    "The Oracle Linux 9 slim service-installer container validation completes successfully.",
+    "The Debian service-installer container validation remains successful.",
+    "Service deployment documentation and release notes remain accurate."
+  ],
+  "tests": "Run the focused systemd installer tests, documentation checks, and the service installer container validation for Debian and Oracle Linux.",
+  "documentation": "Update service deployment or testing documentation if the Oracle Linux package-manager behavior changes.",
+  "closeout": "Mark completed after the bug branch merges back into the issue branch with sanitized test evidence.",
+  "relationships": {
+    "related": ["#456"]
+  }
+}

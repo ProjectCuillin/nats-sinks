@@ -1,0 +1,23 @@
+[Unit]
+Description=nats-sinks Local Admin Console
+Documentation=https://github.com/ProjectCuillin/nats-sinks/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nats-sink
+Group=nats-sink
+ExecStart=/opt/nats-sinks/venv/bin/nats-sink-console serve --config /etc/nats-sinks/console.json
+WorkingDirectory=/var/lib/nats-sink
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadOnlyPaths=/etc/nats-sinks
+ReadWritePaths=/var/lib/nats-sink
+
+[Install]
+WantedBy=multi-user.target

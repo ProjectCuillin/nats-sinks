@@ -70,6 +70,10 @@ if [ "${NATS_SINKS_RUN_CONTAINER_E2E:-0}" = "1" ]; then
   python scripts/run-container-e2e-suite.py
 fi
 
+if [ "${NATS_SINKS_RUN_SYSTEMD_INSTALL_CONTAINER_E2E:-0}" = "1" ]; then
+  python scripts/run-systemd-install-container-e2e.py
+fi
+
 if [ "${NATS_SINKS_RUN_COHERENCE_E2E:-0}" = "1" ]; then
   python scripts/run-coherence-sink-e2e.py
 fi

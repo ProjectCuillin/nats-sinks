@@ -12,6 +12,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added service deployment installer guidance and assets for issue #456. The
+  service docs now lead with generic, Debian, and Oracle Linux single-command
+  GitHub installs pinned to the current latest release, the installer installs
+  disabled Local Admin Console service/config assets, and release guidance now
+  reminds maintainers to update the pinned install commands for each release.
 - Added the optional Local Admin Console authentication foundation for issue
   #436. The `console` extra now carries Argon2id password hashing, the
   `nats-sink-console user create-admin` command creates the first local
