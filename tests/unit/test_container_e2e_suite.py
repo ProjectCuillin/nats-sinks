@@ -141,6 +141,9 @@ def test_check_sinks_exposes_single_full_container_e2e_gate() -> None:
     assert "NATS_SINKS_RUN_COHERENCE_E2E" in script
     assert "NATS_SINKS_RUN_ORACLE_NOSQL_SINK_E2E" in script
     assert "NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX" in script
-    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE:-oracle-free-23ai" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE:-available" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_IMAGE_REF_FILE" in script
     assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_ALLOW_PULL:-0" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_FRESH_PULL:-0" in script
     assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_PRESERVE_PULLED_IMAGES:-0" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_REQUIRE_TESTED:-0" in script

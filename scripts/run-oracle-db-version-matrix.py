@@ -29,6 +29,7 @@ DEFAULT_EVIDENCE_FILE = (
     REPO_ROOT / ".local" / "oracle-db-version-matrix" / "oracle-db-version-matrix-report.json"
 )
 MATRIX_SCHEMA = "nats_sinks.oracle_db_version_matrix.v1"
+IMAGE_REFS_SCHEMA = "nats_sinks.oracle_db_version_matrix.image_refs.v1"
 DEFAULT_TIMEOUT_SECONDS = 900.0
 MIN_TIMEOUT_SECONDS = 60.0
 MAX_TIMEOUT_SECONDS = 3600.0
@@ -55,6 +56,16 @@ MAX_MATRIX_ENTRIES = 64
 MAX_IMAGE_REF_LENGTH = 240
 MIN_PASSWORD_LENGTH = 16
 MAX_PASSWORD_LENGTH = 64
+MATRIX_SELECTOR_ALL = "all"
+MATRIX_SELECTOR_AVAILABLE = "available"
+MATRIX_SELECTOR_CONFIGURED = "configured"
+MATRIX_SELECTOR_RUNNABLE = "runnable"
+MATRIX_SELECTORS = {
+    MATRIX_SELECTOR_ALL,
+    MATRIX_SELECTOR_AVAILABLE,
+    MATRIX_SELECTOR_CONFIGURED,
+    MATRIX_SELECTOR_RUNNABLE,
+}
 BOOTSTRAP_RUNTIME_USER_SCRIPT = """
 import os
 import re
@@ -112,8 +123,10 @@ class MatrixRunOptions:
     preserve_containers: bool
     preserve_pulled_images: bool
     allow_pull: bool
-    dry_run: bool
-    with_disconnected_replay: bool
+    fresh_pull: bool = False
+    dry_run: bool = False
+    with_disconnected_replay: bool = False
+    require_tested: bool = False
 
 
 def _expect_string(value: object, *, field: str, entry_id: str | None = None) -> str:
@@ -245,23 +258,104 @@ def parse_image_overrides(values: Sequence[str]) -> dict[str, str]:
     return overrides
 
 
+def load_image_ref_file(path: Path | None) -> dict[str, str]:
+    """Load local ignored image references without exposing them in the matrix."""
+
+    if path is None:
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise OracleDatabaseMatrixError(f"Unable to read image reference file {path}.") from exc
+    except json.JSONDecodeError as exc:
+        raise OracleDatabaseMatrixError(f"{path} is not valid JSON: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise OracleDatabaseMatrixError("Image reference file must contain a JSON object.")
+    if raw.get("schema") != IMAGE_REFS_SCHEMA:
+        raise OracleDatabaseMatrixError(
+            f"Image reference file must use schema {IMAGE_REFS_SCHEMA!r}."
+        )
+    refs = raw.get("image_refs")
+    if not isinstance(refs, dict):
+        raise OracleDatabaseMatrixError("Image reference file must contain image_refs object.")
+    parsed: dict[str, str] = {}
+    for raw_entry_id, image_ref in refs.items():
+        entry_id = _expect_string(raw_entry_id, field="image_ref entry id")
+        if not isinstance(image_ref, str):
+            raise OracleDatabaseMatrixError(f"Image reference for {entry_id!r} must be a string.")
+        parsed[entry_id] = validate_image_reference(image_ref.strip())
+    return parsed
+
+
+def effective_image_ref(
+    entry: MatrixEntry,
+    image_refs: Mapping[str, str] | None = None,
+) -> str | None:
+    """Return the operator-provided image reference or the matrix default."""
+
+    if image_refs and entry.entry_id in image_refs:
+        return image_refs[entry.entry_id]
+    return entry.image_ref
+
+
 def select_entries(
     entries: Sequence[MatrixEntry],
     include: Sequence[str],
+    image_refs: Mapping[str, str] | None = None,
 ) -> tuple[MatrixEntry, ...]:
     """Select explicit matrix entries without guessing operator intent."""
 
     if not include:
         raise OracleDatabaseMatrixError("Select at least one entry with --include, or use --list.")
     by_id = {entry.entry_id: entry for entry in entries}
-    if include == ["all"]:
+    refs = image_refs or {}
+    if include == [MATRIX_SELECTOR_ALL]:
         return tuple(entries)
     selected: list[MatrixEntry] = []
     for entry_id in include:
+        if entry_id in {MATRIX_SELECTOR_AVAILABLE, MATRIX_SELECTOR_RUNNABLE}:
+            selected.extend(
+                entry
+                for entry in entries
+                if entry.container_mode == "single-instance"
+                and effective_image_ref(entry, refs) is not None
+            )
+            continue
+        if entry_id == MATRIX_SELECTOR_CONFIGURED:
+            selected.extend(
+                entry for entry in entries if effective_image_ref(entry, refs) is not None
+            )
+            continue
         if entry_id not in by_id:
             raise OracleDatabaseMatrixError(f"Unknown matrix entry {entry_id!r}.")
         selected.append(by_id[entry_id])
-    return tuple(selected)
+    deduped: list[MatrixEntry] = []
+    seen: set[str] = set()
+    for entry in selected:
+        if entry.entry_id in seen:
+            continue
+        seen.add(entry.entry_id)
+        deduped.append(entry)
+    if not deduped and any(item in MATRIX_SELECTORS for item in include):
+        raise OracleDatabaseMatrixError("No runnable matrix entries have configured image refs.")
+    return tuple(deduped)
+
+
+def combine_image_refs(
+    entries: Sequence[MatrixEntry],
+    file_refs: Mapping[str, str],
+    cli_refs: Mapping[str, str],
+) -> dict[str, str]:
+    """Merge local image reference sources and reject unknown matrix IDs."""
+
+    combined = {**file_refs, **cli_refs}
+    known = {entry.entry_id for entry in entries}
+    unknown = sorted(set(combined) - known)
+    if unknown:
+        raise OracleDatabaseMatrixError(
+            f"Image references contain unknown entries: {', '.join(unknown)}"
+        )
+    return combined
 
 
 def generate_password(length: int = 28) -> str:
@@ -433,13 +527,19 @@ def wait_for_readiness(
 def cleanup_container(name: str) -> None:
     """Remove a short-lived matrix container without raising cleanup errors."""
 
-    run_command(["docker", "rm", "-f", name], timeout_seconds=60.0)
+    try:
+        run_command(["docker", "rm", "-f", name], timeout_seconds=60.0)
+    except (OSError, subprocess.SubprocessError, TimeoutError):
+        return
 
 
 def cleanup_image(image_ref: str) -> None:
     """Remove an image pulled by this matrix run without raising cleanup errors."""
 
-    run_command(["docker", "image", "rm", "-f", image_ref], timeout_seconds=120.0)
+    try:
+        run_command(["docker", "image", "rm", "-f", image_ref], timeout_seconds=120.0)
+    except (OSError, subprocess.SubprocessError, TimeoutError):
+        return
 
 
 def certification_env(
@@ -535,8 +635,9 @@ def run_entry(  # noqa: PLR0911,PLR0912 - each status maps to explicit sanitized
         )
 
     pulled_image = False
-    if not docker_image_present(image_ref):
-        if not options.allow_pull:
+    image_present = docker_image_present(image_ref)
+    if options.fresh_pull or not image_present:
+        if not options.allow_pull and not options.fresh_pull:
             return _status_record(
                 entry,
                 status="image_not_present",
@@ -699,12 +800,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--matrix-file", type=Path, default=DEFAULT_MATRIX_FILE)
     parser.add_argument("--include", action="append", default=[])
     parser.add_argument("--image-ref", action="append", default=[])
+    parser.add_argument("--image-ref-file", type=Path)
     parser.add_argument("--evidence-file", type=Path, default=DEFAULT_EVIDENCE_FILE)
     parser.add_argument("--timeout-seconds", type=float, default=DEFAULT_TIMEOUT_SECONDS)
     parser.add_argument("--allow-pull", action="store_true")
+    parser.add_argument("--fresh-pull", action="store_true")
     parser.add_argument("--preserve-containers", action="store_true")
     parser.add_argument("--preserve-pulled-images", action="store_true")
     parser.add_argument("--with-disconnected-replay", action="store_true")
+    parser.add_argument("--require-tested", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--json", action="store_true", dest="json_output")
@@ -725,8 +829,10 @@ def validate_options(args: argparse.Namespace) -> MatrixRunOptions:
         preserve_containers=bool(args.preserve_containers),
         preserve_pulled_images=bool(args.preserve_pulled_images),
         allow_pull=bool(args.allow_pull),
+        fresh_pull=bool(args.fresh_pull),
         dry_run=bool(args.dry_run),
         with_disconnected_replay=bool(args.with_disconnected_replay),
+        require_tested=bool(args.require_tested),
     )
 
 
@@ -740,17 +846,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             list_entries(entries, json_output=bool(args.json_output))
             return 0
         options = validate_options(args)
-        selected = select_entries(entries, args.include)
+        file_refs = load_image_ref_file(args.image_ref_file)
         overrides = parse_image_overrides(args.image_ref)
-        unknown_overrides = sorted(set(overrides) - {entry.entry_id for entry in entries})
-        if unknown_overrides:
-            raise OracleDatabaseMatrixError(
-                f"Image override references unknown entries: {', '.join(unknown_overrides)}"
-            )
+        image_refs = combine_image_refs(entries, file_refs, overrides)
+        selected = select_entries(entries, args.include, image_refs=image_refs)
         results = [
             run_entry(
                 entry,
-                image_ref=overrides.get(entry.entry_id, entry.image_ref),
+                image_ref=effective_image_ref(entry, image_refs),
                 options=options,
             )
             for entry in selected
@@ -773,6 +876,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             }
             for result in results
         )
+        if options.require_tested:
+            failed = failed or any(result["status"] != "tested" for result in results)
         if failed:
             sys.stderr.write(
                 f"Oracle Database version matrix completed with failures. "
