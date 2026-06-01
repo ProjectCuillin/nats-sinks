@@ -173,6 +173,12 @@ def _validate_url(
         raise ValueError("sink.url must use https outside local loopback tests")
     if not host:
         raise ValueError("sink.url must include a host")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("sink.url port must be numeric and between 1 and 65535") from exc
+    if port is not None and port <= 0:
+        raise ValueError("sink.url port must be between 1 and 65535")
     if parsed.username or parsed.password:
         raise ValueError("sink.url must not include userinfo")
     if parsed.fragment:

@@ -98,6 +98,26 @@ def test_http_config_requires_https_unless_loopback_testing() -> None:
     assert config.url.startswith("http://127.0.0.1")
 
 
+def test_http_config_rejects_invalid_endpoint_port() -> None:
+    invalid_urls = [
+        "https://events.example.invalid:not-a-port/nats-sink",
+        "https://events.example.invalid:70000/nats-sink",
+        "https://events.example.invalid:0/nats-sink",
+    ]
+
+    for url in invalid_urls:
+        with pytest.raises(ValueError, match="port"):
+            _config(url=url)
+
+    config = _config(
+        url="http://127.0.0.1:18080/nats-sink",
+        allow_http_for_local_testing=True,
+        endpoint_allowed_hosts=[],
+    )
+
+    assert config.url == "http://127.0.0.1:18080/nats-sink"
+
+
 def test_http_config_validates_endpoint_headers_and_statuses() -> None:
     with pytest.raises(ValueError, match="host is not in endpoint_allowed_hosts"):
         _config(endpoint_allowed_hosts=["other.example.invalid"])
