@@ -239,11 +239,20 @@ relying on the stored GitHub CLI login.
 - Confirm `NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh` when Docker
   and the optional Oracle NoSQL Database and Oracle Coherence clients are
   available locally; otherwise document the skip in `docs/test-report.md`.
-- Confirm whether
-  `python scripts/run-oracle-db-version-matrix.py --list` and at least one
-  selected Oracle Database version dry-run or live matrix step should be
-  captured for this release; document any live matrix skips in
-  `docs/test-report.md`.
+- Confirm `python scripts/run-oracle-db-version-matrix.py --list`.
+- When approved Oracle Database container images or OCI-backed targets are
+  available locally, run the release-time Oracle Database version matrix across
+  all configured runnable entries:
+  `NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1
+  NATS_SINKS_ORACLE_DB_VERSION_MATRIX_IMAGE_REF_FILE=.local/oracle-db-version-matrix/image-refs.json
+  NATS_SINKS_ORACLE_DB_VERSION_MATRIX_FRESH_PULL=1
+  NATS_SINKS_ORACLE_DB_VERSION_MATRIX_REQUIRE_TESTED=1 scripts/check-sinks.sh`.
+  This intentionally pulls selected images fresh for the release pass and
+  removes them afterward unless `NATS_SINKS_ORACLE_DB_VERSION_MATRIX_PRESERVE_PULLED_IMAGES=1`
+  is set for debugging.
+- Document any Oracle Database version matrix skips, blocked entries, or image
+  prerequisites in `docs/test-report.md`; do not claim support evidence for a
+  version that did not reach `tested`.
 - Confirm `pytest`.
 - Confirm `bandit -q -r src`.
 - Confirm `python scripts/update-dependency-manifests.py --check`.

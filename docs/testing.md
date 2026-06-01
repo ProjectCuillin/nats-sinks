@@ -697,11 +697,27 @@ explicit opt-in gate:
 NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 scripts/check-sinks.sh
 ```
 
-That gate runs `oracle-free-23ai` by default. Set
-`NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE` to another matrix ID or `all`
-when a release validation pass intentionally targets a different entry. See
-[Oracle Database Version Matrix](oracle-database-version-matrix.md) for the
-inventory, status model, prerequisites, exclusions, and evidence format.
+That gate selects `available` by default, meaning every single-instance matrix
+entry with a concrete image reference from the tracked matrix, an ignored local
+image-reference file, or a command-line override. Set
+`NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE` to another selector or matrix ID
+when a release validation pass intentionally targets a different entry. Use the
+release-time form to refresh all selected images and remove them afterward:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_IMAGE_REF_FILE=.local/oracle-db-version-matrix/image-refs.json \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_FRESH_PULL=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_REQUIRE_TESTED=1 \
+scripts/check-sinks.sh
+```
+
+The image-reference file is ignored through `.local/` and should contain only
+approved explicit image tags or digests. Use
+`examples/oracle-database-version-matrix/image-refs.example.json` as the local
+template. See [Oracle Database Version Matrix](oracle-database-version-matrix.md)
+for the inventory, status model, prerequisites, exclusions, image cleanup, and
+evidence format.
 
 If no suitable Oracle Database image is available locally, run
 `python scripts/run-oracle-db-version-matrix.py --include all` to produce a
