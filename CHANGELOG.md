@@ -172,6 +172,9 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 - Fixed bug #449 so the Oracle Database version matrix tests no longer trip
   Ruff `PLW0108` during the standard local check script.
+- Fixed bug #450 so the Oracle Database version matrix include-all unit test
+  remains deterministic on hosts that already have configured database images
+  available locally.
 - Fixed Python quality-hunt bugs #401 through #415 by tightening static sink
   URL port validation, case-normalizing Foundry and Gotham allowed hosts,
   de-duplicating case-varied NATS standard headers, requiring advisory subject

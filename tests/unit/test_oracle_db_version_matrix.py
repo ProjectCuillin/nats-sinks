@@ -308,9 +308,13 @@ def test_missing_local_image_is_skipped_without_allow_pull(
     assert "internal mirror" in result["detail"]
 
 
-def test_include_all_records_blocking_reasons_without_image_refs(tmp_path: Path) -> None:
+def test_include_all_records_blocking_reasons_without_image_refs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     module = _load_script()
     evidence = tmp_path / "report.json"
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: False)
 
     result = module.main(["--include", "all", "--evidence-file", str(evidence)])
 
