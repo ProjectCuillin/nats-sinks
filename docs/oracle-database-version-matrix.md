@@ -23,7 +23,7 @@ claims.
 | `adb-free-26ai` - Autonomous Database Free 26ai | OCI cloud target | Passed | [Autonomous Database Free 26ai](oracle-database-versions/adb-free-26ai.md) |
 | `oracle-free-26ai` - Oracle Database Free 26ai | Local container path identified; not run by `nats-sinks` yet | Untested | [Oracle Database Free 26ai](oracle-database-versions/oracle-free-26ai.md) |
 | `adb-free-23ai` - Autonomous Database Free 23ai | Not tested | Untested | [Autonomous Database Free 23ai](oracle-database-versions/adb-free-23ai.md) |
-| `oracle-free-23ai` - Oracle Database Free 23ai / 23c-era images | Local container path identified; not run by `nats-sinks` yet | Untested | [Oracle Database Free 23ai / 23c-era images](oracle-database-versions/oracle-free-23ai.md) |
+| `oracle-free-23ai` - Oracle Database Free 23ai / 23c-era images | Local container attempted with explicit Oracle Container Registry image | Failed - `container_setup_failed` | [Oracle Database Free 23ai / 23c-era images](oracle-database-versions/oracle-free-23ai.md) |
 | `oracle-21c-xe` - Oracle Database 21c XE | Local build path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 21c XE](oracle-database-versions/oracle-21c-xe.md) |
 | `adb-free-19c` - Autonomous Database Free 19c | Local Autonomous Database Free container profile identified; not run by `nats-sinks` yet | Untested | [Autonomous Database Free 19c](oracle-database-versions/adb-free-19c.md) |
 | `oracle-19c` - Oracle Database 19c | Local build or operator-provided image path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 19c](oracle-database-versions/oracle-19c.md) |
@@ -55,7 +55,11 @@ The default runner inventory lives in
   single-instance runner.
 
 The runner inventory covers the same matrix IDs listed above. It is an
-execution inventory, not a compatibility claim.
+execution inventory, not a compatibility claim. The `oracle-free-23ai` entry is
+currently pinned to
+`container-registry.oracle.com/database/free:23.26.1.0-lite-amd64` with Docker
+platform `linux/amd64` so local ARM64 Docker hosts can attempt the same
+explicit image through Docker's platform mechanism.
 
 Each inventory entry carries a sanitized blocked reason. This lets maintainers
 produce release evidence for every matrix entry even when a live Oracle
@@ -93,8 +97,7 @@ Run a live single-instance entry when the image is already present locally:
 
 ```bash
 python scripts/run-oracle-db-version-matrix.py \
-  --include oracle-free-26ai \
-  --image-ref oracle-free-26ai=registry.example.invalid/oracle/database-free:26.1.0
+  --include oracle-free-23ai
 ```
 
 Allow the runner to pull the selected image:
@@ -130,6 +133,22 @@ passwords, full connection strings, container names, container IDs, local image
 layers, host-specific paths, raw Docker logs, payloads, or private endpoints.
 When an entry is still blocked, the report includes only the public matrix ID,
 container mode, declared source type, support status, and safe blocked reason.
+
+The broader sink check script includes an explicit opt-in matrix gate. It runs
+`oracle-free-23ai` by default when enabled:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 scripts/check-sinks.sh
+```
+
+Use `NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE=all` or another matrix ID when
+you intentionally want a different entry:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE=all \
+scripts/check-sinks.sh
+```
 
 ## What The Live Runner Does
 
@@ -169,6 +188,7 @@ Matrix evidence uses these status values:
 | `image_not_present` | The image is absent locally and `--allow-pull` was not selected. |
 | `image_pull_failed` | Docker could not pull the selected image. |
 | `container_start_failed` | Docker did not start the selected container. |
+| `container_setup_failed` | The container started but reported a database setup failure before readiness. |
 | `readiness_timeout` | The container did not report readiness before the bounded timeout. |
 | `runtime_user_bootstrap_failed` | The runner could not create the generated least-privilege test user. |
 

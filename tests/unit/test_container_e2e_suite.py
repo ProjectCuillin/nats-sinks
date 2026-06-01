@@ -138,3 +138,5 @@ def test_check_sinks_exposes_single_full_container_e2e_gate() -> None:
     assert "NATS_SINKS_RUN_CONTAINER_E2E" not in script.split("pytest \\\n", maxsplit=1)[0]
     assert "NATS_SINKS_RUN_COHERENCE_E2E" in script
     assert "NATS_SINKS_RUN_ORACLE_NOSQL_SINK_E2E" in script
+    assert "NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE:-oracle-free-23ai" in script

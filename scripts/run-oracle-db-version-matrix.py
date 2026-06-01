@@ -44,6 +44,11 @@ MATRIX_BOOTSTRAP_DSN_ENV_NAME = "_".join(("NATS", "SINKS", "MATRIX", "BOOTSTRAP"
 MATRIX_RUNTIME_USER_ENV_NAME = "_".join(("NATS", "SINKS", "MATRIX", "RUNTIME", "USER"))
 IMAGE_ALLOWED_CHARS = set(string.ascii_letters + string.digits + "._-:/@")
 READINESS_POLL_SECONDS = 5.0
+READINESS_READY = "ready"
+READINESS_PENDING = "pending"
+READINESS_TIMEOUT = "timeout"
+READINESS_SETUP_FAILED = "setup_failed"
+CONTAINER_SETUP_FAILURE_PATTERNS = ("DATABASE SETUP WAS NOT SUCCESSFUL",)
 MAX_STRING_LIST_ITEMS = 16
 TCP_PORT_MAX = 65535
 MAX_MATRIX_ENTRIES = 64
@@ -90,6 +95,7 @@ class MatrixEntry:
     support_status: str
     container_mode: str
     image_ref: str | None
+    image_platform: str | None
     image_ref_hint: str | None
     service_name: str | None
     container_port: int
@@ -161,6 +167,9 @@ def _entry_from_mapping(raw: Mapping[str, object]) -> MatrixEntry:
             raw.get("container_mode"), field="container_mode", entry_id=entry_id
         ),
         image_ref=image_ref,
+        image_platform=_optional_string(
+            raw.get("image_platform"), field="image_platform", entry_id=entry_id
+        ),
         image_ref_hint=_optional_string(
             raw.get("image_ref_hint"), field="image_ref_hint", entry_id=entry_id
         ),
@@ -306,18 +315,35 @@ def docker_command(
             f"{entry.entry_id!r} uses container mode {entry.container_mode!r}; "
             "this runner currently executes single-instance Oracle Database containers."
         )
-    return [
+    command = [
         "docker",
         "run",
         "-d",
         "--name",
         name,
-        "-p",
-        f"127.0.0.1:{host_port}:{entry.container_port}",
-        "-e",
-        f"ORACLE_PWD={password}",
-        image_ref,
     ]
+    if entry.image_platform is not None:
+        command.extend(["--platform", entry.image_platform])
+    command.extend(
+        [
+            "-p",
+            f"127.0.0.1:{host_port}:{entry.container_port}",
+            "-e",
+            f"ORACLE_PWD={password}",
+            image_ref,
+        ]
+    )
+    return command
+
+
+def docker_pull_command(entry: MatrixEntry, *, image_ref: str) -> list[str]:
+    """Build the fixed docker pull command for one matrix image."""
+
+    command = ["docker", "pull"]
+    if entry.image_platform is not None:
+        command.extend(["--platform", entry.image_platform])
+    command.append(image_ref)
+    return command
 
 
 def pytest_command() -> list[str]:
@@ -367,25 +393,40 @@ def docker_image_present(image_ref: str) -> bool:
     return completed.returncode == 0
 
 
+def _readiness_state_from_logs(
+    combined_logs: str,
+    *,
+    readiness_patterns: Sequence[str],
+) -> str:
+    """Classify bounded readiness logs without exposing them in evidence."""
+
+    if any(pattern in combined_logs for pattern in readiness_patterns):
+        return READINESS_READY
+    if any(pattern in combined_logs for pattern in CONTAINER_SETUP_FAILURE_PATTERNS):
+        return READINESS_SETUP_FAILED
+    return READINESS_PENDING
+
+
 def wait_for_readiness(
     *,
     name: str,
     patterns: Sequence[str],
     timeout_seconds: float,
-) -> bool:
+) -> str:
     """Wait until sanitized log inspection sees one configured readiness phrase."""
 
     if not patterns:
         time.sleep(min(timeout_seconds, READINESS_POLL_SECONDS))
-        return True
+        return READINESS_READY
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         completed = run_command(["docker", "logs", name], timeout_seconds=30.0)
         combined = f"{completed.stdout}\n{completed.stderr}"
-        if any(pattern in combined for pattern in patterns):
-            return True
+        state = _readiness_state_from_logs(combined, readiness_patterns=patterns)
+        if state != READINESS_PENDING:
+            return state
         time.sleep(READINESS_POLL_SECONDS)
-    return False
+    return READINESS_TIMEOUT
 
 
 def cleanup_container(name: str) -> None:
@@ -486,6 +527,29 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
             test_command=pytest_command(),
         )
 
+    if not docker_image_present(image_ref):
+        if not options.allow_pull:
+            return _status_record(
+                entry,
+                status="image_not_present",
+                detail=(
+                    "Image is not present locally; rerun with --allow-pull or use an "
+                    "internal mirror."
+                ),
+                image_ref_present=image_ref_present,
+            )
+        pull = run_command(
+            docker_pull_command(entry, image_ref=image_ref),
+            timeout_seconds=options.timeout_seconds,
+        )
+        if pull.returncode != 0:
+            return _status_record(
+                entry,
+                status="image_pull_failed",
+                detail="Docker could not pull the selected image.",
+                image_ref_present=image_ref_present,
+            )
+
     host_port = choose_loopback_port()
     admin_password = generate_password()
     runtime_password = generate_password()
@@ -499,26 +563,6 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
         password=admin_password,
     )
 
-    if not docker_image_present(image_ref):
-        if not options.allow_pull:
-            return _status_record(
-                entry,
-                status="image_not_present",
-                detail=(
-                    "Image is not present locally; rerun with --allow-pull or use an "
-                    "internal mirror."
-                ),
-                image_ref_present=image_ref_present,
-            )
-        pull = run_command(["docker", "pull", image_ref], timeout_seconds=options.timeout_seconds)
-        if pull.returncode != 0:
-            return _status_record(
-                entry,
-                status="image_pull_failed",
-                detail="Docker could not pull the selected image.",
-                image_ref_present=image_ref_present,
-            )
-
     started = run_command(command, timeout_seconds=120.0)
     if started.returncode != 0:
         return _status_record(
@@ -528,11 +572,19 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
             image_ref_present=image_ref_present,
         )
     try:
-        if not wait_for_readiness(
+        readiness = wait_for_readiness(
             name=name,
             patterns=entry.readiness_patterns,
             timeout_seconds=options.timeout_seconds,
-        ):
+        )
+        if readiness == READINESS_SETUP_FAILED:
+            return _status_record(
+                entry,
+                status="container_setup_failed",
+                detail="Oracle Database container reported setup failure before readiness.",
+                image_ref_present=image_ref_present,
+            )
+        if readiness != READINESS_READY:
             return _status_record(
                 entry,
                 status="readiness_timeout",
@@ -610,6 +662,7 @@ def list_entries(entries: Sequence[MatrixEntry], *, json_output: bool) -> None:
                         "support_status": entry.support_status,
                         "container_mode": entry.container_mode,
                         "image_ref_configured": entry.image_ref is not None,
+                        "image_platform": entry.image_platform,
                         "image_ref_hint": entry.image_ref_hint,
                         "blocking_reason": entry.blocking_reason,
                     }
@@ -699,6 +752,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             in {
                 "container_start_failed",
                 "readiness_timeout",
+                "container_setup_failed",
                 "runtime_user_bootstrap_failed",
                 "test_failed",
             }

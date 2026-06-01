@@ -109,16 +109,18 @@
       "display_name": "Oracle Database Free 23ai or 23c-era image",
       "oracle_version": "23ai / 23c Free",
       "source_type": "oracle-container-registry-database-free",
-      "support_status": "requires_registry_license_setup",
+      "support_status": "local_image_configured",
       "container_mode": "single-instance",
-      "image_ref": null,
-      "image_ref_hint": "container-registry.oracle.com/database/free:<explicit-version-tag>",
+      "image_ref": "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64",
+      "image_platform": "linux/amd64",
+      "image_ref_hint": "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64",
       "service_name": "FREEPDB1",
       "container_port": 1521,
       "readiness_patterns": ["DATABASE IS READY TO USE"],
-      "blocking_reason": "Blocked until a maintainer provides an explicit non-latest Oracle Database Free 23ai or 23c-era image tag or digest from Oracle Container Registry or an approved internal mirror.",
+      "blocking_reason": "Blocked only if the explicit Oracle Database Free 23ai image is not present locally and the maintainer does not allow a Docker pull from Oracle Container Registry or an approved internal mirror.",
       "notes": [
-        "Use an explicit Oracle Container Registry tag or an approved internal mirror."
+        "Uses an explicit Oracle Container Registry tag.",
+        "The published image is pinned to linux/amd64 for local Docker hosts that need platform selection."
       ]
     },
     {

@@ -12,6 +12,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the Oracle Database Free 23ai local version-matrix target for issue
+  #446. The `oracle-free-23ai` inventory now pins the explicit Oracle Container
+  Registry image tag and Docker platform, the opt-in sink check gate runs that
+  matrix entry by default, and the documentation records the current sanitized
+  local `container_setup_failed` result.
 - Added the local admin console research and design note for issue #435. The
   new documentation defines the optional, local-first, read-only phase-1
   console scope, security model, API/UI boundaries, test strategy, demo
@@ -43,6 +48,9 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Fixed bug #447 by making the Oracle Database version matrix runner detect
+  allowlisted container setup-failure output before waiting for the full
+  readiness timeout, while keeping sanitized evidence and cleanup behavior.
 - Tightened the Oracle Database version matrix follow-up for issue #424 so
   blocked local certification entries now emit entry-specific sanitized reasons
   and Autonomous Database Free container entries no longer look like ordinary
