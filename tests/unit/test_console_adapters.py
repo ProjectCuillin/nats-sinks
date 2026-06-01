@@ -218,3 +218,55 @@ def test_console_adapter_api_requires_auth_and_never_leaks_sentinel_values(tmp_p
         rendered = json.dumps(response.payload, sort_keys=True)
         for sentinel in SECRET_SENTINELS:
             assert sentinel not in rendered
+
+
+def test_alert_actions_and_reports_are_audited_and_safe(tmp_path: Path) -> None:
+    metrics_path = tmp_path / "metrics.json"
+    _metrics_file(metrics_path, generated_at=100.0)
+    config = _console_config(tmp_path, metrics_path=metrics_path)
+    store = ConsoleAuthStore(config)
+    state = ConsoleApiState(
+        config=config,
+        config_path=tmp_path / "console.json",
+        auth_store=store,
+    )
+    headers = _auth_headers(config)
+
+    ack = api_response_for_request(
+        state,
+        "/api/v1/alerts/metric-messages_dlq_total/ack",
+        method="POST",
+        headers=headers,
+        body=b"{}",
+    )
+    assert ack.status is HTTPStatus.OK
+    assert ack.payload["status"] == "recorded"
+
+    note = api_response_for_request(
+        state,
+        "/api/v1/alerts/metric-messages_dlq_total/notes",
+        method="POST",
+        headers=headers,
+        body=b'{"note":"reviewed locally"}',
+    )
+    assert note.status is HTTPStatus.OK
+    assert note.payload["note_recorded"] is True
+
+    for path in (
+        "/api/v1/reports/config",
+        "/api/v1/reports/metrics",
+        "/api/v1/reports/alerts",
+        "/api/v1/reports/sinks",
+        "/api/v1/reports/dlq",
+        "/api/v1/reports/audit",
+    ):
+        response = api_response_for_request(state, path, headers=headers)
+        assert response.status is HTTPStatus.OK, path
+        rendered = json.dumps(response.payload, sort_keys=True)
+        assert "classification" in response.payload
+        for sentinel in SECRET_SENTINELS:
+            assert sentinel not in rendered
+
+    audit = api_response_for_request(state, "/api/v1/audit", headers=headers)
+    actions = {entry["action"] for entry in audit.payload["entries"]}
+    assert {"alert_acknowledged", "alert_note_added", "report_exported"} <= actions

@@ -56,6 +56,9 @@ CLASSIFICATION_SCHEMA = "nats_sinks.console.classification.v1"
 ERROR_SCHEMA = "nats_sinks.console.error.v1"
 SESSION_SCHEMA = "nats_sinks.console.session.v1"
 MAX_JSON_BODY_BYTES = 16_384
+MAX_LOCAL_NOTE_LENGTH = 512
+ASCII_CONTROL_BOUNDARY = 32
+ASCII_DELETE = 127
 CSRF_HEADER = "x-csrf-token"
 
 
@@ -205,6 +208,16 @@ def api_response_for_request(  # noqa: PLR0911
         return _auth_response(state, path, method=normalized_method, headers=headers, body=body)
     if path == f"{API_PREFIX}/audit":
         return _audit_response(state, method=normalized_method, headers=headers)
+    if path.startswith(f"{API_PREFIX}/alerts/"):
+        return _alerts_action_response(
+            state,
+            path,
+            method=normalized_method,
+            headers=headers,
+            body=body,
+        )
+    if path == f"{API_PREFIX}/reports/audit":
+        return _audit_report_response(state, method=normalized_method, headers=headers)
     if path == f"{API_PREFIX}/admin/users" or path.startswith(f"{API_PREFIX}/admin/users/"):
         return _admin_users_response(
             state,
@@ -487,6 +500,101 @@ def _audit_response(
     return _result(HTTPStatus.OK, audit_public_dict(store.list_audit_entries()))
 
 
+def _audit_report_response(
+    state: ConsoleApiState,
+    *,
+    method: str,
+    headers: dict[str, str] | None,
+) -> ConsoleApiResult:
+    store = _auth_store(state)
+    if store is None:
+        return _error(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "auth_unavailable",
+            "Authentication is not initialized.",
+        )
+    if method != "GET":
+        return _error(
+            HTTPStatus.METHOD_NOT_ALLOWED,
+            "method_not_allowed",
+            "Unsupported audit report route.",
+        )
+    report_session = _require_session(state, headers)
+    if isinstance(report_session, ConsoleApiResult):
+        return report_session
+    role_error = _require_role(report_session, ROLE_SECURITY_ADMIN)
+    if role_error is not None:
+        return role_error
+    store.record_audit_event(
+        session=report_session,
+        action="report_exported",
+        detail="audit report exported",
+    )
+    return _result(
+        HTTPStatus.OK,
+        _report_payload(
+            state.config,
+            report_name="audit",
+            user=report_session.user.username,
+            content=audit_public_dict(store.list_audit_entries()),
+        ),
+    )
+
+
+def _alerts_action_response(  # noqa: PLR0911
+    state: ConsoleApiState,
+    path: str,
+    *,
+    method: str,
+    headers: dict[str, str] | None,
+    body: bytes,
+) -> ConsoleApiResult:
+    store = _auth_store(state)
+    if store is None:
+        return _error(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "auth_unavailable",
+            "Authentication is not initialized.",
+        )
+    session = _require_session(state, headers)
+    if isinstance(session, ConsoleApiResult):
+        return session
+    role_error = _require_role(session, ROLE_OPERATOR)
+    if role_error is not None:
+        return role_error
+    csrf_error = _require_csrf(headers, session)
+    if csrf_error is not None:
+        return csrf_error
+    alert_id, action = _alert_action_from_path(path)
+    if alert_id is None or action is None or method != "POST":
+        return _error(
+            HTTPStatus.METHOD_NOT_ALLOWED,
+            "method_not_allowed",
+            "Unsupported alert route.",
+        )
+    try:
+        payload = _json_request_body(body)
+    except (ValueError, json.JSONDecodeError, UnicodeDecodeError):
+        return _error(HTTPStatus.BAD_REQUEST, "invalid_request", "Invalid alert request.")
+    try:
+        note = _safe_local_note(str(payload.get("note", ""))) if action == "notes" else None
+    except ValueError:
+        return _error(HTTPStatus.BAD_REQUEST, "invalid_note", "Invalid local note.")
+    audit_action = "alert_note_added" if action == "notes" else "alert_acknowledged"
+    detail = f"{audit_action}: {alert_id}"
+    store.record_audit_event(session=session, action=audit_action, detail=detail)
+    return _result(
+        HTTPStatus.OK,
+        {
+            "schema": "nats_sinks.console.alert_action.v1",
+            "alert_id": alert_id,
+            "action": action,
+            "status": "recorded",
+            "note_recorded": note is not None,
+        },
+    )
+
+
 def _admin_users_response(  # noqa: PLR0911
     state: ConsoleApiState,
     path: str,
@@ -588,6 +696,55 @@ def _metrics_current_adapter_payload(config: ConsoleConfig) -> dict[str, Any]:
     }
 
 
+def _report_payload(
+    config: ConsoleConfig,
+    *,
+    report_name: str,
+    user: str | None = None,
+    content: dict[str, Any],
+) -> dict[str, Any]:
+    banner = classification_banner_or_default(config).model_dump(mode="json")
+    return {
+        "schema": "nats_sinks.console.report.v1",
+        "report": report_name,
+        "generated_at_epoch_seconds": int(time.time()),
+        "classification": banner,
+        "environment_name": banner.get("environment_name"),
+        "system_name": banner.get("system_name"),
+        "generated_by": user,
+        "content": content,
+    }
+
+
+def _config_report_payload(config: ConsoleConfig) -> dict[str, Any]:
+    return _report_payload(
+        config,
+        report_name="config",
+        content=_active_config_adapter_payload(config),
+    )
+
+
+def _metrics_report_payload(config: ConsoleConfig) -> dict[str, Any]:
+    metrics = _metrics_current_adapter_payload(config)
+    return _report_payload(
+        config,
+        report_name="metrics",
+        content={"current": metrics, "history": metric_history_view(config)},
+    )
+
+
+def _alerts_report_payload(config: ConsoleConfig) -> dict[str, Any]:
+    return _report_payload(config, report_name="alerts", content=alerts_view(config))
+
+
+def _sinks_report_payload(config: ConsoleConfig) -> dict[str, Any]:
+    return _report_payload(config, report_name="sinks", content=sink_inventory_view(config))
+
+
+def _dlq_report_payload(config: ConsoleConfig) -> dict[str, Any]:
+    return _report_payload(config, report_name="dlq", content=dlq_summary_view(config))
+
+
 _ADAPTER_GET_ENDPOINTS: dict[str, AdapterGetHandler] = {
     f"{API_PREFIX}/status": _status_adapter_payload,
     f"{API_PREFIX}/config/active": _active_config_adapter_payload,
@@ -600,6 +757,11 @@ _ADAPTER_GET_ENDPOINTS: dict[str, AdapterGetHandler] = {
     f"{API_PREFIX}/dlq/summary": dlq_summary_view,
     f"{API_PREFIX}/observability/policy": observability_policy_view,
     f"{API_PREFIX}/reports/operational-snapshot": operational_snapshot_report,
+    f"{API_PREFIX}/reports/config": _config_report_payload,
+    f"{API_PREFIX}/reports/metrics": _metrics_report_payload,
+    f"{API_PREFIX}/reports/alerts": _alerts_report_payload,
+    f"{API_PREFIX}/reports/sinks": _sinks_report_payload,
+    f"{API_PREFIX}/reports/dlq": _dlq_report_payload,
 }
 
 
@@ -624,6 +786,15 @@ def _adapter_response(
     handler = _ADAPTER_GET_ENDPOINTS.get(path)
     if handler is None:
         return _error(HTTPStatus.NOT_FOUND, "not_found", "Console API endpoint not found.")
+    if path.startswith(f"{API_PREFIX}/reports/"):
+        store = _auth_store(state)
+        if store is not None:
+            report_name = path.removeprefix(f"{API_PREFIX}/reports/")
+            store.record_audit_event(
+                session=session,
+                action="report_exported",
+                detail=f"{report_name} report exported",
+            )
     return _result(HTTPStatus.OK, handler(state.config))
 
 
@@ -705,6 +876,27 @@ class ConsoleRequestHandler(BaseHTTPRequestHandler):
 
 def _json_bytes(payload: dict[str, Any]) -> bytes:
     return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def _alert_action_from_path(path: str) -> tuple[str | None, str | None]:
+    suffix = path.removeprefix(f"{API_PREFIX}/alerts/")
+    if suffix.endswith("/ack"):
+        alert_id = suffix.removesuffix("/ack").strip("/")
+        return (alert_id or None, "ack")
+    if suffix.endswith("/notes"):
+        alert_id = suffix.removesuffix("/notes").strip("/")
+        return (alert_id or None, "notes")
+    return None, None
+
+
+def _safe_local_note(note: str) -> str:
+    rendered = "".join(
+        " " if ord(char) < ASCII_CONTROL_BOUNDARY or ord(char) == ASCII_DELETE else char
+        for char in note
+    )
+    if not rendered.strip():
+        raise ValueError("local note must not be empty")
+    return rendered[:MAX_LOCAL_NOTE_LENGTH]
 
 
 def serve_console_api(config: ConsoleConfig, *, config_path: Path) -> None:

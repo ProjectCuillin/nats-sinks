@@ -12,6 +12,13 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the optional Local Admin Console phase-1 pages and reports for issue
+  #440. The React/TypeScript/Blueprint console now has operational pages for
+  overview, flow graph, sink inventory, metrics, active config, alerts, DLQ,
+  observability policy, classification, reports, audit, admin, and help, plus
+  Operator/Admin local alert actions, redacted report endpoints with
+  classification metadata, audit evidence for report and alert actions, and
+  expanded Playwright browser coverage for the user-facing flows.
 - Added the optional Local Admin Console React/TypeScript/Blueprint frontend
   scaffold for issue #439. The isolated `web/console` workspace now includes a
   local-first dark app shell, persistent classification banners, login flow,

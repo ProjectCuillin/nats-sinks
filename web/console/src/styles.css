@@ -144,6 +144,48 @@ textarea {
   background: rgba(21, 27, 34, 0.92);
 }
 
+.dashboard-grid,
+.split-grid,
+.card-list {
+  display: grid;
+  gap: 14px;
+}
+
+.dashboard-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.split-grid {
+  grid-template-columns: minmax(260px, 0.8fr) minmax(420px, 1.2fr);
+}
+
+.card-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.metric-card {
+  min-height: 94px;
+  border: 1px solid rgba(138, 155, 168, 0.2);
+  background: rgba(17, 24, 32, 0.96);
+}
+
+.metric-card-good {
+  border-color: rgba(15, 153, 96, 0.55);
+}
+
+.metric-card span {
+  display: block;
+  margin-bottom: 12px;
+  color: #a7b6c2;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.metric-card strong {
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
 .state-card {
   display: flex;
   gap: 12px;
@@ -158,6 +200,78 @@ textarea {
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
+}
+
+.table-card {
+  overflow: auto;
+}
+
+.table-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.table-card th,
+.table-card td {
+  padding: 8px;
+  border-bottom: 1px solid rgba(138, 155, 168, 0.18);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table-card th {
+  color: #a7b6c2;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.flow-layout {
+  display: grid;
+  gap: 14px;
+}
+
+.flow-toolbar,
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.flow-canvas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(160px, 1fr));
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid rgba(138, 155, 168, 0.24);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    rgba(13, 18, 24, 0.96);
+  background-size: 24px 24px;
+}
+
+.flow-node {
+  display: grid;
+  gap: 6px;
+  min-height: 92px;
+  padding: 12px;
+  border: 1px solid rgba(96, 148, 191, 0.45);
+  border-radius: 4px;
+  background: rgba(21, 27, 34, 0.96);
+  color: #f6f7f9;
+  text-align: left;
+}
+
+.flow-node:focus-visible {
+  outline: 2px solid #8abbff;
+  outline-offset: 2px;
+}
+
+.compact-list {
+  margin: 0;
+  padding-left: 18px;
 }
 
 .inspector-drawer {
