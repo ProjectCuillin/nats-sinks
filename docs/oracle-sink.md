@@ -357,6 +357,22 @@ separate so downstream controls can reason about each class of data.
 | `mission_metadata` | `MISSION_METADATA_JSON` | Optional validated mission metadata JSON object resolved by the core runtime. Missing mission metadata is stored as JSON `null`. |
 | `security_labels` | `SECURITY_LABELS_JSON` | Optional validated data-centric security label profile resolved by the core runtime. Missing security labels are stored as JSON `null`. |
 
+### Oracle Label Security
+
+Some Oracle Database deployments use Oracle Label Security for database-side
+row access control. The current Oracle sink preserves the metadata that such a
+deployment can use as input to an approved row-label mapping pattern:
+`CLASSIFICATION`, `LABELS`, `SECURITY_LABELS_JSON`, and
+`METADATA_JSON.security_labels`.
+
+The sink does not create Oracle Label Security policies, authorize database
+users, or automatically populate an Oracle Label Security row-label column.
+Those responsibilities remain with Oracle Database security administrators and
+deployment-owned migrations, triggers, promotion processes, or future
+explicitly designed sink mapping support. See
+[Oracle Label Security With Oracle Database](use-cases/defence/oracle-label-security.md)
+for the conceptual blueprint.
+
 Example:
 
 ```json

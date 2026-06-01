@@ -192,6 +192,13 @@ Oracle rows store the same object in `SECURITY_LABELS_JSON` and in
 [Oracle Sink](https://nats-sinks.readthedocs.io/en/latest/oracle-sink/) for the
 full table layout.
 
+Deployments that use Oracle Label Security can use this persisted metadata as
+an input to a database-owned row-label mapping pattern. The profile itself does
+not enforce row visibility; Oracle Database policy administration and user
+authorization remain outside the sink runtime. See
+[Oracle Label Security With Oracle Database](use-cases/defence/oracle-label-security.md)
+for a conceptual blueprint.
+
 ## Security Notes
 
 - Treat profile values as sensitive operational metadata.

@@ -1,0 +1,30 @@
+{
+  "id": "oracle-label-security-blueprint-docs",
+  "title": "[Docs]: Add Oracle Label Security blueprint for Oracle Database sink deployments",
+  "area": "Documentation",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["documentation", "security", "sink-oracle", "backlog"],
+  "problem": "The documentation explains classification, labels, structured security label metadata, and Oracle Database persistence, but it does not yet show how an Oracle Database deployment could use Oracle Label Security as a database-side row access-control layer. Users need a safe conceptual blueprint that explains how nats-sinks can persist labels while Oracle Database enforces row visibility through policies managed outside the sink runtime.",
+  "proposal": "Add a documentation blueprint under Defence And Mission Support that explains Oracle Label Security in the context of nats-sinks Oracle Database persistence. The blueprint should describe the architecture, processing model, data model responsibilities, high-level label mapping patterns, least-privilege separation of duties, military and non-military use cases, and explicit boundaries. It should explain that nats-sinks preserves and validates classification and security label metadata, while Oracle Database enforces row-level access through policies and user authorizations managed by database security administrators.",
+  "users": "Security architects, Oracle Database administrators, mission-support engineering teams, regulated industry data platform teams, compliance reviewers, and application teams that need to understand how nats-sinks metadata can support database-side segregation without becoming an access-control authority.",
+  "delivery_semantics": "The blueprint must reinforce that commit-then-ACK remains unchanged. Oracle Label Security policies should be treated as part of the durable Oracle Database write boundary. If the write fails because the row label, table policy, or database privilege is invalid, nats-sinks must not ACK the JetStream message as successful.",
+  "security": "Documentation examples must be synthetic and must not include real classification schemes, real compartments, real groups, user clearance details, protected policy vocabulary, mission identifiers, credentials, endpoints, payloads, or database administrator procedures that imply an accredited deployment. The page must warn that Oracle Label Security setup, user authorization, and release rules belong to authorized database security administrators and programme teams.",
+  "acceptance": [
+    "A new Oracle Label Security blueprint page is added under Defence And Mission Support and linked from MkDocs navigation.",
+    "The page explains the boundary between nats-sinks label preservation and Oracle Database row-label enforcement.",
+    "The page includes a synthetic event example and a non-normative Oracle Database persistence pattern using placeholders only.",
+    "The page covers military and non-military multi-level or compartmented data scenarios.",
+    "The page links to Oracle sink, security label profile, classification and labels, commit-then-ACK, idempotency, DLQ, and deployment certification documentation.",
+    "Documentation builds successfully."
+  ],
+  "tests": "Run documentation validation and the standard check suite or the repository-defined documentation checks. Validate any JSON examples added to the page. No live Oracle Label Security database is required for this documentation-only blueprint.",
+  "documentation": "Add the blueprint page, update the defence use-case index, update MkDocs navigation, and add cross-links from Oracle sink and security label profile documentation where helpful.",
+  "closeout": "Close after the release containing the blueprint is published. Include the release tag, documentation links, test evidence, and a note that runtime Oracle Label Security mapping support is a separate feature if not implemented in the same release.",
+  "relationships": {
+    "related": [
+      "backlog:oracle-label-security-patterns-research",
+      "backlog:data-centric-security-label-profile"
+    ]
+  }
+}
