@@ -1,0 +1,517 @@
+# nats-sinks Local Admin Console
+
+This page is the phase-1 evaluation and design note for an optional local
+administrator UI, tracked by
+[GitHub issue #435](https://github.com/ProjectCuillin/nats-sinks/issues/435).
+The working names are `nats-sinks Local Admin Console` and
+`nats-sinks Console`.
+
+The console is not a replacement for the CLI, metrics snapshot, observability
+connectors, or delivery runner. It is a local operations console that an
+administrator can choose to install and start beside a larger nats-sinks
+deployment. Phase 1 is read-only for nats-sinks delivery state.
+
+## Repository Findings
+
+The current codebase already provides several safe building blocks:
+
+| Area | Existing boundary | Console use |
+| --- | --- | --- |
+| Delivery semantics | [Commit Then ACK](commit-then-ack.md) documents commit-first, ACK-last, at-least-once processing. | The console must never alter ACK, NAK, replay, retry, DLQ, or sink-write behavior. |
+| Configuration | [Configuration](configuration.md) uses bounded JSON parsing, duplicate-key rejection, typed models, and redacted effective config output. | The console can expose structured redacted config through a local API. |
+| Metrics | [Metrics Snapshot And CLI](metrics.md) documents local JSON snapshots, atomic writes, schema validation, and `nats-sink-metrics`. | The console can read validated snapshots and build bounded local history. |
+| Observability | [Observability](observability.md) keeps external sharing disabled by default and separate from delivery. | The console can inspect policy state and warn about external sharing. |
+| NATS monitoring | [NATS Server Monitoring](nats-server-monitoring.md) is policy controlled and separate from the worker. | The console can show only approved monitoring snapshots when explicitly enabled. |
+| Sink inventory | The docs and registry describe Oracle Database, Oracle MySQL, Oracle NoSQL Database, Oracle Coherence Community Edition, file, review package, spool, HTTP, OCI Object Storage, S3-compatible object storage, and experimental Palantir connector families. | The console graph and sink inventory can derive safe logical nodes from config. |
+
+The main gaps are intentionally outside the current runtime:
+
+- no local console API,
+- no local console auth/session/audit store,
+- no bounded metric-history store for charts,
+- no console-specific static web application,
+- no active runtime-status snapshot that captures the loaded config identity,
+  process start time, sink names, route count, and metrics snapshot path.
+
+If a runtime-status snapshot is added, it must be a generic local artifact. It
+must not be UI-specific, must be disabled unless explicitly configured, must be
+atomically written, and must never contain payloads, secrets, credentials,
+wallet material, private keys, raw subjects, or destination identifiers beyond
+safe redacted summaries.
+
+## Product Scope
+
+Phase 1 is an optional, local-first, read-only operations console:
+
+- optional install and optional start,
+- default bind address `127.0.0.1`,
+- same-origin local API and static frontend,
+- no external CDN, fonts, analytics, or telemetry,
+- local authentication required,
+- redacted config review,
+- metrics review and bounded history,
+- logical flow graph,
+- sink inventory,
+- local alert acknowledgement and local notes,
+- DLQ summary only,
+- observability policy inspection,
+- audit log,
+- redacted local reports.
+
+Phase 1 may create console-local state such as users, sessions, audit entries,
+metric history, local notes, and local alert acknowledgements. It must not
+create delivery state or mutate nats-sinks runtime behavior.
+
+## Explicit Phase-1 Non-Goals
+
+Do not implement the following in phase 1:
+
+- raw payload browser,
+- secret reveal,
+- live config editing,
+- config apply or reload,
+- service restart,
+- sink pause or resume,
+- manual ACK or NAK actions,
+- DLQ replay,
+- message replay,
+- direct destination browsing,
+- direct NATS administration,
+- remote fleet management,
+- external SSO,
+- external telemetry from the console,
+- non-local default exposure,
+- unbounded raw subject labels.
+
+The phase-2 research backlog is split into:
+
+- [#442](https://github.com/ProjectCuillin/nats-sinks/issues/442) for config
+  and service controls,
+- [#444](https://github.com/ProjectCuillin/nats-sinks/issues/444) for replay
+  and delivery controls,
+- [#443](https://github.com/ProjectCuillin/nats-sinks/issues/443) for
+  privileged integrations such as SSO, remote fleet operations, direct
+  destination browsing, and raw data access.
+
+## Architecture
+
+The console must sit beside the delivery worker, not inside the delivery path.
+
+```mermaid
+flowchart LR
+    subgraph Delivery["nats-sinks delivery runtime"]
+        NATS["NATS JetStream"]
+        Runner["JetStreamSinkRunner"]
+        Sink["Configured sinks"]
+        Metrics["metrics.json"]
+        Status["runtime-status.json<br/>optional future artifact"]
+        NATS --> Runner --> Sink
+        Runner --> Metrics
+        Runner -. optional .-> Status
+    end
+
+    Config["runtime config.json"]
+    Policy["observability policy"]
+
+    subgraph Console["optional local admin console"]
+        API["local console API<br/>127.0.0.1 by default"]
+        DB["console SQLite store<br/>users, sessions, audit, history"]
+        SPA["bundled React / Blueprint UI"]
+        API --> DB
+        SPA --> API
+    end
+
+    Metrics --> API
+    Status -. read-only .-> API
+    Config --> API
+    Policy --> API
+```
+
+Rules:
+
+- the browser talks only to the local console API,
+- the frontend never reads local files directly,
+- the backend reads only documented local artifacts,
+- console failures do not affect message processing,
+- missing local artifacts render as `Unavailable`, `Unknown`, or `Stale`,
+- metrics and status are observational only,
+- the console never calls destination sink APIs or `sink.write_batch(...)`.
+
+## Proposed Package Layout
+
+The implementation should remain isolated:
+
+```text
+src/nats_sinks/console/
+  api/
+  auth/
+  config.py
+  database.py
+  metrics.py
+  redaction.py
+  graph.py
+  reports.py
+  cli.py
+
+web/console/
+  package.json
+  src/
+  tests/
+```
+
+The Python package should expose a dedicated optional CLI such as
+`nats-sink-console`. The existing `nats-sink` worker must not import console
+dependencies during ordinary operation.
+
+## Console Configuration
+
+The console should use its own configuration file rather than overloading the
+runtime sink configuration. A representative shape is:
+
+```json
+{
+  "schema": "nats_sinks.console.config.v1",
+  "enabled": true,
+  "bind_host": "127.0.0.1",
+  "port": 8765,
+  "database_path": ".local/nats-sinks-console/console.db",
+  "active_nats_sinks_config_path": ".local/nats-sinks/config.json",
+  "runtime_status_snapshot_path": ".local/nats-sinks/runtime-status.json",
+  "metrics_snapshot_path": ".local/nats-sinks/metrics.json",
+  "metrics_poll_interval_seconds": 5,
+  "metrics_history_retention_seconds": 86400,
+  "metrics_stale_after_seconds": 60,
+  "session_timeout_minutes": 30,
+  "classification": {
+    "label": "OFFICIAL-SENSITIVE",
+    "short_label": "OS",
+    "caveat": "TRAINING DATA ONLY",
+    "releasability": "LOCAL",
+    "environment_name": "LOCAL DEV",
+    "system_name": "nats-sinks",
+    "foreground_color": "#ffffff",
+    "background_color": "#5c0000",
+    "border_color": "#ff7373",
+    "warning_text": "Handle according to local policy"
+  }
+}
+```
+
+Invalid configuration must fail closed. Invalid or missing classification
+configuration should render a conservative banner such as
+`CLASSIFICATION NOT CONFIGURED` with high-visibility styling.
+
+## Security Model
+
+Phase 1 requires local authentication. Anonymous dashboard access is not
+allowed. A minimal unauthenticated health endpoint and static assets are
+acceptable when they expose no sensitive data.
+
+Required controls:
+
+- first-run local Security/Admin user creation through a CLI,
+- secure password hashing through an optional dependency,
+- HttpOnly and SameSite session cookies,
+- CSRF protection on state-changing endpoints,
+- session expiration,
+- lock/unlock support,
+- account lockout or throttling after repeated failed login attempts,
+- roles: Viewer, Operator, Security/Admin,
+- owner-only database permissions where practical,
+- strict Content-Security-Policy,
+- frame protection through `X-Frame-Options` or `frame-ancestors`,
+- `no-store` cache headers for authenticated API responses,
+- audit logging for security-relevant actions.
+
+The console must never expose secrets, tokens, passwords, private keys, full
+connection strings, wallet paths or material, decrypted payloads, raw payload
+bodies, raw secret values, sensitive subjects, raw classification metadata, or
+full destination identifiers by default.
+
+Security tests must include sentinel strings such as
+`SECRET_SENTINEL_PASSWORD`, `SECRET_SENTINEL_TOKEN`,
+`SECRET_SENTINEL_PRIVATE_KEY`, `SECRET_SENTINEL_PAYLOAD`, and
+`SECRET_SENTINEL_DSN` and prove that they do not appear in API responses,
+reports, audit entries, logs, or rendered UI output.
+
+## Classification Banners
+
+The console display classification banner is separate from message-level
+classification or security labels in nats-sinks metadata.
+
+Top and bottom banners must render on:
+
+- login,
+- first-run setup,
+- authenticated pages,
+- modal dialogs,
+- full-screen graph mode,
+- printable or exported reports,
+- error pages.
+
+Banner content and colors are deployment policy. The console must not hard-code
+classification color conventions.
+
+## API Model
+
+The local API should use a versioned prefix such as `/api/v1`. Suggested
+endpoints:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/healthz` | Minimal health, no sensitive data. |
+| `GET /api/v1/bootstrap` | Safe first-run and UI bootstrap state. |
+| `POST /api/v1/auth/login` | Login with local credentials. |
+| `POST /api/v1/auth/logout` | Logout current session. |
+| `POST /api/v1/auth/lock` | Lock current session. |
+| `POST /api/v1/auth/unlock` | Unlock current session. |
+| `GET /api/v1/session` | Current user, role, and session state. |
+| `GET /api/v1/status` | Console status and safe runtime-status summary. |
+| `GET /api/v1/classification` | Banner configuration. |
+| `GET /api/v1/config/active` | Structured and redacted active config. |
+| `GET /api/v1/config/drift` | Disk versus active fingerprint status where known. |
+| `GET /api/v1/metrics/current` | Current validated metrics snapshot summary. |
+| `GET /api/v1/metrics/history` | Bounded local metric history. |
+| `GET /api/v1/metrics/descriptions` | Metric help text. |
+| `GET /api/v1/flows/graph` | Logical graph model. |
+| `GET /api/v1/sinks` | Sink inventory. |
+| `GET /api/v1/alerts` | Console-local alerts. |
+| `POST /api/v1/alerts/{alert_id}/ack` | Operator/Admin local acknowledgement. |
+| `POST /api/v1/alerts/{alert_id}/notes` | Operator/Admin local note. |
+| `GET /api/v1/dlq/summary` | Sanitized DLQ summary. |
+| `GET /api/v1/observability/policy` | Observability policy inspector. |
+| `GET /api/v1/nats/monitoring` | Optional policy-approved NATS monitoring summary. |
+| `GET /api/v1/audit` | Audit log search. |
+| `GET /api/v1/reports/operational-snapshot` | Redacted operational report. |
+| `GET /api/v1/reports/config` | Redacted config report. |
+| `GET /api/v1/reports/metrics` | Metrics report. |
+| `GET /api/v1/reports/alerts` | Alert report. |
+| `GET /api/v1/reports/audit` | Audit report. |
+| `GET /api/v1/admin/users` | Security/Admin user list. |
+| `POST /api/v1/admin/users` | Security/Admin create user. |
+| `PATCH /api/v1/admin/users/{user_id}` | Security/Admin update user. |
+| `POST /api/v1/admin/users/{user_id}/disable` | Security/Admin disable user. |
+| `POST /api/v1/admin/users/{user_id}/change-password` | Password change flow. |
+
+All state-changing endpoints require authentication, role authorization, CSRF
+protection, validation, and audit logging.
+
+## UI Model
+
+The frontend should use React, TypeScript, Vite or an equivalent local build
+tool, and the open-source Palantir Blueprint React framework. The intended
+visual direction is a serious dark mission-operations and data-pipeline console
+without proprietary Palantir branding, proprietary assets, or cloned screens.
+
+Persistent layout:
+
+- fixed top classification banner,
+- header with app name, environment, service status, metrics freshness, active
+  config fingerprint, current user and role, lock/logout controls,
+- left navigation,
+- main content area,
+- optional right-side inspector drawer,
+- fixed bottom classification banner.
+
+Pages:
+
+- Overview,
+- Flows,
+- Sinks,
+- Metrics,
+- Active Config,
+- Alerts,
+- DLQ,
+- Observability Policy,
+- Security / Classification,
+- Reports,
+- Audit Log,
+- Admin,
+- Help.
+
+Primary status labels should use text as well as color:
+
+- `HEALTHY`,
+- `STALE`,
+- `DEGRADED`,
+- `FAILING`,
+- `DISABLED`,
+- `UNKNOWN`.
+
+## Flow Graph
+
+The graph is a centerpiece feature. It should show the logical flow from NATS
+JetStream through nats-sinks runtime stages to configured sinks and
+observability outputs:
+
+- NATS server or connection,
+- JetStream stream,
+- durable consumer,
+- runner,
+- envelope normalization,
+- optional authenticity gate,
+- optional payload encryption,
+- classification or security-label policy,
+- pre-sink policy,
+- size policy,
+- priority lanes,
+- route selector,
+- fanout sink,
+- individual sink instances,
+- durable destinations,
+- DLQ path,
+- metrics snapshot,
+- observability export,
+- optional NATS monitoring.
+
+The graph must not show raw payloads. Raw subjects must be hidden by default.
+If a reviewed subject-family policy provides prepared low-cardinality labels,
+the graph may show those labels.
+
+## Alerts And Reports
+
+Alerts are console-local operational events. They must not remediate delivery
+state automatically.
+
+Candidate alert sources:
+
+- metrics snapshot stale,
+- no progress detected,
+- DLQ count increasing,
+- failure rate increasing,
+- retries increasing,
+- sink unavailable or failing where data exists,
+- NATS disconnected where data exists,
+- ACK errors,
+- policy rejection increases,
+- disk versus active config drift where detectable,
+- observability export enabled,
+- subject-aware metrics enabled,
+- raw subject sharing enabled,
+- console auth failures,
+- local database permission problems,
+- unsafe NATS monitoring configuration.
+
+Reports should be local, redacted, and include classification banners:
+
+- operational snapshot,
+- redacted active config,
+- metrics summary,
+- alert history,
+- sink inventory,
+- DLQ summary,
+- audit log.
+
+## Testing Strategy
+
+Normal Python tests must remain deterministic, offline, and independent of
+Node.js. Console tests should be split so ordinary runtime checks do not need
+frontend tooling.
+
+Backend tests:
+
+- config validation,
+- invalid config fail-closed behavior,
+- classification fallback,
+- password hashing and verification,
+- first admin creation,
+- login success and failure,
+- lockout or throttling,
+- session timeout,
+- role authorization,
+- CSRF,
+- audit logging,
+- redaction,
+- auth-required API behavior,
+- metrics snapshot parsing,
+- stale and invalid metrics handling,
+- bounded history retention,
+- graph model generation from fixture config,
+- sink inventory extraction,
+- observability policy inspection,
+- alert derivation,
+- reports with banners,
+- no payload or secret leakage.
+
+Frontend tests:
+
+- Blueprint dark shell render,
+- top and bottom classification banners on login and authenticated pages,
+- navigation,
+- login form,
+- overview healthy/stale/unavailable states,
+- graph nodes and edges from fixture API data,
+- redacted config rendering,
+- metrics charts and table from fixtures,
+- Operator/Admin-only alert acknowledgement,
+- Admin page hidden or blocked for Viewer,
+- reports include classification labels,
+- unauthorized API handling,
+- no sentinel secret in rendered DOM.
+
+Integration and demo tests:
+
+- start the local API with a temporary database and fixture files,
+- create an admin user,
+- log in,
+- view overview, config, metrics, graph, sinks, alerts, and reports,
+- assert audit entries exist,
+- assert sentinel secrets are absent,
+- stop and clean up the local service.
+
+## Local Demo Container Guidance
+
+The first implementation should include a fixture-backed local demo container,
+tracked by
+[#441](https://github.com/ProjectCuillin/nats-sinks/issues/441). Until that
+issue lands, there is no supported console container command to run.
+
+The target operator flow is:
+
+1. Build or start a local-only demo container from the repository.
+2. Bind only to `127.0.0.1` unless explicitly overridden.
+3. Use synthetic fixture config, metrics, runtime status, and observability
+   policy files.
+4. Create an initial local Security/Admin user.
+5. Open the console on the documented local port.
+6. Verify overview, graph, metrics, reports, and audit pages.
+7. Stop and remove the container by default.
+
+The demo must work without internet access after assets are built and must not
+require live NATS, Oracle Database, Oracle MySQL, Oracle NoSQL Database, Oracle
+Coherence Community Edition, or cloud services.
+
+## Implementation Backlog
+
+The research split the implementation into these issues:
+
+| Issue | Scope |
+| --- | --- |
+| [#437](https://github.com/ProjectCuillin/nats-sinks/issues/437) | Backend skeleton, console config, CLI, health/bootstrap/classification endpoints. |
+| [#436](https://github.com/ProjectCuillin/nats-sinks/issues/436) | Local auth, sessions, roles, password handling, SQLite state, audit logging. |
+| [#438](https://github.com/ProjectCuillin/nats-sinks/issues/438) | Safe adapters for metrics, history, redacted config, graph, sinks, alerts, DLQ, observability, reports. |
+| [#439](https://github.com/ProjectCuillin/nats-sinks/issues/439) | React/TypeScript/Blueprint frontend scaffold and app shell. |
+| [#440](https://github.com/ProjectCuillin/nats-sinks/issues/440) | Phase-1 pages, graph, reports, alerts, audit, admin views. |
+| [#441](https://github.com/ProjectCuillin/nats-sinks/issues/441) | Local demo container and operator runbook. |
+
+## Definition Of Done For Phase 1 MVP
+
+The MVP is complete only when:
+
+- the console is optional and disabled unless explicitly started,
+- local login and roles work,
+- top and bottom classification banners are always visible,
+- overview shows fixture-backed or real local status safely,
+- active config is redacted,
+- metrics current/history views work,
+- flow graph renders the logical pipeline,
+- sink inventory renders configured sinks,
+- alerts support local acknowledgement and audit,
+- DLQ page is summary-only,
+- observability policy page shows warnings,
+- audit log records security-relevant actions,
+- reports export redacted data with classification banners,
+- no raw payloads or secrets appear in API, UI, reports, audit, or logs,
+- existing commit-then-ACK and observability tests still pass,
+- backend and frontend tests cover security-critical behavior,
+- documentation explains how to run, disable, and safely operate the console.
