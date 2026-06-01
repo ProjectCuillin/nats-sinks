@@ -576,6 +576,29 @@ class ConsoleAuthStore:
             for row in rows
         )
 
+    def record_audit_event(
+        self,
+        *,
+        session: ConsoleSession,
+        action: str,
+        detail: str | None,
+        success: bool = True,
+        now: float | None = None,
+    ) -> None:
+        """Record a sanitized audit event for console-local UI actions."""
+
+        timestamp = self._now(now)
+        with self._connect() as connection:
+            self._audit(
+                connection,
+                action=action,
+                username=session.user.username,
+                user_id=session.user.user_id,
+                success=success,
+                detail=detail,
+                now=timestamp,
+            )
+
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path)
         connection.row_factory = sqlite3.Row

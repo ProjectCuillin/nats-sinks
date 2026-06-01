@@ -82,6 +82,32 @@ test("does not render sentinel secret values from fixture API payloads", async (
   await expect(page.locator("pre")).toContainText("<redacted>");
 });
 
+test("renders phase-1 operational pages and records local alert actions", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.goto("/");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("local-only-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await page.getByRole("button", { name: "Flows" }).click();
+  await expect(page.getByRole("button", { name: "Zoom" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "JetStreamSinkRunner" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sinks" }).click();
+  await expect(page.getByText("oracle-primary")).toBeVisible();
+
+  await page.getByRole("button", { name: "Metrics" }).click();
+  await expect(page.getByRole("columnheader", { name: "name" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Alerts" }).click();
+  await page.getByRole("button", { name: "Acknowledge locally" }).click();
+  await page.getByRole("button", { name: "Add local note" }).click();
+
+  await page.getByRole("button", { name: "Reports" }).click();
+  await page.getByRole("button", { name: "Metrics Summary" }).click();
+  await expect(page.locator("pre")).toContainText("metrics");
+});
+
 function responseFor(
   path: string,
   method: string,
@@ -109,6 +135,16 @@ function responseFor(
           locked: false,
           user: { username: "admin", role: "security_admin" }
         }
+      }
+    };
+  }
+  if (path.startsWith("/api/v1/alerts/") && method === "POST") {
+    return {
+      status: 200,
+      body: {
+        schema: "nats_sinks.console.alert_action.v1",
+        status: "recorded",
+        note_recorded: path.endsWith("/notes")
       }
     };
   }
@@ -157,6 +193,70 @@ function endpointFixture(path: string): unknown {
         payload_preview: "SECRET_SENTINEL_PAYLOAD"
       },
       raw_subjects_visible: false
+    };
+  }
+  return endpointFixtureForPath(path);
+}
+
+function endpointFixtureForPath(path: string): unknown {
+  if (path === "/api/v1/flows/graph") {
+    return {
+      status: "ok",
+      nodes: [
+        { id: "nats", label: "NATS connection", kind: "source", status: "healthy" },
+        { id: "runner", label: "JetStreamSinkRunner", kind: "runner", status: "healthy" },
+        { id: "oracle", label: "oracle-primary", kind: "sink:oracle", status: "healthy" }
+      ],
+      edges: [
+        { source: "nats", target: "runner" },
+        { source: "runner", target: "oracle" }
+      ]
+    };
+  }
+  if (path === "/api/v1/sinks") {
+    return {
+      status: "ok",
+      sinks: [
+        {
+          name: "oracle-primary",
+          type: "oracle",
+          durable_success_boundary: "sink commit before ACK",
+          idempotency: "deterministic message identity"
+        }
+      ]
+    };
+  }
+  if (path === "/api/v1/metrics/current") {
+    return {
+      status: "ok",
+      rows: [
+        {
+          name: "messages_written_total",
+          kind: "counter",
+          value: 42,
+          description: "Messages written"
+        }
+      ]
+    };
+  }
+  if (path === "/api/v1/alerts") {
+    return {
+      status: "ok",
+      alerts: [
+        {
+          id: "metric-messages_dlq_total",
+          severity: "warning",
+          title: "DLQ count is non-zero",
+          reason: "safe aggregate metric is above zero"
+        }
+      ]
+    };
+  }
+  if (path.startsWith("/api/v1/reports/")) {
+    return {
+      schema: "nats_sinks.console.report.v1",
+      report: path.replace("/api/v1/reports/", ""),
+      classification: bootstrapFixture()
     };
   }
   return {

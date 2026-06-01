@@ -264,6 +264,14 @@ the pages that need safe runtime evidence:
 | `GET /api/v1/dlq/summary` | Sanitized DLQ counters and replay-disabled status. |
 | `GET /api/v1/observability/policy` | Conservative observability policy summary and sharing warnings. |
 | `GET /api/v1/reports/operational-snapshot` | Redacted operational snapshot report with classification banner metadata. |
+| `GET /api/v1/reports/config` | Redacted active-configuration report with classification banner metadata. |
+| `GET /api/v1/reports/metrics` | Current-metrics and bounded-history report with classification banner metadata. |
+| `GET /api/v1/reports/alerts` | Console-local alert report with classification banner metadata. |
+| `GET /api/v1/reports/sinks` | Sink-inventory report with classification banner metadata. |
+| `GET /api/v1/reports/dlq` | Sanitized DLQ summary report with classification banner metadata. |
+| `GET /api/v1/reports/audit` | Security/Admin audit report with classification banner metadata. |
+| `POST /api/v1/alerts/{alert_id}/ack` | Operator/Admin local alert acknowledgement, recorded in audit. |
+| `POST /api/v1/alerts/{alert_id}/notes` | Operator/Admin local alert note, recorded in audit. |
 
 These endpoints are observational only. They never connect to NATS, never open
 destination clients, never call sink APIs, and never influence ACK, NAK, retry,
@@ -273,8 +281,10 @@ The authentication store uses a local SQLite database whose path is configured
 in the console configuration. Passwords are hashed with Argon2id through the
 optional `console` extra, sessions use HttpOnly SameSite cookies, state-changing
 endpoints require CSRF tokens, repeated failed logins are throttled, and
-security-relevant activity is recorded in the local audit table. Later issues
-add the React/Blueprint frontend and the demo container.
+security-relevant activity is recorded in the local audit table. The current
+React/Blueprint frontend consumes these endpoints through same-origin API calls.
+The demo container and runbook are tracked separately by issue
+[#441](https://github.com/ProjectCuillin/nats-sinks/issues/441).
 
 ## Security Model
 
@@ -402,6 +412,24 @@ npx playwright install chromium
 
 These frontend commands are intentionally separate from the normal Python test
 suite so Node.js remains unnecessary for core runtime validation.
+
+The current phase-1 UI slice implements the authenticated dark app shell and
+the main operational pages against the local API boundary:
+
+- Overview cards for status, metrics freshness, config state, and read-only
+  delivery controls.
+- Flow graph view with logical/runtime/security/failure/fanout/observability
+  modes, zoom controls, node cards, edge listing, and an inspector panel.
+- Sink inventory, metrics table, active-config review, alerts, DLQ summary,
+  observability policy, security/classification, reports, audit, admin, and
+  help pages.
+- Operator/Admin local alert acknowledgement and local notes through
+  CSRF-protected API calls. These are console-local audit events only and do
+  not remediate delivery.
+- Redacted report loading for operational snapshot, config, metrics, alerts,
+  sinks, DLQ, and audit data. Reports include classification banner metadata,
+  generation time, environment/system name, and the authenticated user when
+  available.
 
 Persistent layout:
 

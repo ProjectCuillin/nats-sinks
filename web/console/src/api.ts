@@ -43,6 +43,24 @@ export async function fetchEndpoint<T>(endpoint: string): Promise<T> {
   return parseJson<T>(await fetch(`${API_PREFIX}${endpoint}`, { credentials: "same-origin" }));
 }
 
+export async function postEndpoint<T>(
+  endpoint: string,
+  csrfToken: string | null,
+  body: Record<string, unknown>
+): Promise<T> {
+  return parseJson<T>(
+    await fetch(`${API_PREFIX}${endpoint}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+      },
+      body: JSON.stringify(body)
+    })
+  );
+}
+
 const SECRET_MARKERS = [
   "SECRET_SENTINEL_PASSWORD",
   "SECRET_SENTINEL_TOKEN",
