@@ -772,6 +772,8 @@ local Docker image and NATS JetStream smoke-test stack, see
 [Local Docker Stack](docker.md).
 For the external service-image boundary in local examples, see
 [Third-Party Test Service Image Review](third-party-service-images.md).
+For registry-oriented deployment assets, see
+[Service Registration And Discovery](service-discovery.md).
 
 ```bash
 python scripts/run-docker-local-smoke.py
@@ -783,3 +785,6 @@ docker compose -f examples/docker-compose.oracle.json up
 
 For Oracle Linux and Debian systemd examples, see
 [Service Deployment](service-deployment.md).
+
+For Kubernetes deployments that need repeatable chart-based packaging, see
+[Helm Chart](helm.md).

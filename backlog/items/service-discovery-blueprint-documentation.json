@@ -3,7 +3,7 @@
   "title": "[Feature]: Add service registration and discovery deployment blueprint",
   "area": "Documentation",
   "priority": "P2 - next minor release candidate",
-  "target_release": "unscheduled",
+  "target_release": "v0.4.4",
   "labels": ["documentation", "deployment", "security", "configuration"],
   "problem": "nats-sinks documentation references Consul or an equivalent approved service registration and discovery mechanism, but there is no dedicated blueprint that explains how to apply that guidance safely. Operators need a clear pattern for registering nats-sinks worker services, discovering approved dependencies, using health checks, keeping configuration reviewable, and preserving least-privilege database access.",
   "proposal": "Add a deployment blueprint page for service registration and discovery. The page should use Consul as the primary example while also explaining approved equivalents such as Kubernetes Service DNS, platform load balancers, service mesh sidecars, and pre-rendered configuration. The blueprint should distinguish service registration of the nats-sinks worker from discovery of dependencies such as NATS, Oracle Database, Oracle MySQL Database, Oracle NoSQL Database, Oracle Coherence Community Edition, object storage, observability sidecars, and integration services. It should recommend explicit reviewed sink configuration by default, use service discovery for platform routing and health only where approved, and warn against hiding database privileges or mutable target changes behind unreviewed service names.",

@@ -914,6 +914,11 @@ Kubernetes deployment guidance is documented in
 [Kubernetes Deployment](https://nats-sinks.readthedocs.io/en/latest/kubernetes/).
 The tracked examples under `examples/kubernetes/` are public-safe starting
 points that operators must customize before use.
+Repeatable chart-based packaging is documented in
+[Helm Chart](https://nats-sinks.readthedocs.io/en/latest/helm/). Service
+registration, discovery, and secret-store patterns are documented in
+[Service Registration And Discovery](https://nats-sinks.readthedocs.io/en/latest/service-discovery/) and
+[Secret Store Credential Management](https://nats-sinks.readthedocs.io/en/latest/secret-store-credential-management/).
 
 Release and PyPI publishing instructions are documented in
 [Publishing Releases](https://nats-sinks.readthedocs.io/en/latest/publishing/). That guide covers version updates,
@@ -1013,6 +1018,12 @@ Phase 1:
 - Kubernetes deployment examples with worker/observability separation,
   security contexts, resource limits, graceful shutdown settings, and Secret
   references.
+- Helm chart with values schema, secure worker defaults, explicit runtime
+  configuration, and secret references without embedded secret values.
+- Service registration and discovery guidance with public-safe Consul and
+  Kubernetes examples plus a local validator for registration metadata.
+- Secret-store credential management guidance for Oracle, NATS,
+  integration-service credentials, and payload-encryption key references.
 - Least-privilege NATS permissions templates for runtime workers, DLQ publish
   rights, optional consumer management, and advisory readers.
 - Offline JetStream stream-management planning helper for retention, discard,
@@ -1053,7 +1064,6 @@ Phase 3:
 - External connector marketplace guidance and certification evidence beyond
   the current allow-listed entry-point framework.
 - Sink certification tests.
-- Helm chart.
 - Additional advanced observability connectors and bounded subject-aware metric
   policies.
 - Push-consumer delivery-contract and flow-control certification tests, plus

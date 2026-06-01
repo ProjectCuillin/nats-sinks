@@ -1,0 +1,7 @@
+.git/
+.local/
+site/
+dist/
+build/
+*.pyc
+__pycache__/

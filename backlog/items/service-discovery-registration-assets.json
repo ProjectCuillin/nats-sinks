@@ -3,7 +3,7 @@
   "title": "[Feature]: Add reviewable service registration examples and helper assets",
   "area": "Operations and deployment",
   "priority": "P3 - backlog candidate",
-  "target_release": "unscheduled",
+  "target_release": "v0.4.4",
   "labels": ["deployment", "documentation", "configuration", "testing"],
   "problem": "Operators may need concrete examples for registering nats-sinks workers and observability sidecars with Consul or an approved equivalent, but hand-written service definitions can accidentally include secrets, high-sensitivity metadata, mutable database endpoints, or broad health-check behavior. The repository currently has service installation scripts and deployment docs, but no service registration assets that can be reviewed alongside nats-sinks configuration.",
   "proposal": "Add public-safe service registration examples and helper assets for nats-sinks deployments. The preferred first step is documentation and example files, not runtime discovery in the sink runner. Candidate assets include Consul service definition examples for systemd and container deployments, Kubernetes Service annotations or manifests where appropriate, a review checklist for service metadata and health checks, and a small validation helper or script that checks example service-definition files for allowed names, tags, metadata keys, timeouts, and absence of secret-looking fields. The helper should not contact Consul by default and should be suitable for local release checks.",

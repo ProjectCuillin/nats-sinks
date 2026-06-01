@@ -85,6 +85,12 @@
 - Kubernetes deployment examples with JSON ConfigMaps, Secret references,
   mounted trust material, security contexts, resource limits, graceful
   shutdown settings, and optional Prometheus observability sidecars.
+- Helm chart with values schema, secure worker defaults, explicit runtime
+  configuration, and secret references without embedded secret values.
+- Service registration and discovery guidance with public-safe Consul and
+  Kubernetes examples plus a local validator for registration metadata.
+- Secret-store credential management guidance for Oracle, NATS,
+  integration-service credentials, and payload-encryption key references.
 - Oracle duplicate/conflict metrics and configurable Oracle `merge`
   update-column controls for idempotent Oracle operations, readable through
   the same metrics snapshot and `nats-sink-metrics` CLI.
@@ -236,7 +242,6 @@
 - External connector marketplace guidance, certification evidence, and
   governance beyond the current allow-listed entry-point framework.
 - Sink certification tests.
-- Helm chart.
 - Advanced observability.
 - Stream management helpers for retention, discard, storage, replicas, and
   duplicate-window documentation.

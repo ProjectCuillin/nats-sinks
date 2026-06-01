@@ -204,6 +204,11 @@ Dependency Graph and manifest-maintenance guidance is documented in
 [Dependency Management](dependency-management.md). High-trust deployment
 guidance for pinned, hash-verified installs is documented in
 [Hash-Verified Installs](hash-verified-installs.md).
+Secret-store patterns for Oracle, NATS, and integration-service credentials
+are documented in
+[Secret Store Credential Management](secret-store-credential-management.md).
+Consul-style service registration and approved discovery boundaries are
+documented in [Service Registration And Discovery](service-discovery.md).
 Policy-controlled metric and selected NATS monitoring export is documented in
 [Observability](observability.md), with Prometheus-specific connector guidance
 kept in the [Prometheus Integration](prometheus.md) sub-page and

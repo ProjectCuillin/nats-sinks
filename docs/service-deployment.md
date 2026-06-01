@@ -11,6 +11,12 @@ with explicit service users, reviewed configuration paths, and protected
 environment files for secrets. The same pattern works for simple file sink
 deployments and Oracle-backed operational event stores.
 
+Use [Secret Store Credential Management](secret-store-credential-management.md)
+when credentials are injected from HashiCorp Vault or another approved secret
+store. Use [Service Registration And Discovery](service-discovery.md) when a
+deployment registers the worker with Consul or an approved equivalent; registry
+health must not be treated as durable sink success.
+
 ## Layout
 
 ```text

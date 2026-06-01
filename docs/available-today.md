@@ -143,6 +143,13 @@ Available operational assets include:
 - Kubernetes deployment examples with JSON ConfigMaps, Secret references,
   mounted trust material, restrictive security contexts, resource limits,
   graceful termination, and optional Prometheus observability sidecars;
+- a conservative Helm chart with values schema, secure worker defaults,
+  explicit JSON runtime configuration, and secret references without embedded
+  secret values;
+- service registration and discovery guidance with public-safe Consul and
+  Kubernetes examples plus a local validator for registration metadata;
+- secret-store credential management guidance for Oracle, NATS, integration
+  services, and payload-encryption key references;
 - a local Oracle Linux 9 slim FIPS based Docker image and JSON Compose stack for
   developer smoke testing with temporary NATS JetStream and the file sink;
 - a local Oracle MySQL test database container based on Oracle Linux 9 slim FIPS
