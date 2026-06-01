@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from http.cookies import SimpleCookie
@@ -16,6 +17,19 @@ from typing import Any, cast
 from urllib.parse import urlsplit
 
 from nats_sinks import __version__
+from nats_sinks.console.adapters import (
+    active_config_view,
+    alerts_view,
+    current_metrics_view,
+    dlq_summary_view,
+    flow_graph_view,
+    metric_history_view,
+    metrics_descriptions_view,
+    observability_policy_view,
+    operational_snapshot_report,
+    record_metric_history,
+    sink_inventory_view,
+)
 from nats_sinks.console.auth import (
     ROLE_OPERATOR,
     ROLE_SECURITY_ADMIN,
@@ -199,6 +213,8 @@ def api_response_for_request(  # noqa: PLR0911
             headers=headers,
             body=body,
         )
+    if path in _ADAPTER_GET_ENDPOINTS or path.startswith(f"{API_PREFIX}/reports/"):
+        return _adapter_response(state, path, method=normalized_method, headers=headers)
 
     return _result(
         HTTPStatus.NOT_FOUND,
@@ -527,6 +543,88 @@ def _admin_users_response(  # noqa: PLR0911
             return _error(HTTPStatus.NOT_FOUND, "user_not_found", "User was not found.")
         return _result(HTTPStatus.OK, {"schema": "nats_sinks.console.users.v1", "disabled": True})
     return _error(HTTPStatus.METHOD_NOT_ALLOWED, "method_not_allowed", "Unsupported admin route.")
+
+
+AdapterGetHandler = Callable[[ConsoleConfig], dict[str, Any]]
+
+
+def _status_adapter_payload(config: ConsoleConfig) -> dict[str, Any]:
+    metrics = current_metrics_view(config)
+    return {
+        "schema": "nats_sinks.console.status.v1",
+        "version": __version__,
+        "read_only": True,
+        "delivery_controls_enabled": False,
+        "metrics_status": metrics.status,
+        "metrics_age_seconds": metrics.age_seconds,
+        "config_status": active_config_view(config).status,
+    }
+
+
+def _active_config_adapter_payload(config: ConsoleConfig) -> dict[str, Any]:
+    active = active_config_view(config)
+    return {
+        "schema": "nats_sinks.console.active_config.v1",
+        "status": active.status,
+        "config": active.payload,
+        "fingerprint": active.fingerprint,
+        "redacted_fingerprint": active.redacted_fingerprint,
+        "source_path_name": active.source_path_name,
+        "error": active.error,
+        "raw_subjects_visible": False,
+    }
+
+
+def _metrics_current_adapter_payload(config: ConsoleConfig) -> dict[str, Any]:
+    metrics = current_metrics_view(config)
+    record_metric_history(config, metrics)
+    return {
+        "schema": "nats_sinks.console.metrics_current.v1",
+        "status": metrics.status,
+        "generated_at_epoch_seconds": metrics.generated_at_epoch_seconds,
+        "age_seconds": metrics.age_seconds,
+        "rows": list(metrics.rows),
+        "error": metrics.error,
+    }
+
+
+_ADAPTER_GET_ENDPOINTS: dict[str, AdapterGetHandler] = {
+    f"{API_PREFIX}/status": _status_adapter_payload,
+    f"{API_PREFIX}/config/active": _active_config_adapter_payload,
+    f"{API_PREFIX}/metrics/current": _metrics_current_adapter_payload,
+    f"{API_PREFIX}/metrics/history": metric_history_view,
+    f"{API_PREFIX}/metrics/descriptions": lambda config: metrics_descriptions_view(),
+    f"{API_PREFIX}/flows/graph": flow_graph_view,
+    f"{API_PREFIX}/sinks": sink_inventory_view,
+    f"{API_PREFIX}/alerts": alerts_view,
+    f"{API_PREFIX}/dlq/summary": dlq_summary_view,
+    f"{API_PREFIX}/observability/policy": observability_policy_view,
+    f"{API_PREFIX}/reports/operational-snapshot": operational_snapshot_report,
+}
+
+
+def _adapter_response(
+    state: ConsoleApiState,
+    path: str,
+    *,
+    method: str,
+    headers: dict[str, str] | None,
+) -> ConsoleApiResult:
+    """Return authenticated read-only adapter responses."""
+
+    if method != "GET":
+        return _error(
+            HTTPStatus.METHOD_NOT_ALLOWED,
+            "method_not_allowed",
+            "This console adapter endpoint is read-only in phase 1.",
+        )
+    session = _require_session(state, headers)
+    if isinstance(session, ConsoleApiResult):
+        return session
+    handler = _ADAPTER_GET_ENDPOINTS.get(path)
+    if handler is None:
+        return _error(HTTPStatus.NOT_FOUND, "not_found", "Console API endpoint not found.")
+    return _result(HTTPStatus.OK, handler(state.config))
 
 
 class ConsoleHttpServer(ThreadingHTTPServer):

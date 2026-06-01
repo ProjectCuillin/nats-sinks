@@ -248,13 +248,33 @@ The initial local API is served under `/api/v1` and includes:
 | `POST /api/v1/admin/users` | Security/Admin local user creation. |
 | `POST /api/v1/admin/users/{user_id}/disable` | Security/Admin local user disable. |
 
+The first read-only data adapters add authenticated local API endpoints for
+the pages that need safe runtime evidence:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/status` | Console status, config status, metrics status, and delivery-control flags. |
+| `GET /api/v1/config/active` | Structured redacted runtime config, fingerprints, and source file name. |
+| `GET /api/v1/metrics/current` | Current validated metrics snapshot, with stale, unavailable, and invalid states. |
+| `GET /api/v1/metrics/history` | Bounded local metric history stored in the console SQLite database. |
+| `GET /api/v1/metrics/descriptions` | Help text for known aggregate metrics. |
+| `GET /api/v1/flows/graph` | Deterministic logical graph model derived from config, not live delivery state. |
+| `GET /api/v1/sinks` | Redacted sink inventory with durable-success and idempotency summaries. |
+| `GET /api/v1/alerts` | Console-local alerts derived from safe aggregate metrics and local artifact state. |
+| `GET /api/v1/dlq/summary` | Sanitized DLQ counters and replay-disabled status. |
+| `GET /api/v1/observability/policy` | Conservative observability policy summary and sharing warnings. |
+| `GET /api/v1/reports/operational-snapshot` | Redacted operational snapshot report with classification banner metadata. |
+
+These endpoints are observational only. They never connect to NATS, never open
+destination clients, never call sink APIs, and never influence ACK, NAK, retry,
+replay, DLQ, or commit behavior.
+
 The authentication store uses a local SQLite database whose path is configured
 in the console configuration. Passwords are hashed with Argon2id through the
 optional `console` extra, sessions use HttpOnly SameSite cookies, state-changing
 endpoints require CSRF tokens, repeated failed logins are throttled, and
 security-relevant activity is recorded in the local audit table. Later issues
-add safe data adapters, the React/Blueprint frontend, reports, and the demo
-container.
+add the React/Blueprint frontend and the demo container.
 
 ## Security Model
 
@@ -571,7 +591,7 @@ The research split the implementation into these issues:
 | --- | --- |
 | [#437](https://github.com/ProjectCuillin/nats-sinks/issues/437) | Completed backend skeleton, console config, CLI, health/bootstrap/classification endpoints. |
 | [#436](https://github.com/ProjectCuillin/nats-sinks/issues/436) | Local auth, sessions, roles, password handling, SQLite state, audit logging. |
-| [#438](https://github.com/ProjectCuillin/nats-sinks/issues/438) | Safe adapters for metrics, history, redacted config, graph, sinks, alerts, DLQ, observability, reports. |
+| [#438](https://github.com/ProjectCuillin/nats-sinks/issues/438) | Completed safe adapters for metrics, history, redacted config, graph, sinks, alerts, DLQ, observability, reports. |
 | [#439](https://github.com/ProjectCuillin/nats-sinks/issues/439) | React/TypeScript/Blueprint frontend scaffold, app shell, and Playwright browser-test foundation. |
 | [#440](https://github.com/ProjectCuillin/nats-sinks/issues/440) | Phase-1 pages, graph, reports, alerts, audit, admin views. |
 | [#441](https://github.com/ProjectCuillin/nats-sinks/issues/441) | Local demo container and operator runbook. |

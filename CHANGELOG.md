@@ -12,6 +12,12 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the optional Local Admin Console safe data adapters for issue #438.
+  Authenticated read-only endpoints now expose redacted active configuration,
+  validated current metrics, bounded metric history, a logical flow graph, sink
+  inventory, local alert derivation, DLQ summary, observability policy summary,
+  and an operational snapshot report without connecting to NATS or destination
+  sinks.
 - Added Operations deployment-shape guidance for issue #459. The page now
   lists the CLI command as the local testing/development path and immediately
   links systemd, container, Kubernetes, Helm, and embedded Python deployment
