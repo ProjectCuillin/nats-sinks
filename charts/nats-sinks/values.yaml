@@ -1,0 +1,74 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/projectcuillin/nats-sinks
+  tag: "0.4.4"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+worker:
+  terminationGracePeriodSeconds: 90
+  configJson: |
+    {
+      "nats": {
+        "url": "nats://nats.example.svc.cluster.local:4222",
+        "stream": "ORDERS",
+        "consumer": "file-orders-sink",
+        "subject": "orders.*"
+      },
+      "delivery": {
+        "ack_policy": "after_sink_commit"
+      },
+      "sink": {
+        "type": "file",
+        "directory": "/var/lib/nats-sinks/file",
+        "filename_strategy": "stream_sequence",
+        "duplicate_policy": "skip_existing"
+      }
+    }
+  secretEnv: []
+  env: []
+  extraVolumeMounts: []
+  extraVolumes: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+networkPolicy:
+  enabled: false
+  ingress: []
+  egress: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

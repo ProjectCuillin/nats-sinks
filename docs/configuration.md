@@ -9,6 +9,13 @@ environment-variable secrets make it easier to review what a sink service will
 connect to, what it will consume, which metadata defaults it will apply, and
 where it will write.
 
+Keep secret values outside the JSON file. Use environment-backed fields,
+file-backed identity material, and approved platform injection patterns as
+described in [Secret Store Credential Management](secret-store-credential-management.md).
+If service discovery is used, keep the rendered runtime configuration explicit
+and reviewable as described in
+[Service Registration And Discovery](service-discovery.md).
+
 ## Minimal Configuration
 
 The minimal example uses the local file sink because it does not require a

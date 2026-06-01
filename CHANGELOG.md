@@ -10,7 +10,13 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ## [Unreleased]
 
-No changes yet.
+### Added
+
+- Added deployment and security guidance for issues #333, #338, #340, and
+  #46. The new pages document secret-store credential management,
+  service-registration and discovery boundaries, reviewable Consul and
+  Kubernetes service-registration examples with a local validator, and a
+  conservative Helm chart with values schema and secure default templates.
 
 ## [0.4.3] - 2026-06-01
 

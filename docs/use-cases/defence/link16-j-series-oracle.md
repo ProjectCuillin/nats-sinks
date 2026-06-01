@@ -169,11 +169,14 @@ payload read access separate from metadata search access where possible.
   support environment when required. Prefer containerized by default packaging
   with least-privilege database users.
 - **Secrets:** use a dedicated secret store such as HashiCorp Vault where
-  applicable. Do not place Oracle credentials, NATS credentials, keys, or
-  wallet material in documentation examples, GitHub Issues, or logs.
+  applicable. See
+  [Secret Store Credential Management](../../secret-store-credential-management.md).
+  Do not place Oracle credentials, NATS credentials, keys, or wallet material
+  in documentation examples, GitHub Issues, or logs.
 - **Service registration and discovery:** use Consul or an equivalent approved
   service registry where applicable, while keeping sink configuration explicit
-  and reviewable.
+  and reviewable. See
+  [Service Registration And Discovery](../../service-discovery.md).
 - **Kafka interoperability:** where Kafka is used as an inter-node or wider
   enterprise transport layer, keep Kafka integration outside this persistence
   boundary unless a reviewed bridge publishes normalized events into

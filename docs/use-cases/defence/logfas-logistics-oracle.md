@@ -151,10 +151,12 @@ control requirements.
 - Deploy into an isolated defence cloud or mission support environment where
   required, and prefer containerized by default service packaging.
 - Manage Oracle, NATS, and integration-service credentials through a dedicated
-  secret store such as HashiCorp Vault where applicable.
+  secret store such as HashiCorp Vault where applicable. See
+  [Secret Store Credential Management](../../secret-store-credential-management.md).
 - Use Consul or an equivalent approved service registration and discovery
   mechanism where applicable, while keeping database privileges
-  least-privileged and configuration reviewable.
+  least-privileged and configuration reviewable. See
+  [Service Registration And Discovery](../../service-discovery.md).
 - Where Kafka is used as an inter-node or wider enterprise transport layer,
   use an approved bridge or adapter to publish normalized logistics events into
   JetStream before persistence.

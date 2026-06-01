@@ -1,0 +1,19 @@
+apiVersion: v2
+name: nats-sinks
+description: A conservative Kubernetes chart for nats-sinks workers.
+type: application
+version: 0.1.0
+appVersion: "0.4.4"
+home: https://github.com/ProjectCuillin/nats-sinks
+sources:
+  - https://github.com/ProjectCuillin/nats-sinks
+maintainers:
+  - name: ProjectCuillin
+keywords:
+  - nats
+  - jetstream
+  - sink
+  - oracle
+annotations:
+  artifacthub.io/changes: "Initial chart for reviewable nats-sinks worker deployments."
+  artifacthub.io/containsSecurityUpdates: "false"

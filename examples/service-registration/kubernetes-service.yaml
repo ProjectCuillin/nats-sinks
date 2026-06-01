@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nats-sink-worker
+  namespace: nats-sinks
+  labels:
+    app.kubernetes.io/name: nats-sinks
+    app.kubernetes.io/component: sink-worker
+  annotations:
+    nats-sinks.projectcuillin.dev/configuration-profile: reviewed-json
+    nats-sinks.projectcuillin.dev/durable-success-boundary: sink-commit-before-ack
+    nats-sinks.projectcuillin.dev/observability-profile: local-snapshot
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: nats-sinks
+    app.kubernetes.io/component: sink-worker
+  ports:
+    - name: health
+      port: 8080
+      targetPort: health

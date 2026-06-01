@@ -1,0 +1,45 @@
+{
+  "service": {
+    "name": "nats-sink-worker",
+    "id": "nats-sink-worker-systemd-example",
+    "tags": [
+      "nats-sinks",
+      "worker",
+      "systemd",
+      "reviewed-config"
+    ],
+    "meta": {
+      "component": "sink-worker",
+      "configuration_profile": "reviewed-json",
+      "deployment_model": "systemd",
+      "durable_success_boundary": "sink-commit-before-ack",
+      "observability_profile": "local-snapshot",
+      "service_role": "jetstream-sink-worker"
+    },
+    "checks": [
+      {
+        "id": "nats-sink-config-valid",
+        "name": "nats-sink configuration validates",
+        "args": [
+          "/opt/nats-sinks/venv/bin/nats-sink",
+          "validate",
+          "/etc/nats-sinks/config.json"
+        ],
+        "interval": "30s",
+        "timeout": "5s"
+      },
+      {
+        "id": "nats-sink-systemd-active",
+        "name": "nats-sink systemd unit active",
+        "args": [
+          "/usr/bin/systemctl",
+          "is-active",
+          "--quiet",
+          "nats-sink.service"
+        ],
+        "interval": "30s",
+        "timeout": "5s"
+      }
+    ]
+  }
+}

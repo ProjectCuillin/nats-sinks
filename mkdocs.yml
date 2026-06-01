@@ -90,8 +90,11 @@ nav:
       - NATS JetStream FIPS Test Service: nats-jetstream-test-container.md
       - Service Deployment: service-deployment.md
       - Kubernetes Deployment: kubernetes.md
+      - Service Registration And Discovery: service-discovery.md
+      - Helm Chart: helm.md
   - Security And Supply Chain:
       - Security: security.md
+      - Secret Store Credential Management: secret-store-credential-management.md
       - Security Rule Review: security-rule-review.md
       - Dependency Management: dependency-management.md
       - Hash-Verified Installs: hash-verified-installs.md

@@ -28,10 +28,17 @@ examples/kubernetes/
   network-policy.yaml
 ```
 
-The examples are not a Helm chart. They are meant to be readable, reviewable
-starting points for platform teams. A future chart remains a separate roadmap
-item because it needs upgrade semantics, values validation, release packaging,
-and compatibility guarantees.
+The examples are not the Helm chart itself. They remain readable, reviewable
+starting points for platform teams. The chart packages the same conservative
+shape for repeatable deployments and adds a values schema, but operators should
+still review rendered manifests before applying them.
+
+For repeatable chart-based packaging, see [Helm Chart](helm.md). For
+Kubernetes Service DNS, Consul-style registration, service mesh sidecars, and
+other approved discovery patterns, see
+[Service Registration And Discovery](service-discovery.md). For Vault,
+Kubernetes secret projection, and related secret-store patterns, see
+[Secret Store Credential Management](secret-store-credential-management.md).
 
 ## Deployment Shape
 
