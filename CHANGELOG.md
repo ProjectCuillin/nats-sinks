@@ -12,6 +12,10 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added Operations deployment-shape guidance for issue #459. The page now
+  lists the CLI command as the local testing/development path and immediately
+  links systemd, container, Kubernetes, Helm, and embedded Python deployment
+  shapes to their detailed documentation.
 - Added service deployment installer guidance and assets for issue #456. The
   service docs now lead with generic, Debian, and Oracle Linux single-command
   GitHub installs pinned to the current latest release, the installer installs
