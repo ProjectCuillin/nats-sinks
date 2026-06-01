@@ -79,7 +79,7 @@ def test_oracle_coherence_dockerfile_uses_oracle_linux_9_slim_fips_only() -> Non
 
 
 def test_oracle_coherence_runtime_pom_pins_ce_runtime_modules() -> None:
-    """The Oracle Linux image should resolve the reviewed Coherence CE modules."""
+    """The Oracle Linux 9 image should resolve the reviewed Coherence CE modules."""
 
     pom = POM_FILE.read_text(encoding="utf-8")
 

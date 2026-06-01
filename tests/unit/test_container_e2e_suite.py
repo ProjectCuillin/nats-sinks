@@ -37,6 +37,7 @@ def test_container_e2e_suite_declares_expected_backends() -> None:
     module = _load_suite_script()
 
     assert [runner.name for runner in module.BACKEND_RUNNERS] == [
+        "Local Admin Console Demo",
         "Five-Minute Local MVP Demo on Debian",
         "Five-Minute Local MVP Demo on Oracle Linux",
         "HTTP Sink NGINX FIPS Endpoint",
@@ -45,6 +46,7 @@ def test_container_e2e_suite_declares_expected_backends() -> None:
         "Oracle Coherence Community Edition",
     ]
     assert [runner.script.name for runner in module.BACKEND_RUNNERS] == [
+        "run-console-demo-container-smoke.py",
         "run-local-mvp-demo-container-e2e.py",
         "run-local-mvp-demo-container-e2e.py",
         "run-http-sink-nginx-e2e.py",
@@ -66,7 +68,7 @@ def test_container_e2e_suite_builds_fixed_commands() -> None:
 
     assert command == [
         sys.executable,
-        str(REPO_ROOT / "scripts" / "run-oracle-nosql-sink-e2e.py"),
+        str(REPO_ROOT / "scripts" / "run-mysql-sink-e2e.py"),
         "--timeout-seconds",
         "300",
         "--preserve-artifacts",
@@ -97,7 +99,7 @@ def test_container_e2e_suite_runs_backend_without_shell(monkeypatch: pytest.Monk
     monkeypatch.setattr(module.subprocess, "run", fake_run)
 
     module.run_backend(
-        module.BACKEND_RUNNERS[5],
+        module.BACKEND_RUNNERS[6],
         timeout_seconds=300.0,
         preserve_artifacts=False,
     )
@@ -137,7 +139,7 @@ def test_container_e2e_suite_passes_extra_args_to_mvp_demo_runner() -> None:
 
     module = _load_suite_script()
     command = module.backend_command(
-        module.BACKEND_RUNNERS[1],
+        module.BACKEND_RUNNERS[2],
         timeout_seconds=300.0,
         preserve_artifacts=False,
     )
@@ -162,3 +164,10 @@ def test_check_sinks_exposes_single_full_container_e2e_gate() -> None:
     assert "NATS_SINKS_RUN_CONTAINER_E2E" not in script.split("pytest \\\n", maxsplit=1)[0]
     assert "NATS_SINKS_RUN_COHERENCE_E2E" in script
     assert "NATS_SINKS_RUN_ORACLE_NOSQL_SINK_E2E" in script
+    assert "NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE:-available" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_IMAGE_REF_FILE" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_ALLOW_PULL:-0" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_FRESH_PULL:-0" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_PRESERVE_PULLED_IMAGES:-0" in script
+    assert "NATS_SINKS_ORACLE_DB_VERSION_MATRIX_REQUIRE_TESTED:-0" in script

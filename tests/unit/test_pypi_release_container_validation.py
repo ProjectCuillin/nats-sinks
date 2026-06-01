@@ -87,6 +87,7 @@ def test_generated_validator_checks_expected_artifact_surfaces() -> None:
 
     assert "pip" in validator
     assert "nats-sink" in validator
+    assert "nats-sink-console" in validator
     assert "nats-sink-metrics" in validator
     assert "nats-sink-observe" in validator
     assert "test-sink" in validator

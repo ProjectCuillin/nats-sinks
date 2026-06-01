@@ -50,8 +50,8 @@ compression:
 ```
 
 The installer documentation shows how to run the sink as a Linux service on
-Debian-family systems and Oracle Linux. Keep writable directories explicit and
-owned by the service user.
+Debian-family systems and Oracle Linux 9. Keep writable directories explicit
+and owned by the service user.
 
 ## Failure Behavior
 

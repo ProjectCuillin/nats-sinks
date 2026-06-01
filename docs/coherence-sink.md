@@ -19,6 +19,78 @@ opens one configured cache or map, derives deterministic keys from approved
 idempotency metadata, writes complete JSON-compatible values, and returns
 success only after the Coherence client operation completes.
 
+## Simple First Setup
+
+Use this path for a local Oracle Coherence Community Edition test cluster or a
+reviewed non-production cache service.
+
+```bash
+python -m pip install "nats-sinks[coherence]"
+```
+
+Save a minimal configuration as `coherence-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "coherence-events-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "coherence",
+    "address": "127.0.0.1:1408",
+    "cache_name": "nats_sinks_events"
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add EVENTS --subjects "events.>" --storage file --retention limits --defaults
+nats-sink validate coherence-demo.json
+nats-sink run coherence-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub events.created '{"event_id":"COHERENCE-DEMO-001","status":"created"}'
+nats pub events.created '{"event_id":"COHERENCE-DEMO-002","status":"created"}'
+```
+
+Verify the configured cache or map with an approved Oracle Coherence client.
+The key strategy should make repeated delivery safe for the same event.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for the
+long-running service model. The quick pattern is to install the Coherence
+extra and place `coherence-demo.json` at `/etc/nats-sinks/config.json`.
+
+### Oracle Linux 9
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[coherence]' sh
+sudo install -o root -g nats-sink -m 0640 coherence-demo.json /etc/nats-sinks/config.json
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[coherence]' sh
+sudo install -o root -g nats-sink -m 0640 coherence-demo.json /etc/nats-sinks/config.json
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two manual messages from the simple
+first setup and verify the configured cache.
+
 ## Status
 
 The connector is built in, available as `sink.type: "coherence"`, and marked

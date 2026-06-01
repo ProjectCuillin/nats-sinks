@@ -19,6 +19,85 @@ Use this mode only when local disk custody is an intentional part of the
 architecture. It changes the durable boundary from "remote destination
 committed" to "encrypted local spool committed".
 
+## Simple First Setup
+
+Use this path for a local disconnected-custody demo. The example explicitly
+allows unencrypted local records for a short-lived developer test. In
+production, configure payload encryption keys through approved secret handling
+before using the spool as an ACK-gated custody boundary.
+
+```bash
+python -m pip install "nats-sinks[crypto]"
+```
+
+Save a minimal configuration as `spool-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "spool-events-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "spool",
+    "directory": ".local/spool/events",
+    "duplicate_policy": "skip_existing",
+    "create_directory": true,
+    "allow_unencrypted": true
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add EVENTS --subjects "events.>" --storage file --retention limits --defaults
+nats-sink validate spool-demo.json
+nats-sink run spool-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub events.created '{"event_id":"SPOOL-DEMO-001","status":"queued"}'
+nats pub events.created '{"event_id":"SPOOL-DEMO-002","status":"queued"}'
+```
+
+Inspect `.local/spool/events` for committed spool records. Replay into a final
+sink is a separate operator-controlled step.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for systemd
+hardening. The quick pattern is to install the crypto extra, place
+`spool-demo.json` at `/etc/nats-sinks/config.json`, and use a service-owned
+spool directory such as `/var/lib/nats-sink/spool`.
+
+### Oracle Linux 9
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[crypto]' sh
+sudo install -o root -g nats-sink -m 0640 spool-demo.json /etc/nats-sinks/config.json
+sudo install -d -o nats-sink -g nats-sink -m 0750 /var/lib/nats-sink/spool
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[crypto]' sh
+sudo install -o root -g nats-sink -m 0640 spool-demo.json /etc/nats-sinks/config.json
+sudo install -d -o nats-sink -g nats-sink -m 0750 /var/lib/nats-sink/spool
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two manual messages from the simple
+first setup and confirm the spool records exist.
+
 ## Delivery Model
 
 ```mermaid

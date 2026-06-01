@@ -7,7 +7,7 @@ set -eu
 # Unified systemd installer for nats-sinks.
 #
 # The script intentionally detects only the Linux families we document and
-# test for service deployment: Debian-family systems and Oracle Linux.  It
+# test for service deployment: Debian-family systems and Oracle Linux 9.  It
 # keeps observability service assets installed but disabled by default, so no
 # external metric sharing happens until an operator reviews and enables the
 # observability policy and the selected Prometheus, OTLP, or NATS monitoring
@@ -52,23 +52,48 @@ fi
 
 OS_ID=${ID:-}
 OS_ID_LIKE=${ID_LIKE:-}
+OS_VERSION_ID=${VERSION_ID:-}
 OS_MATCH=" $OS_ID $OS_ID_LIKE "
 
 PACKAGE_MANAGER=""
+PACKAGE_UPDATE_COMMAND=""
+PACKAGE_INSTALL_COMMAND=""
+PYTHON_COMMAND="python3"
 SERVICE_SHELL=""
 
 case "$OS_MATCH" in
   *" debian "* | *" ubuntu "*)
     PACKAGE_MANAGER="apt"
+    PACKAGE_UPDATE_COMMAND="apt-get update"
+    PACKAGE_INSTALL_COMMAND="apt-get install -y python3 python3-venv python3-pip curl"
     SERVICE_SHELL="/usr/sbin/nologin"
     ;;
   *" ol "* | *" oracle "* | *" oraclelinux "*)
-    PACKAGE_MANAGER="dnf"
+    case "$OS_VERSION_ID" in
+      9 | 9.*)
+        ;;
+      *)
+        echo "Unsupported Oracle Linux 9 release target: VERSION_ID='$OS_VERSION_ID'." >&2
+        echo "Supported family is Oracle Linux 9." >&2
+        exit 2
+        ;;
+    esac
+    if command -v dnf >/dev/null 2>&1; then
+      PACKAGE_MANAGER="dnf"
+      PACKAGE_INSTALL_COMMAND="dnf install -y python3.11 python3.11-pip curl"
+    elif command -v microdnf >/dev/null 2>&1; then
+      PACKAGE_MANAGER="microdnf"
+      PACKAGE_INSTALL_COMMAND="microdnf install -y python3.11 python3.11-pip curl"
+    else
+      echo "Unsupported Oracle Linux 9 package manager: neither dnf nor microdnf is available." >&2
+      exit 2
+    fi
+    PYTHON_COMMAND="python3.11"
     SERVICE_SHELL="/sbin/nologin"
     ;;
   *)
     echo "Unsupported Linux distribution for this installer: ID='$OS_ID' ID_LIKE='$OS_ID_LIKE'." >&2
-    echo "Supported families are Debian and Oracle Linux." >&2
+    echo "Supported families are Debian and Oracle Linux 9." >&2
     exit 2
     ;;
 esac
@@ -101,19 +126,10 @@ install_project_file() {
   rm -f "$temp_file"
 }
 
-case "$PACKAGE_MANAGER" in
-  apt)
-    apt-get update
-    apt-get install -y python3 python3-venv python3-pip curl
-    ;;
-  dnf)
-    dnf install -y python3 python3-pip curl
-    ;;
-  *)
-    echo "Internal installer error: unknown package manager '$PACKAGE_MANAGER'." >&2
-    exit 2
-    ;;
-esac
+if [ -n "$PACKAGE_UPDATE_COMMAND" ]; then
+  $PACKAGE_UPDATE_COMMAND
+fi
+$PACKAGE_INSTALL_COMMAND
 
 if ! id nats-sink >/dev/null 2>&1; then
   useradd --system --home-dir /var/lib/nats-sink --create-home --shell "$SERVICE_SHELL" nats-sink
@@ -122,9 +138,10 @@ fi
 install -d -o nats-sink -g nats-sink /var/lib/nats-sink
 install -d -o nats-sink -g nats-sink /var/lib/node_exporter/textfile_collector
 install -d /etc/nats-sinks
+install -d /etc/systemd/system
 install -d /opt/nats-sinks
 
-python3 -m venv /opt/nats-sinks/venv
+"$PYTHON_COMMAND" -m venv /opt/nats-sinks/venv
 /opt/nats-sinks/venv/bin/python -m pip install --upgrade pip
 /opt/nats-sinks/venv/bin/python -m pip install "$NATS_SINKS_PACKAGE_SPEC"
 
@@ -140,7 +157,12 @@ if [ ! -f /etc/nats-sinks/observability.prometheus.json ]; then
   install_project_file examples/systemd/observability.prometheus.json 0640 root nats-sink /etc/nats-sinks/observability.prometheus.json
 fi
 
+if [ ! -f /etc/nats-sinks/console.json ]; then
+  install_project_file examples/systemd/console.json 0640 root nats-sink /etc/nats-sinks/console.json
+fi
+
 install_project_file examples/systemd/nats-sink.service 0644 root root /etc/systemd/system/nats-sink.service
+install_project_file examples/systemd/nats-sink-console.service 0644 root root /etc/systemd/system/nats-sink-console.service
 install_project_file examples/systemd/nats-sink-prometheus-textfile.service 0644 root root /etc/systemd/system/nats-sink-prometheus-textfile.service
 install_project_file examples/systemd/nats-sink-prometheus-textfile.timer 0644 root root /etc/systemd/system/nats-sink-prometheus-textfile.timer
 install_project_file examples/systemd/nats-sink-prometheus-http.service 0644 root root /etc/systemd/system/nats-sink-prometheus-http.service
@@ -155,6 +177,8 @@ echo "Installed nats-sink service for detected OS ID='$OS_ID'."
 echo "Installed Python package: $NATS_SINKS_PACKAGE_SPEC"
 echo "Installed service assets from ref: $NATS_SINKS_INSTALL_REF"
 echo "Edit /etc/nats-sinks/config.json and /etc/nats-sinks/nats-sink.env, then run: systemctl start nats-sink"
+echo "Local Admin Console service is installed but disabled by default."
+echo "To enable after installing the console extra and creating a local admin: systemctl enable --now nats-sink-console.service"
 echo "Prometheus textfile export is installed but disabled by policy and timer."
 echo "To enable after policy review: systemctl enable --now nats-sink-prometheus-textfile.timer"
 echo "Prometheus HTTP endpoint service is installed but disabled by policy and systemd."

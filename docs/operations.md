@@ -27,15 +27,31 @@ the product into a defence-only platform.
 
 `nats-sinks` can run as:
 
+- a CLI command for local testing and development work,
 - a systemd service,
 - a container,
 - a Kubernetes Deployment,
 - a process managed by another Python application.
 
-Typical command:
+Use the shape that matches the supervision model around the worker:
+
+| Shape | Intended use | Minimal example | More detail |
+| --- | --- | --- | --- |
+| CLI command | Local testing, development, and short-lived manual checks only. The process runs in the foreground and exits with the terminal/session that started it. | `nats-sink run ./config.json` | [Getting Started](getting-started.md), [Configuration](configuration.md), and [CLI Reference](cli.md) |
+| systemd service | Long-running Linux service on Debian-family or Oracle Linux 9 hosts. Use this for host-level supervision, restart policy, service users, and reviewed environment files. | `sudo systemctl enable --now nats-sink.service` | [Running nats-sink As A Service](service-deployment.md) |
+| container | Local smoke tests, containerized deployments, and image-based release validation. Production images should keep the documented hardening posture. | `nats-sink run /etc/nats-sinks/config.json` inside the container | [Local Docker Image And NATS Test Stack](docker.md) and [Production Container Hardening](container-hardening.md) |
+| Kubernetes Deployment | Cluster-managed worker pods with ConfigMaps, Secrets, security contexts, probes, resource limits, and optional observability sidecars. | `nats-sink run /etc/nats-sinks/config.json` in the worker container | [Kubernetes Deployment](kubernetes.md) and [Helm Chart](helm.md) |
+| Python-managed process | Embedded runner inside another Python async application that owns lifecycle, logging, or supervision. | `await runner.run()` | [Python Usage](python-usage.md) |
+
+The CLI form is the fastest way to prove a local configuration, but it is not a
+production service model. For production, prefer a supervisor such as systemd,
+Kubernetes, or an application host that can restart the worker, capture logs,
+inject secrets safely, and stop the process gracefully.
+
+Typical CLI command:
 
 ```bash
-nats-sink run /etc/nats-sinks/config.json
+nats-sink run ./config.json
 ```
 
 Containerized deployments should use the hardened Oracle Linux 9 slim FIPS image
@@ -786,7 +802,7 @@ docker compose -f examples/docker-compose.oracle.json up
 
 ## systemd Services
 
-For Oracle Linux and Debian systemd examples, see
+For Oracle Linux 9 and Debian systemd examples, see
 [Service Deployment](service-deployment.md).
 
 For Kubernetes deployments that need repeatable chart-based packaging, see

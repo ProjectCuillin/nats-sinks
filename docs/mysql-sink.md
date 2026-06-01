@@ -10,6 +10,92 @@ Oracle MySQL transaction committed. If the write or commit fails, the sink
 raises a framework error and the core runner leaves the source message eligible
 for redelivery or DLQ handling according to the configured delivery policy.
 
+## Simple First Setup
+
+Use this path for a local Oracle MySQL database or a short-lived test backend.
+Keep passwords in environment variables and make the database user
+least-privileged for the target table.
+
+```bash
+python -m pip install "nats-sinks[mysql]"
+export ORACLE_MYSQL_PASSWORD='<local-test-password>'
+```
+
+Save a minimal configuration as `mysql-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "ORDERS",
+    "consumer": "mysql-orders-sink",
+    "subject": "orders.*"
+  },
+  "sink": {
+    "type": "mysql",
+    "host": "127.0.0.1",
+    "port": 3306,
+    "database": "nats_sinks",
+    "user": "nats_sinks",
+    "password_env": "ORACLE_MYSQL_PASSWORD",
+    "table": "nats_sink_events",
+    "mode": "upsert",
+    "auto_create": true
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add ORDERS --subjects "orders.*" --storage file --retention limits --defaults
+nats-sink validate mysql-demo.json
+nats-sink run mysql-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub orders.created '{"order_id":"MYSQL-DEMO-001","amount":1}'
+nats pub orders.created '{"order_id":"MYSQL-DEMO-002","amount":2}'
+```
+
+Verify the table with a local Oracle MySQL client. The sink is at-least-once,
+so configure a stable idempotency key and unique constraint for duplicate-safe
+redelivery.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for systemd
+hardening and file ownership. The quick pattern is to install the Oracle MySQL
+extra, place the reviewed configuration at `/etc/nats-sinks/config.json`, and
+store `ORACLE_MYSQL_PASSWORD` in `/etc/nats-sinks/nats-sink.env`.
+
+### Oracle Linux 9
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[mysql]' sh
+sudo install -o root -g nats-sink -m 0640 mysql-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[mysql]' sh
+sudo install -o root -g nats-sink -m 0640 mysql-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two `nats pub` messages from the
+simple first setup and confirm the Oracle MySQL rows.
+
 The public import path is:
 
 ```python

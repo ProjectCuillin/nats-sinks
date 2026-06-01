@@ -8,6 +8,96 @@ least-privilege runtime accounts, idempotent writes, and metadata columns that
 help operators retain operational context such as priority, classification,
 labels, timestamps, subjects, and JetStream sequence numbers.
 
+## Simple First Setup
+
+Use this path for a local or lab Oracle Database target where the test table
+can be created automatically. Keep the password in an environment variable,
+not in the JSON file.
+
+```bash
+python -m pip install "nats-sinks[oracle]"
+export ORACLE_PASSWORD='<local-test-password>'
+```
+
+Save a minimal configuration as `oracle-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "ORDERS",
+    "consumer": "oracle-orders-sink",
+    "subject": "orders.*"
+  },
+  "sink": {
+    "type": "oracle",
+    "dsn": "localhost:1521/FREEPDB1",
+    "user": "app_user",
+    "password_env": "ORACLE_PASSWORD",
+    "table": "NATS_SINK_EVENTS",
+    "mode": "merge",
+    "auto_create": true
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add ORDERS --subjects "orders.*" --storage file --retention limits --defaults
+nats-sink validate oracle-demo.json
+nats-sink run oracle-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub orders.created '{"order_id":"ORACLE-DEMO-001","amount":1}'
+nats pub orders.created '{"order_id":"ORACLE-DEMO-002","amount":2}'
+```
+
+Check the Oracle table with a local SQL client after the sink ACKs the
+messages. Redelivery is possible; use the configured idempotency strategy and
+database constraints so duplicate delivery updates or no-ops instead of
+creating duplicate mission or business records.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for hardening,
+file permissions, observability sidecars, and secret-store integration. The
+quick pattern is to install the Oracle extra, place the reviewed configuration
+at `/etc/nats-sinks/config.json`, store `ORACLE_PASSWORD` in
+`/etc/nats-sinks/nats-sink.env`, and let systemd keep the worker running.
+
+### Oracle Linux 9
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle]' sh
+sudo install -o root -g nats-sink -m 0640 oracle-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+After the service is active, publish the same two `nats pub` messages shown in
+the simple first setup and verify the Oracle rows.
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle]' sh
+sudo install -o root -g nats-sink -m 0640 oracle-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+The Debian service uses the same commit-then-ACK behavior as the CLI run. If
+Oracle Database is unavailable, the service should fail the write and leave the
+message eligible for redelivery or DLQ handling according to configuration.
+
 ## Certification Status
 
 `OracleSink` is part of the first-party production sink surface and is covered
@@ -371,7 +461,15 @@ Those responsibilities remain with Oracle Database security administrators and
 deployment-owned migrations, triggers, promotion processes, or future
 explicitly designed sink mapping support. See
 [Oracle Label Security With Oracle Database](use-cases/defence/oracle-label-security.md)
-for the conceptual blueprint.
+for the conceptual blueprint and
+[Oracle Label Security Integration Test Target](use-cases/defence/oracle-label-security-test-target.md)
+for the optional synthetic target check that future row-label mapping work must
+use before claiming runtime support.
+
+The v0.4.4 row-label mapping decision is conservative: first-party runtime
+row-label binding remains deferred, and the supported pattern is still
+database-owned mapping from persisted metadata into an approved Oracle Label
+Security design.
 
 Example:
 

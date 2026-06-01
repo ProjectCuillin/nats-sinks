@@ -104,7 +104,7 @@ service:
 python scripts/run-docker-local-smoke.py --build-first-party-nats-image
 ```
 
-First builds can be slow while the local Docker backend pulls Oracle Linux and
+First builds can be slow while the local Docker backend pulls Oracle Linux 9 and
 downloads the pinned NATS Server release. Increase the bounded build timeout
 without changing delivery timing:
 
@@ -335,7 +335,7 @@ The `Dockerfile` builds from Oracle's Oracle Linux 9 slim FIPS base image:
 container-registry.oracle.com/os/oraclelinux:9-slim-fips
 ```
 
-During the image build, Python 3.11 and `pip` are installed from Oracle Linux
+During the image build, Python 3.11 and `pip` are installed from Oracle Linux 9
 package repositories. The build then installs `nats-sinks` from the repository
 source tree, removes package-manager caches, creates a fixed non-root runtime
 identity, and exposes these paths as volumes:

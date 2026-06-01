@@ -5,7 +5,7 @@ slim FIPS where the repository owns the Dockerfile. Some local workflows still
 start service images that are owned by upstream projects or external image
 maintainers. Those images are external test dependencies. They are useful for
 developer ergonomics, but they are not proof that every local service in the
-test topology uses the same Oracle Linux FIPS base-image policy.
+test topology uses the same Oracle Linux 9 FIPS base-image policy.
 
 This page records the current inventory and the decision for each retained
 external service image. It is an engineering review aid, not an accreditation
@@ -61,7 +61,7 @@ environments, review each external service image before use:
 - bind service ports only to local interfaces where practical;
 - preserve cleanup-by-default behavior; and
 - do not claim that a retained external image follows the repository's
-  first-party Oracle Linux FIPS base-image policy.
+  first-party Oracle Linux 9 FIPS base-image policy.
 
 If an external image becomes unsuitable for controlled testing, create a
 specific replacement issue with a focused test plan rather than changing the

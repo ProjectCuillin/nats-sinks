@@ -23,7 +23,7 @@ claims.
 | `adb-free-26ai` - Autonomous Database Free 26ai | OCI cloud target | Passed | [Autonomous Database Free 26ai](oracle-database-versions/adb-free-26ai.md) |
 | `oracle-free-26ai` - Oracle Database Free 26ai | Local container path identified; not run by `nats-sinks` yet | Untested | [Oracle Database Free 26ai](oracle-database-versions/oracle-free-26ai.md) |
 | `adb-free-23ai` - Autonomous Database Free 23ai | Not tested | Untested | [Autonomous Database Free 23ai](oracle-database-versions/adb-free-23ai.md) |
-| `oracle-free-23ai` - Oracle Database Free 23ai / 23c-era images | Local container path identified; not run by `nats-sinks` yet | Untested | [Oracle Database Free 23ai / 23c-era images](oracle-database-versions/oracle-free-23ai.md) |
+| `oracle-free-23ai` - Oracle Database Free 23ai / 23c-era images | Local container attempted with explicit Oracle Container Registry image | Failed - `container_setup_failed` | [Oracle Database Free 23ai / 23c-era images](oracle-database-versions/oracle-free-23ai.md) |
 | `oracle-21c-xe` - Oracle Database 21c XE | Local build path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 21c XE](oracle-database-versions/oracle-21c-xe.md) |
 | `adb-free-19c` - Autonomous Database Free 19c | Local Autonomous Database Free container profile identified; not run by `nats-sinks` yet | Untested | [Autonomous Database Free 19c](oracle-database-versions/adb-free-19c.md) |
 | `oracle-19c` - Oracle Database 19c | Local build or operator-provided image path identified; not run by `nats-sinks` yet | Untested | [Oracle Database 19c](oracle-database-versions/oracle-19c.md) |
@@ -55,7 +55,11 @@ The default runner inventory lives in
   single-instance runner.
 
 The runner inventory covers the same matrix IDs listed above. It is an
-execution inventory, not a compatibility claim.
+execution inventory, not a compatibility claim. The `oracle-free-23ai` entry is
+currently pinned to
+`container-registry.oracle.com/database/free:23.26.1.0-lite-amd64` with Docker
+platform `linux/amd64` so local ARM64 Docker hosts can attempt the same
+explicit image through Docker's platform mechanism.
 
 Each inventory entry carries a sanitized blocked reason. This lets maintainers
 produce release evidence for every matrix entry even when a live Oracle
@@ -89,12 +93,30 @@ python scripts/run-oracle-db-version-matrix.py \
   --dry-run
 ```
 
+For release preparation, keep local image references in an ignored file instead
+of editing the tracked matrix:
+
+```bash
+mkdir -p .local/oracle-db-version-matrix
+cp examples/oracle-database-version-matrix/image-refs.example.json \
+  .local/oracle-db-version-matrix/image-refs.json
+$EDITOR .local/oracle-db-version-matrix/image-refs.json
+```
+
+Only use explicit tags or digests that you are licensed and approved to use.
+Oracle Database Free and Autonomous Database Free container images are
+published through Oracle Container Registry, while older SingleInstance
+targets normally require operator-built images from Oracle-provided media or an
+approved internal mirror. The public Oracle `docker-images` SingleInstance
+build scripts can be used as the starting point for those local builds; do not
+commit Oracle installation media, generated images, wallets, private registry
+names, credentials, or generated database files.
+
 Run a live single-instance entry when the image is already present locally:
 
 ```bash
 python scripts/run-oracle-db-version-matrix.py \
-  --include oracle-free-26ai \
-  --image-ref oracle-free-26ai=registry.example.invalid/oracle/database-free:26.1.0
+  --include oracle-free-23ai
 ```
 
 Allow the runner to pull the selected image:
@@ -105,6 +127,31 @@ python scripts/run-oracle-db-version-matrix.py \
   --image-ref oracle-free-26ai=registry.example.invalid/oracle/database-free:26.1.0 \
   --allow-pull
 ```
+
+When `--allow-pull` downloads an image for the current run, the runner removes
+that pulled image after the container has been removed. This keeps local
+workstations from retaining large Oracle Database images between deliberate
+certification runs. Images that were already present before the run are left in
+place. Use `--preserve-pulled-images` when you intentionally want to keep a
+freshly pulled image for debugging or repeated local investigation.
+
+For final local release certification, prefer a fresh pull and cleanup for all
+runnable entries configured in the ignored image-reference file:
+
+```bash
+python scripts/run-oracle-db-version-matrix.py \
+  --include available \
+  --image-ref-file .local/oracle-db-version-matrix/image-refs.json \
+  --fresh-pull \
+  --require-tested
+```
+
+`--include available` selects every single-instance entry that has a concrete
+image reference from the tracked matrix, the ignored image-reference file, or
+the command line. `--fresh-pull` pulls the selected images even if they already
+exist locally, then removes those refreshed images after the short-lived
+containers are removed. `--require-tested` makes the command fail unless every
+selected entry reaches `tested`.
 
 Run disconnected replay as part of the selected version check:
 
@@ -131,6 +178,34 @@ layers, host-specific paths, raw Docker logs, payloads, or private endpoints.
 When an entry is still blocked, the report includes only the public matrix ID,
 container mode, declared source type, support status, and safe blocked reason.
 
+The broader sink check script includes an explicit opt-in matrix gate. It runs
+all available single-instance entries by default when enabled:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 scripts/check-sinks.sh
+```
+
+Use the release-time form when you want the check script to load local image
+references, refresh images, remove them afterward, and fail if any selected
+entry does not complete:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_IMAGE_REF_FILE=.local/oracle-db-version-matrix/image-refs.json \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_FRESH_PULL=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_REQUIRE_TESTED=1 \
+scripts/check-sinks.sh
+```
+
+Use `NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE=all` or another matrix ID when
+you intentionally want a different entry:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE=all \
+scripts/check-sinks.sh
+```
+
 ## What The Live Runner Does
 
 For single-instance Oracle Database entries, the runner:
@@ -155,6 +230,17 @@ compatibility claim for entries that were not actually started and certified.
 The runner refuses implicit or `latest` image tags. Use explicit tags or
 digests so the evidence can be repeated later.
 
+The broader sink gate can use the same pull-fresh cleanup flow:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_ALLOW_PULL=1 \
+scripts/check-sinks.sh
+```
+
+Set `NATS_SINKS_ORACLE_DB_VERSION_MATRIX_PRESERVE_PULLED_IMAGES=1` only when
+you deliberately want the matrix image to remain cached locally.
+
 ## Status Values
 
 Matrix evidence uses these status values:
@@ -169,6 +255,7 @@ Matrix evidence uses these status values:
 | `image_not_present` | The image is absent locally and `--allow-pull` was not selected. |
 | `image_pull_failed` | Docker could not pull the selected image. |
 | `container_start_failed` | Docker did not start the selected container. |
+| `container_setup_failed` | The container started but reported a database setup failure before readiness. |
 | `readiness_timeout` | The container did not report readiness before the bounded timeout. |
 | `runtime_user_bootstrap_failed` | The runner could not create the generated least-privilege test user. |
 

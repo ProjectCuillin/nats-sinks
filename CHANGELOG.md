@@ -16,6 +16,88 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   Demo. The new `scripts/run-local-mvp-demo-container-e2e.py` runner validates
   the documented helper inside Debian and Oracle Linux containers and is
   included in the opt-in full container e2e suite.
+- Added the Oracle Label Security integration test target path for issue
+  #430. The new opt-in helper validates sanitized local target configuration,
+  can run a synthetic write/read/delete probe against a prepared OLS target,
+  documents the database-admin boundary, and wires the disabled-by-default
+  release-validation gate without making ordinary tests depend on Oracle Label
+  Security.
+- Added release-time Oracle Database version matrix certification controls for
+  issue #469. Maintainers can now load ignored local image-reference files,
+  select all runnable configured Oracle Database versions with `--include
+  available`, force fresh image pulls for final release validation, require all
+  selected entries to reach `tested`, and remove refreshed images after the run
+  unless explicitly preserved for debugging.
+- Packaged the optional Local Admin Console static browser assets for issue
+  #467. Production installs of `nats-sinks[console]` can now serve the React
+  console from the local API without requiring Node.js on the target host,
+  while `static_assets_path` remains available for local frontend development
+  and deliberately reviewed custom bundles.
+- Added dynamic synthetic Local Admin Console demo data for issue #465. The
+  demo image now starts a local metrics generator inside the container, the
+  console flow graph maps safe aggregate metric signals to visible node
+  statuses, the frontend refreshes the active page periodically, and the demo
+  smoke helper verifies changing metrics while preserving loopback-only
+  exposure, synthetic data, and secret-sentinel redaction.
+- Added the optional Local Admin Console demo container and runbook for issue
+  #441. The new fixture-backed Oracle Linux 9 slim FIPS demo image serves the
+  bundled React console from the same local origin as the API, creates a
+  disposable local Security/Admin account, uses synthetic config and metrics
+  fixtures, and is validated by a loopback-only smoke helper that checks
+  health, login, status, config, metrics, graph, sink, alert, report, audit,
+  static frontend, cleanup, and sentinel secret redaction behavior.
+- Added the optional Local Admin Console phase-1 pages and reports for issue
+  #440. The React/TypeScript/Blueprint console now has operational pages for
+  overview, flow graph, sink inventory, metrics, active config, alerts, DLQ,
+  observability policy, classification, reports, audit, admin, and help, plus
+  Operator/Admin local alert actions, redacted report endpoints with
+  classification metadata, audit evidence for report and alert actions, and
+  expanded Playwright browser coverage for the user-facing flows.
+- Added the optional Local Admin Console React/TypeScript/Blueprint frontend
+  scaffold for issue #439. The isolated `web/console` workspace now includes a
+  local-first dark app shell, persistent classification banners, login flow,
+  phase-1 navigation placeholders, a same-origin API client, and Playwright
+  browser tests that verify banners, navigation, unauthorized state handling,
+  and sentinel secret non-rendering without requiring Node.js for ordinary
+  Python checks.
+- Added the optional Local Admin Console safe data adapters for issue #438.
+  Authenticated read-only endpoints now expose redacted active configuration,
+  validated current metrics, bounded metric history, a logical flow graph, sink
+  inventory, local alert derivation, DLQ summary, observability policy summary,
+  and an operational snapshot report without connecting to NATS or destination
+  sinks.
+- Added Operations deployment-shape guidance for issue #459. The page now
+  lists the CLI command as the local testing/development path and immediately
+  links systemd, container, Kubernetes, Helm, and embedded Python deployment
+  shapes to their detailed documentation.
+- Added service deployment installer guidance and assets for issue #456. The
+  service docs now lead with generic, Debian, and Oracle Linux single-command
+  GitHub installs pinned to the current latest release, the installer installs
+  disabled Local Admin Console service/config assets, and release guidance now
+  reminds maintainers to update the pinned install commands for each release.
+- Added the optional Local Admin Console authentication foundation for issue
+  #436. The `console` extra now carries Argon2id password hashing, the
+  `nats-sink-console user create-admin` command creates the first local
+  Security/Admin account, and the local API supports HttpOnly sessions, CSRF
+  checks, role-gated user and audit endpoints, session lock/unlock, password
+  changes, throttled failed login handling, and a SQLite-backed audit trail.
+- Added the initial optional Local Admin Console backend skeleton for issue
+  #437. The new `nats-sink-console` command validates console configuration
+  and can serve deterministic read-only local API endpoints for health,
+  bootstrap, classification banner metadata, and safe public console config.
+- Added the Oracle Database Free 23ai local version-matrix target for issue
+  #446. The `oracle-free-23ai` inventory now pins the explicit Oracle Container
+  Registry image tag and Docker platform, the opt-in sink check gate runs that
+  matrix entry by default, and the documentation records the current sanitized
+  local `container_setup_failed` result.
+- Added the local admin console research and design note for issue #435. The
+  new documentation defines the optional, local-first, read-only phase-1
+  console scope, security model, API/UI boundaries, test strategy, demo
+  container expectations, and the follow-up UI implementation backlog.
+- Added simple first setup and simple service setup documentation for issue
+  #433 across every sink page, including CLI-based demo configuration, two
+  manual publish commands, and Oracle Linux and Debian systemd service
+  patterns.
 - Added offline rendered service-discovery configuration validation for issue
   #341. The new `nats-sink validate-rendered-config` command validates the
   normal runtime JSON plus an optional public-safe review metadata sidecar
@@ -39,6 +121,27 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Documented the v0.4.4 Oracle Label Security row-label mapping decision for
+  issue #398. First-party runtime row-label binding remains deferred until a
+  prepared OLS target has passed the synthetic gated probe, while
+  documentation-only and database-owned mapping patterns remain the supported
+  approach.
+- Clarified Oracle Linux 9 service-deployment support in documentation and
+  installer validation. The systemd installer now fails early on unsupported
+  Oracle Linux major versions, while documenting that slim-container validation
+  covers the minimal Oracle Linux 9 path and full Oracle Linux 9 VMs should use
+  the same `dnf`, systemd, and Python 3.11 flow.
+- Fixed bug #470 by making Oracle Database version matrix image cleanup
+  best-effort as documented, so Docker cleanup timeouts no longer mask the
+  underlying sanitized matrix result during release validation.
+- Changed the Oracle Database version matrix runner for issue #453 so images
+  pulled during a local certification run are removed by default after the
+  short-lived container is cleaned up. Images that were already present remain
+  untouched, and maintainers can opt out with `--preserve-pulled-images` when
+  local debugging needs a retained image.
+- Fixed bug #447 by making the Oracle Database version matrix runner detect
+  allowlisted container setup-failure output before waiting for the full
+  readiness timeout, while keeping sanitized evidence and cleanup behavior.
 - Tightened the Oracle Database version matrix follow-up for issue #424 so
   blocked local certification entries now emit entry-specific sanitized reasons
   and Autonomous Database Free container entries no longer look like ordinary
@@ -158,6 +261,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Fixed
 
+- Fixed bug #449 so the Oracle Database version matrix tests no longer trip
+  Ruff `PLW0108` during the standard local check script.
+- Fixed bug #450 so the Oracle Database version matrix include-all unit test
+  remains deterministic on hosts that already have configured database images
+  available locally.
 - Fixed Python quality-hunt bugs #401 through #415 by tightening static sink
   URL port validation, case-normalizing Foundry and Gotham allowed hosts,
   de-duplicating case-varied NATS standard headers, requiring advisory subject

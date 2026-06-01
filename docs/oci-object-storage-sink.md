@@ -20,6 +20,82 @@ duplicate verification has completed. The core runner ACKs after
 The design record is captured in
 [ADR 0006: First-Party OCI Object Storage Sink](adr/0006-first-party-oci-object-storage-sink.md).
 
+## Simple First Setup
+
+Use this path with a reviewed OCI compartment, namespace, bucket, region, and
+least-privilege identity. Do not put OCI private keys, passphrases, or profile
+contents in JSON configuration.
+
+```bash
+python -m pip install "nats-sinks[oci]"
+```
+
+Save a minimal configuration as `oci-object-storage-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "oci-object-storage-events-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "oci_object_storage",
+    "namespace": "example_namespace",
+    "bucket": "nats-sinks-events",
+    "region": "eu-amsterdam-1",
+    "prefix": "demo/events"
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add EVENTS --subjects "events.>" --storage file --retention limits --defaults
+nats-sink validate oci-object-storage-demo.json
+nats-sink run oci-object-storage-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub events.created '{"event_id":"OCI-OBJECT-DEMO-001","status":"created"}'
+nats pub events.created '{"event_id":"OCI-OBJECT-DEMO-002","status":"created"}'
+```
+
+Verify the two objects under the configured prefix with approved OCI tooling.
+Use temporary prefixes for demos and delete them after review.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for systemd
+hardening. The quick pattern is to install the OCI extra, place the reviewed
+configuration at `/etc/nats-sinks/config.json`, and provide OCI identity
+material through approved platform files or `/etc/nats-sinks/nats-sink.env`.
+
+### Oracle Linux 9
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[oci]' sh
+sudo install -o root -g nats-sink -m 0640 oci-object-storage-demo.json /etc/nats-sinks/config.json
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[oci]' sh
+sudo install -o root -g nats-sink -m 0640 oci-object-storage-demo.json /etc/nats-sinks/config.json
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two manual messages from the simple
+first setup and verify the object keys in OCI Object Storage.
+
 ## Install
 
 The base package does not install the OCI SDK. Install the optional extra when

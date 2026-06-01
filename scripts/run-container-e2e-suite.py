@@ -38,6 +38,10 @@ class BackendRunner:
 
 BACKEND_RUNNERS: tuple[BackendRunner, ...] = (
     BackendRunner(
+        name="Local Admin Console Demo",
+        script=REPO_ROOT / "scripts" / "run-console-demo-container-smoke.py",
+    ),
+    BackendRunner(
         name="Five-Minute Local MVP Demo on Debian",
         script=REPO_ROOT / "scripts" / "run-local-mvp-demo-container-e2e.py",
         extra_args=("--target", "debian"),

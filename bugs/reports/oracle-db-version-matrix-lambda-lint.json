@@ -1,0 +1,26 @@
+{
+  "id": "oracle-db-version-matrix-lambda-lint",
+  "title": "[Bug]: Oracle Database version matrix test trips Ruff PLW0108",
+  "area": "Testing",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.4",
+  "labels": ["testing", "oracle", "release"],
+  "summary": "The full local check script fails during Ruff validation because one Oracle Database version matrix unit test patches cleanup behavior with an unnecessary lambda.",
+  "observed": "Ruff reports PLW0108 for the cleanup_container monkeypatch in the Oracle Database version matrix tests, which prevents the standard local check script from completing.",
+  "expected": "The Oracle Database version matrix tests should satisfy Ruff without changing the test behavior or the local certification result handling.",
+  "reproduction": "Run the standard local check script and observe the Ruff PLW0108 finding in the Oracle Database version matrix unit tests.",
+  "failing_test": "Use the existing standard local check script as the regression gate; it currently fails before the fix because Ruff blocks on PLW0108.",
+  "impact": "This is a low-severity test-quality issue. It does not affect JetStream ACK ordering, sink writes, Oracle Database behavior, idempotency, DLQ handling, or runtime delivery semantics.",
+  "delivery_semantics": "No delivery semantics are changed. Commit-before-ACK behavior remains untouched.",
+  "security": "The fix must not add service locators, credentials, wallet material, table names, payload bodies, or private environment details to test output.",
+  "acceptance": [
+    "The Oracle Database version matrix unit test no longer trips Ruff PLW0108.",
+    "The existing test assertion about cleanup behavior remains intact.",
+    "The focused Oracle Database version matrix tests still pass.",
+    "The standard local check script progresses past Ruff validation."
+  ],
+  "tests": "Run Ruff, the focused Oracle Database version matrix tests, and the standard local check script.",
+  "documentation": "Add a changelog note because this unblocks release validation.",
+  "closeout": "Close only after the release containing the fix is published. Include the release tag, regression evidence, verification evidence, and remaining limitations if any."
+}

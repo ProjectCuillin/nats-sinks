@@ -33,6 +33,85 @@ been written to a temporary file, flushed, optionally fsynced, and atomically
 placed at its deterministic final path. The core runtime acknowledges
 JetStream messages only after `FileSink.write_batch(...)` returns success.
 
+## Simple First Setup
+
+Use this path when you want to test `nats-sinks` without a database or cloud
+service.
+
+```bash
+python -m pip install nats-sinks
+```
+
+Save a minimal configuration as `file-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "file-events-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "file",
+    "directory": ".local/file-sink/events",
+    "filename_strategy": "stream_sequence",
+    "create_directory": true
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add EVENTS --subjects "events.>" --storage file --retention limits --defaults
+nats-sink validate file-demo.json
+nats-sink run file-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub events.created '{"event_id":"FILE-DEMO-001","status":"created"}'
+nats pub events.created '{"event_id":"FILE-DEMO-002","status":"created"}'
+```
+
+The sink writes two JSON files under `.local/file-sink/events` after durable
+filesystem placement.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for hardening,
+least-privilege ownership, and observability sidecars. The quick pattern is to
+install the base package and place `file-demo.json` at
+`/etc/nats-sinks/config.json`.
+
+### Oracle Linux 9
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh
+sudo install -o root -g nats-sink -m 0640 file-demo.json /etc/nats-sinks/config.json
+sudo install -d -o nats-sink -g nats-sink -m 0750 /var/lib/nats-sink/file-events
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+Use a service-owned output directory such as `/var/lib/nats-sink/file-events`
+in production-style service configuration.
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh
+sudo install -o root -g nats-sink -m 0640 file-demo.json /etc/nats-sinks/config.json
+sudo install -d -o nats-sink -g nats-sink -m 0750 /var/lib/nats-sink/file-events
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two manual messages from the simple
+first setup and inspect the service-owned output directory.
+
 ## Processing Model
 
 ```mermaid
@@ -488,7 +567,7 @@ file has been placed according to the configured durability settings.
 Gzip is implemented with Python's standard-library `gzip` module. The file sink
 does not call an operating-system `gzip` command, does not require a gzip binary
 to be installed on the host, and does not invoke a shell for compression. This
-keeps behavior portable across Oracle Linux, Debian, macOS, containers, and CI.
+keeps behavior portable across Oracle Linux 9, Debian, macOS, containers, and CI.
 
 Compression is useful for JSON, text, logs, and repeated structured messages.
 It may provide little benefit for encrypted or already-compressed payloads and

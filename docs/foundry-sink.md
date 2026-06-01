@@ -11,6 +11,86 @@ tests and sink certification tests, but production use requires validation
 against an approved Foundry environment, approved credentials, and the exact
 customer Foundry ingestion surface.
 
+## Simple First Setup
+
+Use this path only with an approved non-production Foundry stream push endpoint
+or a local contract-test target. Keep token values in environment variables, not
+in JSON configuration, documentation, issue comments, or shell history.
+
+```bash
+python -m pip install nats-sinks
+export FOUNDRY_TOKEN='<non-production-foundry-token>'
+```
+
+Save a minimal configuration as `foundry-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "foundry-events-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "foundry",
+    "stream_push_url": "https://foundry.example.invalid/api/push/streams/example",
+    "bearer_token_env": "FOUNDRY_TOKEN",
+    "endpoint_allowed_hosts": ["foundry.example.invalid"]
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add EVENTS --subjects "events.>" --storage file --retention limits --defaults
+nats-sink validate foundry-demo.json
+nats-sink run foundry-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub events.created '{"event_id":"FOUNDRY-DEMO-001","status":"created"}'
+nats pub events.created '{"event_id":"FOUNDRY-DEMO-002","status":"created"}'
+```
+
+Verify the two accepted stream records in the approved non-production Foundry
+target or local contract-test receiver.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for systemd
+hardening. The quick pattern is to install the base package, place
+`foundry-demo.json` at `/etc/nats-sinks/config.json`, and store
+`FOUNDRY_TOKEN` in `/etc/nats-sinks/nats-sink.env`.
+
+### Oracle Linux 9
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh
+sudo install -o root -g nats-sink -m 0640 foundry-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks' sh
+sudo install -o root -g nats-sink -m 0640 foundry-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two manual messages from the simple
+first setup and verify them in the non-production Foundry target.
+
 ## Research Decision
 
 Issue #150 evaluated the public Foundry documentation and selected Streams

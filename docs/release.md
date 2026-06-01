@@ -29,6 +29,13 @@ When a release is prepared, move those entries into the versioned section for
 the new tag and confirm that the README, docs site, examples, package metadata,
 and CLI behavior describe the same release.
 
+Service deployment documentation contains concrete single-command installer
+examples for the latest supported release. During release preparation, update
+the pinned `NATS_SINKS_INSTALL_REF` tag and `NATS_SINKS_PACKAGE_SPEC` version in
+[Running nats-sink As A Service](service-deployment.md) and any linked
+observability deployment pages so they reference the release being published,
+not an older tag or a placeholder.
+
 GitHub Issues are the live backlog. The changelog is not a planning backlog; it
 is the record of shipped or staged user-visible behavior. Before preparing a
 release, review the issues labeled for the release and confirm each feature
@@ -232,11 +239,20 @@ relying on the stored GitHub CLI login.
 - Confirm `NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh` when Docker
   and the optional Oracle NoSQL Database and Oracle Coherence clients are
   available locally; otherwise document the skip in `docs/test-report.md`.
-- Confirm whether
-  `python scripts/run-oracle-db-version-matrix.py --list` and at least one
-  selected Oracle Database version dry-run or live matrix step should be
-  captured for this release; document any live matrix skips in
-  `docs/test-report.md`.
+- Confirm `python scripts/run-oracle-db-version-matrix.py --list`.
+- When approved Oracle Database container images or OCI-backed targets are
+  available locally, run the release-time Oracle Database version matrix across
+  all configured runnable entries:
+  `NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1
+  NATS_SINKS_ORACLE_DB_VERSION_MATRIX_IMAGE_REF_FILE=.local/oracle-db-version-matrix/image-refs.json
+  NATS_SINKS_ORACLE_DB_VERSION_MATRIX_FRESH_PULL=1
+  NATS_SINKS_ORACLE_DB_VERSION_MATRIX_REQUIRE_TESTED=1 scripts/check-sinks.sh`.
+  This intentionally pulls selected images fresh for the release pass and
+  removes them afterward unless `NATS_SINKS_ORACLE_DB_VERSION_MATRIX_PRESERVE_PULLED_IMAGES=1`
+  is set for debugging.
+- Document any Oracle Database version matrix skips, blocked entries, or image
+  prerequisites in `docs/test-report.md`; do not claim support evidence for a
+  version that did not reach `tested`.
 - Confirm `pytest`.
 - Confirm `bandit -q -r src`.
 - Confirm `python scripts/update-dependency-manifests.py --check`.

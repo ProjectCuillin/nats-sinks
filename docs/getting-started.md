@@ -24,7 +24,7 @@ behavior is the same: write durably first, then ACK.
 
 The fastest disposable demo uses Docker. It starts a temporary NATS JetStream
 container and a `nats-sink` container that writes local file-sink output. It is
-documented for Debian, Ubuntu, and Oracle Linux developer machines with Docker,
+documented for Debian, Ubuntu, and Oracle Linux 9 developer machines with Docker,
 Git, and Python `>=3.11` already installed.
 
 For a one-command local demo:

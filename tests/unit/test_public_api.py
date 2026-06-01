@@ -656,6 +656,7 @@ DOCUMENTED_IMPORT_CONTRACT: dict[str, tuple[str, ...]] = {
 
 STABLE_CONSOLE_SCRIPTS: dict[str, str] = {
     "nats-sink": "nats_sinks.cli.main:app",
+    "nats-sink-console": "nats_sinks.console.cli:app",
     "nats-sink-metrics": "nats_sinks.cli.metrics:app",
     "nats-sink-observe": "nats_sinks.cli.observability:app",
 }

@@ -50,6 +50,122 @@ Unit tests cover:
 - no ACK on sink failure,
 - no payload logging by default.
 
+## Local Admin Console UI Tests
+
+The optional Local Admin Console introduces frontend behavior in addition to
+the existing Python runtime checks. Ordinary Python unit tests must remain
+deterministic, offline, and independent of Node.js. UI/browser tests should
+therefore live with the frontend scaffold and run through an explicit frontend
+test command rather than becoming an implicit dependency of every Python test.
+
+The project standard for browser-level UI coverage is Playwright once the
+React/TypeScript/Blueprint scaffold exists. The browser tests should start a
+local fixture-backed console API with a temporary SQLite database, create or
+seed a local Security/Admin user, open the bundled app, and verify what an
+operator can actually see and do.
+
+Required browser-level coverage for phase 1:
+
+- login and logout with local credentials,
+- fixed top and bottom classification banners on login and authenticated
+  pages,
+- navigation through Overview, Flows, Sinks, Metrics, Active Config, Alerts,
+  DLQ, Observability Policy, Audit Log, Admin, Reports, and Help,
+- role-specific access for Viewer, Operator, and Security/Admin,
+- redacted active config rendering,
+- stale, unavailable, and healthy data states,
+- graph canvas presence and non-empty node/edge rendering once graph APIs
+  exist,
+- alert acknowledgement and audit evidence once alert APIs exist,
+- report export views with classification labels,
+- keyboard focus on navigation and dialogs,
+- no raw payloads or sentinel strings such as `SECRET_SENTINEL_PASSWORD`,
+  `SECRET_SENTINEL_TOKEN`, `SECRET_SENTINEL_PRIVATE_KEY`,
+  `SECRET_SENTINEL_PAYLOAD`, or `SECRET_SENTINEL_DSN` in the rendered DOM.
+
+Component tests may use the React testing stack selected by the frontend
+implementation, but Playwright is the release-evidence layer for browser
+behavior. Accessibility checks should cover visible focus, keyboard operation,
+table headings, status text that does not rely only on color, and sufficient
+contrast in the Blueprint dark theme.
+
+## Local Admin Console Demo Container Validation
+
+The optional Local Admin Console also has a local container smoke helper for
+manual and release-prep evaluation:
+
+```bash
+python scripts/run-console-demo-container-smoke.py
+```
+
+The helper builds the frontend bundle, builds a disposable Oracle Linux 9 slim
+FIPS based demo image, publishes the demo only on the host loopback address,
+creates a local demo Security/Admin user, starts a synthetic metrics backend
+inside the container, verifies the API and static frontend entry point, checks
+reports and audit evidence, asserts sentinel secret redaction, proves that
+the synthetic metrics are changing, and removes the container and image by
+default.
+
+To keep the container running for manual browser inspection:
+
+```bash
+python scripts/run-console-demo-container-smoke.py --keep-running
+```
+
+Open the printed `http://127.0.0.1:<port>` URL and sign in with the disposable
+local credentials documented in the console runbook. The active console page
+auto-refreshes while the container runs, so the synthetic counters, metrics
+history, graph statuses, and local alerts continue to move during manual
+review.
+
+This demo uses a synthetic backend local to the container and does not contact
+live NATS, Oracle Database, Oracle MySQL Database, Oracle NoSQL Database,
+Oracle Coherence Community Edition, HTTP endpoints, object stores, or any sink
+destination. It is included in the explicit container-backed e2e suite:
+
+```bash
+NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh
+```
+
+Keep this gate off in default unit tests and CI unless Docker image builds and
+local browser/frontend tooling are available.
+
+The installed Python package also carries the production console static
+bundle. Unit tests cover the packaged-asset fallback and package builds should
+verify that `nats_sinks/console/static/index.html` is present in the wheel.
+This keeps production service installs independent of a local Node.js build
+while preserving the explicit `static_assets_path` override for development
+and reviewed custom bundles.
+
+## Service Installer Container Validation
+
+The service installer has a separate opt-in container validation helper because
+it pulls operating-system images, installs distro packages, and exercises
+system-level installation paths. Run it when service-deployment documentation,
+systemd unit files, console service wiring, or installer behavior changes:
+
+```bash
+python scripts/run-systemd-install-container-e2e.py --distro all
+```
+
+The helper validates both `debian:bookworm-slim` and Oracle Linux 9 slim by
+running `scripts/install-systemd.sh`, installing the local package with the
+`console` extra, checking `nats-sink` and `nats-sink-console`, verifying
+installed configuration and service files, and creating the first local
+Security/Admin console user. It uses a fake `systemctl` inside the containers
+because ordinary Docker containers do not boot systemd; host service startup
+still needs normal operator validation on a real systemd host.
+
+The same validation can be included in the larger sink check through an
+explicit local gate:
+
+```bash
+NATS_SINKS_RUN_SYSTEMD_INSTALL_CONTAINER_E2E=1 scripts/check-sinks.sh
+```
+
+Keep this gate off in default unit tests and CI unless the environment is
+prepared for Docker image pulls and package-manager network access.
+
 ## Routing And Fan-Out Certification
 
 Routing and fan-out tests remain deterministic and local. They do not connect
@@ -574,15 +690,85 @@ python scripts/run-oracle-db-version-matrix.py \
 The live runner starts a single selected Oracle Database container, waits for
 readiness, runs the existing Oracle sink integration certification, optionally
 includes disconnected replay, writes sanitized evidence under `.local/`, and
-removes the container by default. See
-[Oracle Database Version Matrix](oracle-database-version-matrix.md) for the
-inventory, status model, prerequisites, exclusions, and evidence format.
+removes the container by default. `scripts/check-sinks.sh` also includes an
+explicit opt-in gate:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 scripts/check-sinks.sh
+```
+
+That gate selects `available` by default, meaning every single-instance matrix
+entry with a concrete image reference from the tracked matrix, an ignored local
+image-reference file, or a command-line override. Set
+`NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE` to another selector or matrix ID
+when a release validation pass intentionally targets a different entry. Use the
+release-time form to refresh all selected images and remove them afterward:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_IMAGE_REF_FILE=.local/oracle-db-version-matrix/image-refs.json \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_FRESH_PULL=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_REQUIRE_TESTED=1 \
+scripts/check-sinks.sh
+```
+
+The image-reference file is ignored through `.local/` and should contain only
+approved explicit image tags or digests. Use
+`examples/oracle-database-version-matrix/image-refs.example.json` as the local
+template. See [Oracle Database Version Matrix](oracle-database-version-matrix.md)
+for the inventory, status model, prerequisites, exclusions, image cleanup, and
+evidence format.
 
 If no suitable Oracle Database image is available locally, run
 `python scripts/run-oracle-db-version-matrix.py --include all` to produce a
 blocked-results report. The report records each matrix entry, its container
 mode, and the public reason it remains untested without starting Docker or
 embedding local registry details.
+
+## Oracle Label Security Target Check
+
+Oracle Label Security integration evidence is deliberately separate from the
+normal Oracle sink integration suite. It requires a prepared Oracle Database
+target whose Oracle Label Security policy, synthetic table, labels,
+authorizations, and least-privileged runtime user are owned by a database
+security administrator.
+
+With no gate, the helper skips successfully:
+
+```bash
+python scripts/run-oracle-label-security-target-check.py
+```
+
+Validate a local configuration without connecting to Oracle Database:
+
+```bash
+NATS_SINKS_OLS_INTEGRATION=1 \
+NATS_SINKS_OLS_DSN="<configured-oracle-service-name>" \
+NATS_SINKS_OLS_USER="<least-privileged-runtime-user>" \
+NATS_SINKS_OLS_PASSWORD_ENV=ORACLE_PASSWORD \
+ORACLE_PASSWORD="<runtime-password-from-secret-store>" \
+python scripts/run-oracle-label-security-target-check.py --dry-run
+```
+
+Run the live synthetic write/read/delete probe only against an approved
+prepared target:
+
+```bash
+python scripts/run-oracle-label-security-target-check.py --allow-write-probe
+```
+
+`scripts/check-sinks.sh` keeps the check disabled unless explicitly requested:
+
+```bash
+NATS_SINKS_RUN_ORACLE_LABEL_SECURITY_TARGET=1 scripts/check-sinks.sh
+```
+
+That gate runs the dry-run by default. Set
+`NATS_SINKS_ORACLE_LABEL_SECURITY_WRITE_PROBE=1` only when the target can
+safely accept and remove one synthetic row. See
+[Oracle Label Security Integration Test Target](use-cases/defence/oracle-label-security-test-target.md)
+for the target responsibilities, environment variables, evidence rules, and
+relationship to row-label mapping work.
 
 ## Rendered Service-Discovery Configuration Validation
 

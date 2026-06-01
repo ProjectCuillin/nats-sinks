@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Johan Louwers <louwersj@gmail.com>
-"""Validate the public PyPI artifact in a short-lived Oracle Linux FIPS container.
+"""Validate the public PyPI artifact in a short-lived Oracle Linux 9 FIPS container.
 
 This script is a local post-release QA guard. It intentionally installs
 `nats-sinks` from PyPI inside a clean container instead of importing the local
@@ -169,7 +169,7 @@ def emit(message: str, *, stderr: bool = False) -> None:
 
 
 def render_dockerfile() -> str:
-    """Render the temporary Oracle Linux validation image Dockerfile."""
+    """Render the temporary Oracle Linux 9 validation image Dockerfile."""
 
     return f"""# SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Johan Louwers <louwersj@gmail.com>
@@ -406,6 +406,8 @@ def main():
             "nats-sink file sink smoke",
             [str(VENV_DIR / "bin" / "nats-sink"), "test-sink", str(CONFIG_FILE)],
         ),
+        ("nats-sink-console version", [str(VENV_DIR / "bin" / "nats-sink-console"), "--version"]),
+        ("nats-sink-console help", [str(VENV_DIR / "bin" / "nats-sink-console"), "--help"]),
         ("nats-sink-metrics version", [str(VENV_DIR / "bin" / "nats-sink-metrics"), "--version"]),
         ("nats-sink-metrics help", [str(VENV_DIR / "bin" / "nats-sink-metrics"), "--help"]),
         (

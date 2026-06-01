@@ -29,6 +29,7 @@ DEFAULT_EVIDENCE_FILE = (
     REPO_ROOT / ".local" / "oracle-db-version-matrix" / "oracle-db-version-matrix-report.json"
 )
 MATRIX_SCHEMA = "nats_sinks.oracle_db_version_matrix.v1"
+IMAGE_REFS_SCHEMA = "nats_sinks.oracle_db_version_matrix.image_refs.v1"
 DEFAULT_TIMEOUT_SECONDS = 900.0
 MIN_TIMEOUT_SECONDS = 60.0
 MAX_TIMEOUT_SECONDS = 3600.0
@@ -44,12 +45,27 @@ MATRIX_BOOTSTRAP_DSN_ENV_NAME = "_".join(("NATS", "SINKS", "MATRIX", "BOOTSTRAP"
 MATRIX_RUNTIME_USER_ENV_NAME = "_".join(("NATS", "SINKS", "MATRIX", "RUNTIME", "USER"))
 IMAGE_ALLOWED_CHARS = set(string.ascii_letters + string.digits + "._-:/@")
 READINESS_POLL_SECONDS = 5.0
+READINESS_READY = "ready"
+READINESS_PENDING = "pending"
+READINESS_TIMEOUT = "timeout"
+READINESS_SETUP_FAILED = "setup_failed"
+CONTAINER_SETUP_FAILURE_PATTERNS = ("DATABASE SETUP WAS NOT SUCCESSFUL",)
 MAX_STRING_LIST_ITEMS = 16
 TCP_PORT_MAX = 65535
 MAX_MATRIX_ENTRIES = 64
 MAX_IMAGE_REF_LENGTH = 240
 MIN_PASSWORD_LENGTH = 16
 MAX_PASSWORD_LENGTH = 64
+MATRIX_SELECTOR_ALL = "all"
+MATRIX_SELECTOR_AVAILABLE = "available"
+MATRIX_SELECTOR_CONFIGURED = "configured"
+MATRIX_SELECTOR_RUNNABLE = "runnable"
+MATRIX_SELECTORS = {
+    MATRIX_SELECTOR_ALL,
+    MATRIX_SELECTOR_AVAILABLE,
+    MATRIX_SELECTOR_CONFIGURED,
+    MATRIX_SELECTOR_RUNNABLE,
+}
 BOOTSTRAP_RUNTIME_USER_SCRIPT = """
 import os
 import re
@@ -90,6 +106,7 @@ class MatrixEntry:
     support_status: str
     container_mode: str
     image_ref: str | None
+    image_platform: str | None
     image_ref_hint: str | None
     service_name: str | None
     container_port: int
@@ -104,9 +121,12 @@ class MatrixRunOptions:
 
     timeout_seconds: float
     preserve_containers: bool
+    preserve_pulled_images: bool
     allow_pull: bool
-    dry_run: bool
-    with_disconnected_replay: bool
+    fresh_pull: bool = False
+    dry_run: bool = False
+    with_disconnected_replay: bool = False
+    require_tested: bool = False
 
 
 def _expect_string(value: object, *, field: str, entry_id: str | None = None) -> str:
@@ -161,6 +181,9 @@ def _entry_from_mapping(raw: Mapping[str, object]) -> MatrixEntry:
             raw.get("container_mode"), field="container_mode", entry_id=entry_id
         ),
         image_ref=image_ref,
+        image_platform=_optional_string(
+            raw.get("image_platform"), field="image_platform", entry_id=entry_id
+        ),
         image_ref_hint=_optional_string(
             raw.get("image_ref_hint"), field="image_ref_hint", entry_id=entry_id
         ),
@@ -235,23 +258,104 @@ def parse_image_overrides(values: Sequence[str]) -> dict[str, str]:
     return overrides
 
 
+def load_image_ref_file(path: Path | None) -> dict[str, str]:
+    """Load local ignored image references without exposing them in the matrix."""
+
+    if path is None:
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise OracleDatabaseMatrixError(f"Unable to read image reference file {path}.") from exc
+    except json.JSONDecodeError as exc:
+        raise OracleDatabaseMatrixError(f"{path} is not valid JSON: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise OracleDatabaseMatrixError("Image reference file must contain a JSON object.")
+    if raw.get("schema") != IMAGE_REFS_SCHEMA:
+        raise OracleDatabaseMatrixError(
+            f"Image reference file must use schema {IMAGE_REFS_SCHEMA!r}."
+        )
+    refs = raw.get("image_refs")
+    if not isinstance(refs, dict):
+        raise OracleDatabaseMatrixError("Image reference file must contain image_refs object.")
+    parsed: dict[str, str] = {}
+    for raw_entry_id, image_ref in refs.items():
+        entry_id = _expect_string(raw_entry_id, field="image_ref entry id")
+        if not isinstance(image_ref, str):
+            raise OracleDatabaseMatrixError(f"Image reference for {entry_id!r} must be a string.")
+        parsed[entry_id] = validate_image_reference(image_ref.strip())
+    return parsed
+
+
+def effective_image_ref(
+    entry: MatrixEntry,
+    image_refs: Mapping[str, str] | None = None,
+) -> str | None:
+    """Return the operator-provided image reference or the matrix default."""
+
+    if image_refs and entry.entry_id in image_refs:
+        return image_refs[entry.entry_id]
+    return entry.image_ref
+
+
 def select_entries(
     entries: Sequence[MatrixEntry],
     include: Sequence[str],
+    image_refs: Mapping[str, str] | None = None,
 ) -> tuple[MatrixEntry, ...]:
     """Select explicit matrix entries without guessing operator intent."""
 
     if not include:
         raise OracleDatabaseMatrixError("Select at least one entry with --include, or use --list.")
     by_id = {entry.entry_id: entry for entry in entries}
-    if include == ["all"]:
+    refs = image_refs or {}
+    if include == [MATRIX_SELECTOR_ALL]:
         return tuple(entries)
     selected: list[MatrixEntry] = []
     for entry_id in include:
+        if entry_id in {MATRIX_SELECTOR_AVAILABLE, MATRIX_SELECTOR_RUNNABLE}:
+            selected.extend(
+                entry
+                for entry in entries
+                if entry.container_mode == "single-instance"
+                and effective_image_ref(entry, refs) is not None
+            )
+            continue
+        if entry_id == MATRIX_SELECTOR_CONFIGURED:
+            selected.extend(
+                entry for entry in entries if effective_image_ref(entry, refs) is not None
+            )
+            continue
         if entry_id not in by_id:
             raise OracleDatabaseMatrixError(f"Unknown matrix entry {entry_id!r}.")
         selected.append(by_id[entry_id])
-    return tuple(selected)
+    deduped: list[MatrixEntry] = []
+    seen: set[str] = set()
+    for entry in selected:
+        if entry.entry_id in seen:
+            continue
+        seen.add(entry.entry_id)
+        deduped.append(entry)
+    if not deduped and any(item in MATRIX_SELECTORS for item in include):
+        raise OracleDatabaseMatrixError("No runnable matrix entries have configured image refs.")
+    return tuple(deduped)
+
+
+def combine_image_refs(
+    entries: Sequence[MatrixEntry],
+    file_refs: Mapping[str, str],
+    cli_refs: Mapping[str, str],
+) -> dict[str, str]:
+    """Merge local image reference sources and reject unknown matrix IDs."""
+
+    combined = {**file_refs, **cli_refs}
+    known = {entry.entry_id for entry in entries}
+    unknown = sorted(set(combined) - known)
+    if unknown:
+        raise OracleDatabaseMatrixError(
+            f"Image references contain unknown entries: {', '.join(unknown)}"
+        )
+    return combined
 
 
 def generate_password(length: int = 28) -> str:
@@ -306,18 +410,35 @@ def docker_command(
             f"{entry.entry_id!r} uses container mode {entry.container_mode!r}; "
             "this runner currently executes single-instance Oracle Database containers."
         )
-    return [
+    command = [
         "docker",
         "run",
         "-d",
         "--name",
         name,
-        "-p",
-        f"127.0.0.1:{host_port}:{entry.container_port}",
-        "-e",
-        f"ORACLE_PWD={password}",
-        image_ref,
     ]
+    if entry.image_platform is not None:
+        command.extend(["--platform", entry.image_platform])
+    command.extend(
+        [
+            "-p",
+            f"127.0.0.1:{host_port}:{entry.container_port}",
+            "-e",
+            f"ORACLE_PWD={password}",
+            image_ref,
+        ]
+    )
+    return command
+
+
+def docker_pull_command(entry: MatrixEntry, *, image_ref: str) -> list[str]:
+    """Build the fixed docker pull command for one matrix image."""
+
+    command = ["docker", "pull"]
+    if entry.image_platform is not None:
+        command.extend(["--platform", entry.image_platform])
+    command.append(image_ref)
+    return command
 
 
 def pytest_command() -> list[str]:
@@ -367,31 +488,58 @@ def docker_image_present(image_ref: str) -> bool:
     return completed.returncode == 0
 
 
+def _readiness_state_from_logs(
+    combined_logs: str,
+    *,
+    readiness_patterns: Sequence[str],
+) -> str:
+    """Classify bounded readiness logs without exposing them in evidence."""
+
+    if any(pattern in combined_logs for pattern in readiness_patterns):
+        return READINESS_READY
+    if any(pattern in combined_logs for pattern in CONTAINER_SETUP_FAILURE_PATTERNS):
+        return READINESS_SETUP_FAILED
+    return READINESS_PENDING
+
+
 def wait_for_readiness(
     *,
     name: str,
     patterns: Sequence[str],
     timeout_seconds: float,
-) -> bool:
+) -> str:
     """Wait until sanitized log inspection sees one configured readiness phrase."""
 
     if not patterns:
         time.sleep(min(timeout_seconds, READINESS_POLL_SECONDS))
-        return True
+        return READINESS_READY
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         completed = run_command(["docker", "logs", name], timeout_seconds=30.0)
         combined = f"{completed.stdout}\n{completed.stderr}"
-        if any(pattern in combined for pattern in patterns):
-            return True
+        state = _readiness_state_from_logs(combined, readiness_patterns=patterns)
+        if state != READINESS_PENDING:
+            return state
         time.sleep(READINESS_POLL_SECONDS)
-    return False
+    return READINESS_TIMEOUT
 
 
 def cleanup_container(name: str) -> None:
     """Remove a short-lived matrix container without raising cleanup errors."""
 
-    run_command(["docker", "rm", "-f", name], timeout_seconds=60.0)
+    try:
+        run_command(["docker", "rm", "-f", name], timeout_seconds=60.0)
+    except (OSError, subprocess.SubprocessError, TimeoutError):
+        return
+
+
+def cleanup_image(image_ref: str) -> None:
+    """Remove an image pulled by this matrix run without raising cleanup errors."""
+
+    try:
+        run_command(["docker", "image", "rm", "-f", image_ref], timeout_seconds=120.0)
+    except (OSError, subprocess.SubprocessError, TimeoutError):
+        return
 
 
 def certification_env(
@@ -451,7 +599,7 @@ def _status_record(
     return record
 
 
-def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidence.
+def run_entry(  # noqa: PLR0911,PLR0912 - each status maps to explicit sanitized evidence.
     entry: MatrixEntry,
     *,
     image_ref: str | None,
@@ -486,21 +634,10 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
             test_command=pytest_command(),
         )
 
-    host_port = choose_loopback_port()
-    admin_password = generate_password()
-    runtime_password = generate_password()
-    runtime_user = runtime_user_name()
-    name = container_name(entry.entry_id)
-    command = docker_command(
-        entry,
-        image_ref=image_ref,
-        host_port=host_port,
-        name=name,
-        password=admin_password,
-    )
-
-    if not docker_image_present(image_ref):
-        if not options.allow_pull:
+    pulled_image = False
+    image_present = docker_image_present(image_ref)
+    if options.fresh_pull or not image_present:
+        if not options.allow_pull and not options.fresh_pull:
             return _status_record(
                 entry,
                 status="image_not_present",
@@ -510,7 +647,10 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
                 ),
                 image_ref_present=image_ref_present,
             )
-        pull = run_command(["docker", "pull", image_ref], timeout_seconds=options.timeout_seconds)
+        pull = run_command(
+            docker_pull_command(entry, image_ref=image_ref),
+            timeout_seconds=options.timeout_seconds,
+        )
         if pull.returncode != 0:
             return _status_record(
                 entry,
@@ -518,74 +658,100 @@ def run_entry(  # noqa: PLR0911 - each status maps to explicit sanitized evidenc
                 detail="Docker could not pull the selected image.",
                 image_ref_present=image_ref_present,
             )
+        pulled_image = True
 
-    started = run_command(command, timeout_seconds=120.0)
-    if started.returncode != 0:
-        return _status_record(
-            entry,
-            status="container_start_failed",
-            detail="Docker did not start the selected Oracle Database container.",
-            image_ref_present=image_ref_present,
-        )
     try:
-        if not wait_for_readiness(
-            name=name,
-            patterns=entry.readiness_patterns,
-            timeout_seconds=options.timeout_seconds,
-        ):
-            return _status_record(
-                entry,
-                status="readiness_timeout",
-                detail="Oracle Database container did not report readiness before timeout.",
-                image_ref_present=image_ref_present,
-            )
-        bootstrap_env = dict(os.environ)
-        bootstrap_env.update(
-            {
-                MATRIX_BOOTSTRAP_DSN_ENV_NAME: f"127.0.0.1:{host_port}/{entry.service_name}",
-                MATRIX_ADMIN_PASSWORD_ENV_NAME: admin_password,
-                MATRIX_RUNTIME_PASSWORD_ENV_NAME: runtime_password,
-                MATRIX_RUNTIME_USER_ENV_NAME: runtime_user,
-            }
-        )
-        bootstrap = run_command(
-            bootstrap_runtime_user_command(),
-            env=bootstrap_env,
-            timeout_seconds=120.0,
-        )
-        if bootstrap.returncode != 0:
-            return _status_record(
-                entry,
-                status="runtime_user_bootstrap_failed",
-                detail="The runner could not create the generated least-privilege test user.",
-                image_ref_present=image_ref_present,
-            )
-        completed = run_command(
-            pytest_command(),
-            env=certification_env(
-                entry,
-                host_port=host_port,
-                runtime_user=runtime_user,
-                runtime_password_env_name=MATRIX_RUNTIME_PASSWORD_ENV_NAME,
-                runtime_password=runtime_password,
-                with_disconnected_replay=options.with_disconnected_replay,
-            ),
-            timeout_seconds=options.timeout_seconds,
-        )
-        return _status_record(
+        host_port = choose_loopback_port()
+        admin_password = generate_password()
+        runtime_password = generate_password()
+        runtime_user = runtime_user_name()
+        name = container_name(entry.entry_id)
+        command = docker_command(
             entry,
-            status="tested" if completed.returncode == 0 else "test_failed",
-            detail=(
-                "Oracle sink certification completed successfully."
-                if completed.returncode == 0
-                else "Oracle sink certification returned a non-zero exit code."
-            ),
-            image_ref_present=image_ref_present,
-            test_command=pytest_command(),
+            image_ref=image_ref,
+            host_port=host_port,
+            name=name,
+            password=admin_password,
         )
+
+        started = run_command(command, timeout_seconds=120.0)
+        if started.returncode != 0:
+            return _status_record(
+                entry,
+                status="container_start_failed",
+                detail="Docker did not start the selected Oracle Database container.",
+                image_ref_present=image_ref_present,
+            )
+        try:
+            readiness = wait_for_readiness(
+                name=name,
+                patterns=entry.readiness_patterns,
+                timeout_seconds=options.timeout_seconds,
+            )
+            if readiness == READINESS_SETUP_FAILED:
+                return _status_record(
+                    entry,
+                    status="container_setup_failed",
+                    detail="Oracle Database container reported setup failure before readiness.",
+                    image_ref_present=image_ref_present,
+                )
+            if readiness != READINESS_READY:
+                return _status_record(
+                    entry,
+                    status="readiness_timeout",
+                    detail="Oracle Database container did not report readiness before timeout.",
+                    image_ref_present=image_ref_present,
+                )
+            bootstrap_env = dict(os.environ)
+            bootstrap_env.update(
+                {
+                    MATRIX_BOOTSTRAP_DSN_ENV_NAME: f"127.0.0.1:{host_port}/{entry.service_name}",
+                    MATRIX_ADMIN_PASSWORD_ENV_NAME: admin_password,
+                    MATRIX_RUNTIME_PASSWORD_ENV_NAME: runtime_password,
+                    MATRIX_RUNTIME_USER_ENV_NAME: runtime_user,
+                }
+            )
+            bootstrap = run_command(
+                bootstrap_runtime_user_command(),
+                env=bootstrap_env,
+                timeout_seconds=120.0,
+            )
+            if bootstrap.returncode != 0:
+                return _status_record(
+                    entry,
+                    status="runtime_user_bootstrap_failed",
+                    detail="The runner could not create the generated least-privilege test user.",
+                    image_ref_present=image_ref_present,
+                )
+            completed = run_command(
+                pytest_command(),
+                env=certification_env(
+                    entry,
+                    host_port=host_port,
+                    runtime_user=runtime_user,
+                    runtime_password_env_name=MATRIX_RUNTIME_PASSWORD_ENV_NAME,
+                    runtime_password=runtime_password,
+                    with_disconnected_replay=options.with_disconnected_replay,
+                ),
+                timeout_seconds=options.timeout_seconds,
+            )
+            return _status_record(
+                entry,
+                status="tested" if completed.returncode == 0 else "test_failed",
+                detail=(
+                    "Oracle sink certification completed successfully."
+                    if completed.returncode == 0
+                    else "Oracle sink certification returned a non-zero exit code."
+                ),
+                image_ref_present=image_ref_present,
+                test_command=pytest_command(),
+            )
+        finally:
+            if not options.preserve_containers:
+                cleanup_container(name)
     finally:
-        if not options.preserve_containers:
-            cleanup_container(name)
+        if pulled_image and not options.preserve_pulled_images and not options.preserve_containers:
+            cleanup_image(image_ref)
 
 
 def write_evidence(path: Path, report: Mapping[str, object]) -> None:
@@ -610,6 +776,7 @@ def list_entries(entries: Sequence[MatrixEntry], *, json_output: bool) -> None:
                         "support_status": entry.support_status,
                         "container_mode": entry.container_mode,
                         "image_ref_configured": entry.image_ref is not None,
+                        "image_platform": entry.image_platform,
                         "image_ref_hint": entry.image_ref_hint,
                         "blocking_reason": entry.blocking_reason,
                     }
@@ -633,11 +800,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--matrix-file", type=Path, default=DEFAULT_MATRIX_FILE)
     parser.add_argument("--include", action="append", default=[])
     parser.add_argument("--image-ref", action="append", default=[])
+    parser.add_argument("--image-ref-file", type=Path)
     parser.add_argument("--evidence-file", type=Path, default=DEFAULT_EVIDENCE_FILE)
     parser.add_argument("--timeout-seconds", type=float, default=DEFAULT_TIMEOUT_SECONDS)
     parser.add_argument("--allow-pull", action="store_true")
+    parser.add_argument("--fresh-pull", action="store_true")
     parser.add_argument("--preserve-containers", action="store_true")
+    parser.add_argument("--preserve-pulled-images", action="store_true")
     parser.add_argument("--with-disconnected-replay", action="store_true")
+    parser.add_argument("--require-tested", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--json", action="store_true", dest="json_output")
@@ -656,9 +827,12 @@ def validate_options(args: argparse.Namespace) -> MatrixRunOptions:
     return MatrixRunOptions(
         timeout_seconds=timeout,
         preserve_containers=bool(args.preserve_containers),
+        preserve_pulled_images=bool(args.preserve_pulled_images),
         allow_pull=bool(args.allow_pull),
+        fresh_pull=bool(args.fresh_pull),
         dry_run=bool(args.dry_run),
         with_disconnected_replay=bool(args.with_disconnected_replay),
+        require_tested=bool(args.require_tested),
     )
 
 
@@ -672,17 +846,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             list_entries(entries, json_output=bool(args.json_output))
             return 0
         options = validate_options(args)
-        selected = select_entries(entries, args.include)
+        file_refs = load_image_ref_file(args.image_ref_file)
         overrides = parse_image_overrides(args.image_ref)
-        unknown_overrides = sorted(set(overrides) - {entry.entry_id for entry in entries})
-        if unknown_overrides:
-            raise OracleDatabaseMatrixError(
-                f"Image override references unknown entries: {', '.join(unknown_overrides)}"
-            )
+        image_refs = combine_image_refs(entries, file_refs, overrides)
+        selected = select_entries(entries, args.include, image_refs=image_refs)
         results = [
             run_entry(
                 entry,
-                image_ref=overrides.get(entry.entry_id, entry.image_ref),
+                image_ref=effective_image_ref(entry, image_refs),
                 options=options,
             )
             for entry in selected
@@ -699,11 +870,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             in {
                 "container_start_failed",
                 "readiness_timeout",
+                "container_setup_failed",
                 "runtime_user_bootstrap_failed",
                 "test_failed",
             }
             for result in results
         )
+        if options.require_tested:
+            failed = failed or any(result["status"] != "tested" for result in results)
         if failed:
             sys.stderr.write(
                 f"Oracle Database version matrix completed with failures. "
