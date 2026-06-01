@@ -12,6 +12,13 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the interactive Local Admin Console Flow graph for issue #477. The
+  Flows page now uses React Flow and ELK layout to render a dark left-to-right
+  operational graph with NATS inflow, JetStream, consumers, runner stages,
+  policy gates, routing, fanout, sinks, destinations, DLQ, observability paths,
+  live-styled edges, search/focus controls, node and edge inspectors, and
+  reduced-motion-safe animation while preserving the phase-1 read-only and
+  redaction boundaries.
 - Added issue #432 distro-container validation for the Five-Minute Local MVP
   Demo. The new `scripts/run-local-mvp-demo-container-e2e.py` runner validates
   the documented helper inside Debian and Oracle Linux containers and is

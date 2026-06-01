@@ -52,3 +52,95 @@ export type NavItem = {
   label: string;
   endpoint?: string;
 };
+
+export type FlowStatus = "healthy" | "warning" | "failing" | "stale" | "disabled" | "unknown";
+
+export type FlowMetricSummary = {
+  total_in?: number | null;
+  total_out?: number | null;
+  total?: number | null;
+  rate_in_per_sec?: number | null;
+  rate_out_per_sec?: number | null;
+  rate_per_sec?: number | null;
+  failed?: number | null;
+  retries?: number | null;
+  dlq?: number | null;
+  latency_ms_p50?: number | null;
+  latency_ms_p95?: number | null;
+  last_seen?: string | null;
+};
+
+export type FlowBadge = {
+  label: string;
+  intent?: "none" | "primary" | "success" | "warning" | "danger";
+};
+
+export type FlowNodePayload = {
+  id: string;
+  type?: string;
+  kind?: string;
+  label: string;
+  subtitle?: string;
+  status: FlowStatus | string;
+  layer?: string;
+  icon?: string;
+  metrics?: FlowMetricSummary;
+  badges?: FlowBadge[];
+  redacted_config?: Record<string, unknown>;
+  details?: Record<string, unknown>;
+};
+
+export type FlowEdgeSteering = {
+  summary?: string;
+  route_name?: string | null;
+  fanout_branch?: string | null;
+  sink_name?: string | null;
+  policy?: string | null;
+  redacted_config?: Record<string, unknown>;
+};
+
+export type FlowEdgePayload = {
+  id?: string;
+  source: string;
+  target: string;
+  type?: string;
+  label?: string;
+  status?: FlowStatus | string;
+  animated?: boolean;
+  width_hint?: number;
+  metrics?: FlowMetricSummary;
+  steering?: FlowEdgeSteering;
+};
+
+export type FlowGraphPayload = {
+  schema?: string;
+  generated_at?: string | null;
+  mode?: string;
+  status?: string;
+  metrics_status?: string;
+  raw_subjects_visible?: boolean;
+  config_fingerprint?: string | null;
+  nodes?: FlowNodePayload[];
+  edges?: FlowEdgePayload[];
+  legend?: Array<{ status: string; label: string }>;
+  groups?: Array<{ id: string; label: string; collapsed?: boolean; node_ids?: string[] }>;
+};
+
+export type FlowInspectorPayload =
+  | {
+      inspector_type: "flow-node";
+      node: FlowNodePayload;
+      upstream: FlowEdgePayload[];
+      downstream: FlowEdgePayload[];
+    }
+  | {
+      inspector_type: "flow-edge";
+      edge: FlowEdgePayload;
+      source?: FlowNodePayload;
+      target?: FlowNodePayload;
+    }
+  | {
+      inspector_type: "flow-summary";
+      graph: FlowGraphPayload;
+      mode: string;
+    };

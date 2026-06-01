@@ -149,7 +149,7 @@ class UnixSocketTcpProxy:
 
 
 DOCKER_CLIENT_INSTALL_LINES: tuple[str, ...] = (
-    'RUN set -eux; \\',
+    "RUN set -eux; \\",
     '    case "${TARGETARCH:-amd64}" in \\',
     '        "amd64") docker_arch="x86_64" ;; \\',
     '        "arm64") docker_arch="aarch64" ;; \\',

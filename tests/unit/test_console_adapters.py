@@ -36,6 +36,7 @@ SECRET_SENTINELS = (
     "SECRET_SENTINEL_PRIVATE_KEY",
     "SECRET_SENTINEL_PAYLOAD",
     "SECRET_SENTINEL_DSN",
+    "SECRET_SENTINEL_RAW_SUBJECT",
 )
 TEST_PASSWORD = "correct horse battery"  # noqa: S105 - local test credential.
 
@@ -168,7 +169,21 @@ def test_flow_graph_and_sink_inventory_are_deterministic_and_safe(tmp_path: Path
 
     assert graph["status"] == "ok"
     assert graph["raw_subjects_visible"] is False
-    assert {node["id"] for node in graph["nodes"]} >= {"nats", "stream", "consumer", "runner"}
+    assert {node["id"] for node in graph["nodes"]} >= {
+        "nats",
+        "stream",
+        "consumer",
+        "runner",
+        "route-selector",
+        "sink:active",
+        "destination:active",
+        "dlq",
+    }
+    assert all("layer" in node for node in graph["nodes"])
+    assert all("metrics" in node for node in graph["nodes"])
+    assert any(edge["type"] == "steering" for edge in graph["edges"])
+    assert any(edge["target"] == "dlq" for edge in graph["edges"])
+    assert all("steering" in edge for edge in graph["edges"])
     assert inventory["status"] == "ok"
     assert inventory["sinks"][0]["name"] == "active"
     assert inventory["sinks"][0]["type"] == "file"
