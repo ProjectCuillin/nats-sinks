@@ -12,6 +12,12 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the Oracle Label Security integration test target path for issue
+  #430. The new opt-in helper validates sanitized local target configuration,
+  can run a synthetic write/read/delete probe against a prepared OLS target,
+  documents the database-admin boundary, and wires the disabled-by-default
+  release-validation gate without making ordinary tests depend on Oracle Label
+  Security.
 - Added release-time Oracle Database version matrix certification controls for
   issue #469. Maintainers can now load ignored local image-reference files,
   select all runnable configured Oracle Database versions with `--include

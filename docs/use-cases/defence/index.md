@@ -81,6 +81,7 @@ represent the same need.
 - [NFFI / FFTS Tracking Custody](nffi-ffts-tracking-custody.md)
 - [NATO-Style Data Governance Metadata](nato-data-governance-metadata.md)
 - [Oracle Label Security With Oracle Database](oracle-label-security.md)
+- [Oracle Label Security Integration Test Target](oracle-label-security-test-target.md)
 - [Mission-Support Deployment Certification Checklist](deployment-certification-checklist.md)
 - [Persisting LOGFAS-Related Mission Logistics Events To Oracle Database](logfas-logistics-oracle.md)
 - [Sensor Event Custody](sensor-event-custody.md)

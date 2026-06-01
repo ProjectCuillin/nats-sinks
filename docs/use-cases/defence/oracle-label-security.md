@@ -227,6 +227,7 @@ alter table NATS_SINK_EVENTS add (
 ## Related Documentation
 
 - [Oracle Sink](../../oracle-sink.md)
+- [Oracle Label Security Integration Test Target](oracle-label-security-test-target.md)
 - [Security Label Profile](../../security-label-profile.md)
 - [Classification And Labels](classification-and-labels.md)
 - [Mission-Support Deployment Certification Checklist](deployment-certification-checklist.md)

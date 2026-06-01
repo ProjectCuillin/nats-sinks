@@ -71,6 +71,14 @@ if [ "${NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX:-0}" = "1" ]; then
   python scripts/run-oracle-db-version-matrix.py "$@"
 fi
 
+if [ "${NATS_SINKS_RUN_ORACLE_LABEL_SECURITY_TARGET:-0}" = "1" ]; then
+  set -- --dry-run
+  if [ "${NATS_SINKS_ORACLE_LABEL_SECURITY_WRITE_PROBE:-0}" = "1" ]; then
+    set -- --allow-write-probe
+  fi
+  python scripts/run-oracle-label-security-target-check.py "$@"
+fi
+
 if [ "${NATS_SINKS_RUN_LIVE_E2E:-0}" = "1" ]; then
   scripts/run-oracle-e2e.sh
 fi
