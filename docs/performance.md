@@ -95,6 +95,10 @@ documented in [Oracle Sink](oracle-sink.md).
 File-specific throughput notes, including compact JSON, subject partitioning,
 gzip compression, and `fsync` tradeoffs, are documented in
 [File Sink](file-sink.md).
+OCI Object Storage tuning notes, including deterministic object keys,
+multipart thresholds, duplicate policies, checksum metadata, and live test
+requirements, are documented in
+[OCI Object Storage Sink](oci-object-storage-sink.md).
 
 ```mermaid
 sequenceDiagram

@@ -189,9 +189,6 @@
   idempotency deployments.
 - Deeper Oracle merge insert-versus-match visibility if future Oracle driver
   metadata can support it reliably without guessing.
-- Native Oracle Cloud Infrastructure Object Storage sink design with
-  deterministic object keys, OCI identity support, checksums, multipart upload,
-  and least-privilege bucket guidance.
 - Additional Oracle MySQL HeatWave tuning and certification guidance on top of
   the implemented first-party Oracle MySQL sink, including deployment profiles,
   performance notes, and HeatWave-specific operational validation.

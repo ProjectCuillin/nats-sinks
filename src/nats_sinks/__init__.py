@@ -182,6 +182,7 @@ from nats_sinks.core.size_policy import (
 )
 from nats_sinks.file import FileSink
 from nats_sinks.http import HttpIdempotencyConfig, HttpRetryConfig, HttpSink, HttpSinkConfig
+from nats_sinks.oci_object_storage import OCIObjectStorageSink, OCIObjectStorageSinkConfig
 from nats_sinks.oracle_nosql import OracleNoSqlSink, OracleNoSqlSinkConfig
 from nats_sinks.review_package import ReviewPackageSink, ReviewPackageSinkConfig
 from nats_sinks.s3 import S3Sink, S3SinkConfig
@@ -268,6 +269,8 @@ __all__ = [
     "NatsSinksError",
     "NoopMetrics",
     "NormalizedPayload",
+    "OCIObjectStorageSink",
+    "OCIObjectStorageSinkConfig",
     "OracleNoSqlSink",
     "OracleNoSqlSinkConfig",
     "PayloadEncryptor",

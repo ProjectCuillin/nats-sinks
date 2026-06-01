@@ -17,6 +17,13 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   service-registration and discovery boundaries, reviewable Consul and
   Kubernetes service-registration examples with a local validator, and a
   conservative Helm chart with values schema and secure default templates.
+- Added the first-party OCI Object Storage sink for issue #47. The new
+  `oci_object_storage` sink type and `nats_sinks.oci_object_storage`
+  import path support native OCI namespace and bucket configuration,
+  deterministic object keys, duplicate verification, checksum metadata,
+  gzip-compatible object output, OCI SDK auth modes, optional OCI Vault key
+  selection, bounded upload-manager settings, fake-client certification tests,
+  example configuration, and operator documentation.
 
 ## [0.4.3] - 2026-06-01
 

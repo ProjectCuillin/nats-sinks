@@ -33,6 +33,7 @@ from nats_sinks.coherence import CoherenceSink as ReadmeCoherenceSink
 from nats_sinks.file import FileSink as ReadmeFileSink
 from nats_sinks.http import HttpSink as ReadmeHttpSink
 from nats_sinks.mysql import MySqlSink as ReadmeMySqlSink
+from nats_sinks.oci_object_storage import OCIObjectStorageSink as ReadmeOCIObjectStorageSink
 from nats_sinks.oracle import OracleSink as ReadmeOracleSink
 from nats_sinks.oracle_nosql import OracleNoSqlSink as ReadmeOracleNoSqlSink
 from nats_sinks.s3 import S3Sink as ReadmeS3Sink
@@ -91,6 +92,8 @@ PUBLIC_API_CONTRACT: dict[str, tuple[str, ...]] = {
         "NatsSinksError",
         "NoopMetrics",
         "NormalizedPayload",
+        "OCIObjectStorageSink",
+        "OCIObjectStorageSinkConfig",
         "OracleNoSqlSink",
         "OracleNoSqlSinkConfig",
         "PayloadEncryptor",
@@ -327,6 +330,29 @@ PUBLIC_API_CONTRACT: dict[str, tuple[str, ...]] = {
         "s3_object_value_for_envelope",
         "s3_sidecar_key_for_object",
         "s3_sidecar_value_for_envelope",
+    ),
+    "nats_sinks.oci_object_storage": (
+        "OCIObjectStorageAuthMode",
+        "OCIObjectStorageChecksumMode",
+        "OCIObjectStorageClient",
+        "OCIObjectStorageCompressionMode",
+        "OCIObjectStorageDuplicatePolicy",
+        "OCIObjectStorageKeyStrategy",
+        "OCIObjectStorageMetadataMode",
+        "OCIObjectStorageObjectFormat",
+        "OCIObjectStoragePreparedObject",
+        "OCIObjectStoragePutObjectRequest",
+        "OCIObjectStorageSink",
+        "OCIObjectStorageSinkConfig",
+        "OCIObjectStorageStorageTier",
+        "StandardOCIObjectStorageClient",
+        "oci_object_key_for_envelope",
+        "oci_object_metadata",
+        "oci_object_value_for_envelope",
+        "oci_sidecar_key_for_object",
+        "oci_sidecar_value_for_envelope",
+        "prepare_oci_object",
+        "prepare_oci_sidecar_object",
     ),
     "nats_sinks.oracle": (
         "LINEAGE_FIELD_SPECS",
@@ -677,6 +703,7 @@ def test_public_api_smoke_imports_match_readme_examples() -> None:
     assert ReadmeFileSink is nats_sinks.FileSink
     assert ReadmeHttpSink is nats_sinks.HttpSink
     assert ReadmeMySqlSink.__name__ == "MySqlSink"
+    assert ReadmeOCIObjectStorageSink is nats_sinks.OCIObjectStorageSink
     assert ReadmeOracleNoSqlSink is nats_sinks.OracleNoSqlSink
     assert ReadmeOracleSink.__name__ == "OracleSink"
     assert ReadmeS3Sink is nats_sinks.S3Sink

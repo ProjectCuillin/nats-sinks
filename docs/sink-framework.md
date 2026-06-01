@@ -60,6 +60,7 @@ flowchart TB
     Runner --> Metrics
 Registry --> Oracle
 Registry --> File
+Registry --> OCIObjectStorage[OCI Object Storage]
 Registry --> S3
 Registry --> Gotham
 ```
@@ -72,9 +73,10 @@ encryption. Destination modules own destination writes and destination commit
 behavior only.
 
 The current built-in registry includes production-ready Oracle Database,
-Oracle MySQL, file, edge spool, HTTP, and S3-compatible object sinks plus
-experimental Oracle NoSQL Database, Oracle Coherence Community Edition,
-Palantir Foundry Streams, and Palantir Gotham RevDB object sinks.
+Oracle MySQL, file, edge spool, HTTP, OCI Object Storage, and S3-compatible
+object sinks plus experimental Oracle NoSQL Database, Oracle Coherence
+Community Edition, Palantir Foundry Streams, and Palantir Gotham RevDB object
+sinks.
 Experimental sinks are still bound by the same commit-then-ACK contract, but
 their documentation must separate local mock certification from live
 destination certification.
@@ -422,10 +424,10 @@ Today, the first-party production connectors are built in:
 | File | `file` | `nats_sinks.file.FileSink` | Production connector in this repository. |
 | Edge spool | `spool` | `nats_sinks.spool.SpoolSink` | Production connector in this repository. |
 | HTTP | `http` | `nats_sinks.http.HttpSink` | Production connector in this repository. |
+| OCI Object Storage | `oci_object_storage` | `nats_sinks.oci_object_storage.OCIObjectStorageSink` | Production connector in this repository. |
 | S3-compatible object storage | `s3` | `nats_sinks.s3.S3Sink` | Production connector in this repository. |
 
-Future Oracle-family sinks such as OCI Object Storage, Oracle Berkeley DB,
-and OCI Streaming are intended to be first-party
+Future Oracle-family sinks such as Oracle Berkeley DB and OCI Streaming are intended to be first-party
 connectors in this repository unless project governance decides otherwise
 later. They should use the same connector descriptor and certification tests as
 Oracle Database, Oracle MySQL, Oracle Coherence Community Edition, FileSink,
@@ -559,6 +561,7 @@ Current production sinks and their durable success boundaries:
 | File | `nats_sinks.file` | Output file atomically placed after temporary write, flush, and configured fsync behavior. |
 | Edge spool | `nats_sinks.spool` | Encrypted spool record atomically placed after temporary write, flush, and configured fsync behavior. |
 | HTTP | `nats_sinks.http` | Configured endpoint returned a configured success status for every request. |
+| OCI Object Storage | `nats_sinks.oci_object_storage` | OCI Object Storage accepted the primary object and any required duplicate verification or metadata sidecar object. |
 | S3-compatible object storage | `nats_sinks.s3` | Configured object-storage service accepted the primary object and any required metadata sidecar object. |
 
 Current experimental first-party sinks and their success boundaries:
@@ -625,14 +628,13 @@ publish DLQ records, parse CLI arguments, or own process signal handling. Those
 jobs belong to the core runner and CLI.
 
 Keeping those responsibilities outside destination modules makes it possible to
-add future sinks such as OCI Object Storage, Kafka, or search indexes without copying
+add future sinks such as Kafka or search indexes without copying
 ACK logic into every backend.
 
 ## Future Destinations
 
 Future first-party sinks should live in destination modules such as:
 
-- `nats_sinks.oci_object_storage`
 - `nats_sinks.oci_streaming`
 - `nats_sinks.berkeley_db`
 

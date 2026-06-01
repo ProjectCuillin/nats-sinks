@@ -17,7 +17,8 @@ The rules were evaluated against the current project shape:
 - JSON configuration loading,
 - NATS JetStream consumption,
 - Oracle Database, Oracle MySQL, Oracle NoSQL Database, Oracle Coherence
-  Community Edition, file, edge spool, HTTP, and S3-compatible sink
+  Community Edition, file, edge spool, HTTP, OCI Object Storage, and
+  S3-compatible sink
   implementations,
 - payload encryption,
 - message metadata,
@@ -56,6 +57,7 @@ matching controls must be reopened before the feature is merged.
 | `Oracle NoSQL` | `src/nats_sinks/oracle_nosql/*`, `tests/unit/test_oracle_nosql_sink.py`, `tests/unit/test_oracle_nosql_test_container.py`, `docs/oracle-nosql-sink.md`, `docs/oracle-nosql-test-container.md` |
 | `Coherence` | `src/nats_sinks/coherence/*`, `tests/unit/test_coherence_sink.py`, `tests/integration/test_coherence_sink_e2e.py`, `docs/coherence-sink.md` |
 | `HTTP` | `src/nats_sinks/http/*`, `tests/unit/test_http_sink.py`, `docs/http-sink.md` |
+| `OCI Object Storage` | `src/nats_sinks/oci_object_storage/*`, `tests/unit/test_oci_object_storage_sink.py`, `docs/oci-object-storage-sink.md` |
 | `S3` | `src/nats_sinks/s3/*`, `tests/unit/test_s3_sink.py`, `docs/s3-sink.md` |
 | `File` | `src/nats_sinks/file/*`, `tests/unit/test_file_*.py`, `docs/file-sink.md` |
 | `CI` | `.github/workflows/*`, `scripts/check.sh`, `scripts/security.sh`, `scripts/secret-scan.sh` |

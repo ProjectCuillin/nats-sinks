@@ -49,6 +49,7 @@ The production sink surface currently includes:
 | File | `nats_sinks.file` | Atomic local JSON placement, deterministic filenames, duplicate handling, optional `fsync`, optional gzip compression, and the shared payload normalization contract. |
 | Edge Spool | `nats_sinks.spool` | Encrypted disconnected custody, bounded local storage, deterministic idempotency, priority-aware replay, and forwarding into a final destination sink. |
 | HTTP | `nats_sinks.http` | Fixed endpoint forwarding, HTTPS-by-default validation, idempotency-key propagation, bounded request/response handling, and retry safety guidance. |
+| OCI Object Storage | `nats_sinks.oci_object_storage` | Native OCI namespace and bucket configuration, deterministic object keys, duplicate verification, checksum metadata, optional OCI Vault key selection, and fake-client certification tests. |
 | S3-Compatible Object Storage | `nats_sinks.s3` | Deterministic object keys, conditional duplicate handling, optional metadata sidecars, optional gzip compression, bounded retries, and least-privilege object-storage guidance. |
 
 ## Experimental And Certification-Stage Sinks
