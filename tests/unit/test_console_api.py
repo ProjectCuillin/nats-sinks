@@ -12,8 +12,10 @@ from typer.testing import CliRunner
 from nats_sinks.console.api import (
     ConsoleApiState,
     api_response_for_path,
+    packaged_static_assets_path,
     security_headers,
     static_asset_for_path,
+    static_assets_root,
 )
 from nats_sinks.console.cli import app
 from nats_sinks.console.config import (
@@ -101,6 +103,27 @@ def test_static_asset_resolution_serves_spa_without_touching_api(tmp_path: Path)
     assert static_asset_for_path(config, "/api/v1/healthz") is None
     assert static_asset_for_path(config, "/assets/../index.js") is None
     assert static_asset_for_path(config, "/missing.js") is None
+
+
+def test_packaged_static_assets_are_available_without_local_frontend_build() -> None:
+    config = ConsoleConfig(schema=CONSOLE_CONFIG_SCHEMA)
+    packaged = packaged_static_assets_path()
+
+    assert packaged is not None
+    assert static_assets_root(config) == packaged
+    assert static_asset_for_path(config, "/") == packaged / "index.html"
+    assert static_asset_for_path(config, "/flows") == packaged / "index.html"
+    assert static_asset_for_path(config, "/api/v1/healthz") is None
+
+
+def test_configured_static_assets_override_packaged_bundle(tmp_path: Path) -> None:
+    static_root = tmp_path / "dist"
+    static_root.mkdir()
+    (static_root / "index.html").write_text("<main>custom console</main>", encoding="utf-8")
+    config = ConsoleConfig(schema=CONSOLE_CONFIG_SCHEMA, static_assets_path=static_root)
+
+    assert static_assets_root(config) == static_root
+    assert static_asset_for_path(config, "/") == static_root.resolve() / "index.html"
 
 
 def test_state_changing_method_is_blocked_in_backend_skeleton() -> None:

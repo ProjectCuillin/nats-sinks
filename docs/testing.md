@@ -130,6 +130,13 @@ NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh
 Keep this gate off in default unit tests and CI unless Docker image builds and
 local browser/frontend tooling are available.
 
+The installed Python package also carries the production console static
+bundle. Unit tests cover the packaged-asset fallback and package builds should
+verify that `nats_sinks/console/static/index.html` is present in the wheel.
+This keeps production service installs independent of a local Node.js build
+while preserving the explicit `static_assets_path` override for development
+and reviewed custom bundles.
+
 ## Service Installer Container Validation
 
 The service installer has a separate opt-in container validation helper because

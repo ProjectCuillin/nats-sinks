@@ -61,6 +61,7 @@ ASCII_CONTROL_BOUNDARY = 32
 ASCII_DELETE = 127
 CSRF_HEADER = "x-csrf-token"
 MAX_STATIC_ASSET_BYTES = 8_388_608
+PACKAGED_STATIC_ASSETS = Path(__file__).resolve().parent / "static"
 STATIC_CONTENT_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".eot": "application/vnd.ms-fontobject",
@@ -937,7 +938,7 @@ def _json_bytes(payload: dict[str, Any]) -> bytes:
 def static_asset_for_path(config: ConsoleConfig, raw_path: str) -> Path | None:
     """Resolve a safe local frontend asset path for same-origin SPA hosting."""
 
-    root = config.static_assets_path
+    root = static_assets_root(config)
     if root is None:
         return None
     parsed = urlsplit(raw_path)
@@ -955,6 +956,21 @@ def static_asset_for_path(config: ConsoleConfig, raw_path: str) -> Path | None:
         return None
     index = root_resolved / "index.html"
     return index if index.is_file() else None
+
+
+def static_assets_root(config: ConsoleConfig) -> Path | None:
+    """Return configured or packaged console assets without requiring Node.js."""
+
+    if config.static_assets_path is not None:
+        return config.static_assets_path
+    return packaged_static_assets_path()
+
+
+def packaged_static_assets_path() -> Path | None:
+    """Return the installed console frontend bundle when the package carries one."""
+
+    index = PACKAGED_STATIC_ASSETS / "index.html"
+    return PACKAGED_STATIC_ASSETS if index.is_file() else None
 
 
 def _static_candidate(root: Path, request_path: str) -> Path | None:
