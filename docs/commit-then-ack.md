@@ -151,15 +151,15 @@ extended. They are not success acknowledgements. They must never replace final
 ACK, NAK, Term, retry, or DLQ behavior.
 
 For `nats-sinks`, `delivery.in_progress` is optional, disabled by default,
-bounded, and owned by the core runner. When enabled with safe AckWait
+bounded, and owned by the core runner. When enabled with safe AckWait or BackOff
 configuration, the runner sends progress heartbeats only while
 `sink.write_batch(...)` is active and stops before final ACK, NAK, Term, retry,
 or DLQ handling. The sink still only returns durable success or raises an
 error. If the sink fails after one or more progress signals, the message
 remains eligible for redelivery or DLQ according to policy.
 
-The evaluation and recommended implementation split are documented in
-[InProgress Evaluation](in-progress-evaluation.md).
+The implementation boundary and timing guardrails are documented in
+[InProgress Heartbeat](in-progress-evaluation.md).
 
 ## Push Consumers
 
@@ -173,9 +173,8 @@ Push mode is disabled by default and guarded by bounded callback intake plus
 pending message and byte limits. Focused certification tests prove
 ACK-after-commit ordering, no ACK on temporary failure, DLQ-before-ACK on
 permanent failure, callback error containment, flow-control and heartbeat
-configuration propagation, and shutdown behavior. The evaluation and
-implementation split are documented in
-[Push Consumer Evaluation](push-consumer-evaluation.md).
+configuration propagation, and shutdown behavior. The implementation boundary
+is documented in [Push Consumer Mode](push-consumer-evaluation.md).
 
 ## Non-Negotiable Invariant
 

@@ -1058,8 +1058,6 @@ Phase 2:
 - Expanded live certification runbooks for NATS TLS certificate, NKEY, and
   decentralized JWT deployments across representative server policies.
 - Deeper sequence-based and timestamp-based JetStream replay-start controls.
-- Explicit BackOff-aware `InProgress` heartbeat timing.
-
 Phase 3:
 
 - External connector marketplace guidance and certification evidence beyond
@@ -1067,8 +1065,8 @@ Phase 3:
 - Sink certification tests.
 - Additional advanced observability connectors and bounded subject-aware metric
   policies.
-- Push-consumer delivery-contract and flow-control certification tests, plus
-  ordered consumer evaluation where compatible with project semantics.
+- Further NATS delivery certification where future runtime modes are added,
+  while keeping ordered consumers limited to read-only inspection.
 - Stream management helpers beyond the current topology guidance.
 - Future sink certification tests.
 

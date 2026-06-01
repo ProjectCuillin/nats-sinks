@@ -30,6 +30,14 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Completed the remaining BackOff-aware InProgress guardrail for issue #426.
+  Optional `delivery.in_progress` can now validate safe
+  `consumer_management.backoff_seconds` timing and bind-only effective
+  JetStream BackOff policies by treating the first BackOff value as the
+  acknowledgement wait window, while still failing closed for malformed,
+  non-positive, non-finite, or too-small timing. The NATS consumer feature
+  pages now state their implementation status directly instead of reading like
+  unresolved evaluations.
 - Promoted the Oracle NoSQL Database and Oracle Coherence Community Edition
   connector registry metadata for issue #421 from experimental to
   production-ready for the v0.4.4 development branch, while keeping

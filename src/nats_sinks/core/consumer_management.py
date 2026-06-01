@@ -180,19 +180,49 @@ def _float_equal(expected: float | None, actual: object) -> bool:
     return abs(actual_float - expected) <= FLOAT_COMPARISON_TOLERANCE
 
 
-def _has_effective_backoff(value: object) -> bool:
-    """Return true when consumer info exposes any BackOff-like policy.
+def _effective_backoff_first_seconds(value: object) -> float | None:
+    """Return the first effective BackOff value from consumer info.
 
-    Effective consumer policy is runtime input from NATS and must be treated as
-    untrusted.  Until BackOff-aware heartbeat timing is implemented, any
-    non-empty or malformed BackOff value fails closed instead of being guessed.
+    JetStream BackOff overrides AckWait, and the first BackOff entry determines
+    the acknowledgement wait window.  Consumer info is runtime input from NATS,
+    so every exposed entry is still parsed and bounded before the first value is
+    trusted for InProgress timing.
     """
 
     if value is None:
-        return False
-    if isinstance(value, (list, tuple)):
-        return len(value) > 0
-    return True
+        return None
+    if not isinstance(value, (list, tuple)):
+        raise ConfigurationError(
+            "delivery.in_progress.enabled requires a readable effective JetStream BackOff policy"
+        )
+    if not value:
+        return None
+
+    rendered: list[float] = []
+    for item in value:
+        if isinstance(item, bool):
+            raise ConfigurationError(
+                "delivery.in_progress.enabled requires a readable effective JetStream "
+                "BackOff policy"
+            )
+        try:
+            seconds = float(cast(Any, item))
+        except (TypeError, ValueError):
+            raise ConfigurationError(
+                "delivery.in_progress.enabled requires a readable effective JetStream "
+                "BackOff policy"
+            ) from None
+        if seconds <= 0:
+            raise ConfigurationError(
+                "delivery.in_progress.enabled requires a positive effective JetStream "
+                "BackOff policy"
+            )
+        if not math.isfinite(seconds):
+            raise ConfigurationError(
+                "delivery.in_progress.enabled requires a finite effective JetStream BackOff policy"
+            )
+        rendered.append(seconds)
+    return rendered[0]
 
 
 def _float_sequence_equal(expected: tuple[float, ...] | None, actual: object) -> bool:
@@ -721,32 +751,28 @@ def validate_in_progress_effective_consumer_policy(
         return
 
     existing_config = _existing_config(existing)
-    effective_backoff = _field(existing_config, "backoff")
-    if _has_effective_backoff(effective_backoff):
-        raise ConfigurationError(
-            "delivery.in_progress.enabled does not yet support an effective "
-            "JetStream BackOff policy; disable InProgress or use an AckWait-only "
-            "consumer until BackOff-aware guardrails are available"
-        )
-
-    effective_ack_wait = _field(existing_config, "ack_wait")
-    try:
-        effective_ack_wait_seconds = float(cast(Any, effective_ack_wait))
-    except (TypeError, ValueError):
-        raise ConfigurationError(
-            "delivery.in_progress.enabled requires a readable effective JetStream "
-            "consumer ack_wait policy"
-        ) from None
-    if effective_ack_wait_seconds <= 0:
-        raise ConfigurationError(
-            "delivery.in_progress.enabled requires a positive effective JetStream "
-            "consumer ack_wait policy"
-        )
-    if not math.isfinite(effective_ack_wait_seconds):
-        raise ConfigurationError(
-            "delivery.in_progress.enabled requires a finite effective JetStream "
-            "consumer ack_wait policy"
-        )
+    effective_backoff_seconds = _effective_backoff_first_seconds(_field(existing_config, "backoff"))
+    if effective_backoff_seconds is not None:
+        effective_ack_wait_seconds = effective_backoff_seconds
+    else:
+        effective_ack_wait = _field(existing_config, "ack_wait")
+        try:
+            effective_ack_wait_seconds = float(cast(Any, effective_ack_wait))
+        except (TypeError, ValueError):
+            raise ConfigurationError(
+                "delivery.in_progress.enabled requires a readable effective JetStream "
+                "consumer ack_wait policy"
+            ) from None
+        if effective_ack_wait_seconds <= 0:
+            raise ConfigurationError(
+                "delivery.in_progress.enabled requires a positive effective JetStream "
+                "consumer ack_wait policy"
+            )
+        if not math.isfinite(effective_ack_wait_seconds):
+            raise ConfigurationError(
+                "delivery.in_progress.enabled requires a finite effective JetStream "
+                "consumer ack_wait policy"
+            )
 
     safe_interval_ms = effective_ack_wait_seconds * 1000 * IN_PROGRESS_ACK_WAIT_SAFETY_RATIO
     if in_progress.interval_ms >= safe_interval_ms:

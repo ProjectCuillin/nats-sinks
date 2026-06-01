@@ -282,10 +282,28 @@ async def test_in_progress_bind_only_rejects_unsafe_effective_ack_wait_interval(
 
 
 @pytest.mark.asyncio
-async def test_in_progress_bind_only_rejects_effective_backoff_policy() -> None:
-    js = FakeManagedJetStream(existing=_consumer_info(ack_wait=30.0, backoff=[1.0, 5.0]))
+async def test_in_progress_bind_only_accepts_safe_effective_backoff_policy() -> None:
+    js = FakeManagedJetStream(existing=_consumer_info(ack_wait=30.0, backoff=[10.0, 30.0]))
 
-    with pytest.raises(ConfigurationError, match="effective JetStream BackOff policy"):
+    result = await ensure_jetstream_consumer(
+        js,
+        stream="ORDERS",
+        durable_name="orders-sink",
+        subject="orders.*",
+        durable=True,
+        config=ConsumerManagementConfig(mode="bind_only"),
+        in_progress=InProgressConfig(enabled=True, interval_ms=5000),
+    )
+
+    assert result.action == "bound"
+    assert js.events == ["consumer_info:ORDERS:orders-sink"]
+
+
+@pytest.mark.asyncio
+async def test_in_progress_bind_only_rejects_unsafe_effective_backoff_interval() -> None:
+    js = FakeManagedJetStream(existing=_consumer_info(ack_wait=30.0, backoff=[5.0, 30.0]))
+
+    with pytest.raises(ConfigurationError, match="below 80%"):
         await ensure_jetstream_consumer(
             js,
             stream="ORDERS",
@@ -301,7 +319,7 @@ async def test_in_progress_bind_only_rejects_effective_backoff_policy() -> None:
 async def test_in_progress_bind_only_rejects_malformed_effective_backoff_policy() -> None:
     js = FakeManagedJetStream(existing=_consumer_info(ack_wait=30.0, backoff="1,5"))
 
-    with pytest.raises(ConfigurationError, match="effective JetStream BackOff policy"):
+    with pytest.raises(ConfigurationError, match="readable effective JetStream BackOff"):
         await ensure_jetstream_consumer(
             js,
             stream="ORDERS",
@@ -310,6 +328,44 @@ async def test_in_progress_bind_only_rejects_malformed_effective_backoff_policy(
             durable=True,
             config=ConsumerManagementConfig(mode="bind_only"),
             in_progress=InProgressConfig(enabled=True, interval_ms=5000),
+        )
+
+
+@pytest.mark.parametrize("backoff", [[0.0, 5.0], [-1.0, 5.0]])
+@pytest.mark.asyncio
+async def test_in_progress_bind_only_rejects_non_positive_effective_backoff(
+    backoff: list[float],
+) -> None:
+    js = FakeManagedJetStream(existing=_consumer_info(ack_wait=30.0, backoff=backoff))
+
+    with pytest.raises(ConfigurationError, match="positive effective JetStream BackOff"):
+        await ensure_jetstream_consumer(
+            js,
+            stream="ORDERS",
+            durable_name="orders-sink",
+            subject="orders.*",
+            durable=True,
+            config=ConsumerManagementConfig(mode="bind_only"),
+            in_progress=InProgressConfig(enabled=True, interval_ms=100),
+        )
+
+
+@pytest.mark.parametrize("backoff", [[float("nan"), 5.0], [float("inf"), 5.0]])
+@pytest.mark.asyncio
+async def test_in_progress_bind_only_rejects_non_finite_effective_backoff(
+    backoff: list[float],
+) -> None:
+    js = FakeManagedJetStream(existing=_consumer_info(ack_wait=30.0, backoff=backoff))
+
+    with pytest.raises(ConfigurationError, match="finite effective JetStream BackOff"):
+        await ensure_jetstream_consumer(
+            js,
+            stream="ORDERS",
+            durable_name="orders-sink",
+            subject="orders.*",
+            durable=True,
+            config=ConsumerManagementConfig(mode="bind_only"),
+            in_progress=InProgressConfig(enabled=True, interval_ms=100),
         )
 
 

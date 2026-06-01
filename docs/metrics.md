@@ -499,7 +499,7 @@ ACK_CONFIRMATION_SECONDS_COUNT=1
 The InProgress metric contract is available for the optional runtime heartbeat.
 The metrics and operator interpretation guidance are documented in the
 [InProgress Metrics Runbook](inprogress-metrics-runbook.md), and the timing
-evaluation remains in [InProgress Evaluation](in-progress-evaluation.md).
+guardrails are documented in [InProgress Heartbeat](in-progress-evaluation.md).
 These metrics distinguish "work is still active" from "work is successful" so
 dashboards do not accidentally treat progress as durable completion.
 

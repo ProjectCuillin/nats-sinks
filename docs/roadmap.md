@@ -39,9 +39,9 @@
   rendering, and an operator runbook for distinguishing slow active work from
   durable sink success.
 - Optional disabled-by-default JetStream `InProgress` heartbeat during
-  long-running sink writes, with effective AckWait-only startup guardrails,
-  bind-only consumer-policy inspection, BackOff rejection, and bounded
-  interval, count, and shutdown controls.
+  long-running sink writes, with effective AckWait and BackOff startup
+  guardrails, bind-only consumer-policy inspection, and bounded interval,
+  count, and shutdown controls.
 - Local JSON metrics snapshots and the `nats-sink-metrics` inspection CLI for
   table, JSON, JSONL, shell, names, and Prometheus text output.
 - Observability core with disabled-by-default sharing policies and a
@@ -230,9 +230,6 @@
   server policies.
 - Deeper replay-start options for sequence or timestamp-based delivery
   policies.
-- Explicit BackOff-aware `InProgress` heartbeat timing if future work can prove
-  safe support for JetStream BackOff sequences.
-
 ## Phase 3
 
 - External connector marketplace guidance, certification evidence, and

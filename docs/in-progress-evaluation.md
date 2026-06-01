@@ -1,9 +1,9 @@
-# InProgress Evaluation
+# InProgress Heartbeat
 
-This page records the evaluation for optional JetStream `InProgress` handling
-in `nats-sinks`. It is intended for operators and maintainers who need to
-understand whether progress signals can safely help long-running sink writes
-without weakening commit-then-acknowledge.
+This page records the implementation status and design boundary for optional
+JetStream `InProgress` handling in `nats-sinks`. It is intended for operators
+and maintainers who need to understand how progress signals can safely help
+long-running sink writes without weakening commit-then-acknowledge.
 
 The conclusion is deliberately cautious:
 
@@ -12,15 +12,18 @@ The conclusion is deliberately cautious:
 - it must be bounded by interval, count, timeout, and shutdown behavior,
 - it must never replace final ACK, NAK, Term, DLQ, or retry decisions,
 - it requires guardrails around the effective consumer `AckWait` and `BackOff`
-  policy before it should be considered production-ready.
+  policy before it is allowed to fetch work.
 
-The current release provides a disabled-by-default heartbeat around active sink
-writes. It is intentionally conservative. It requires either explicit
-`consumer_management.ack_wait_seconds` or a `bind_only` durable consumer whose
-effective AckWait can be inspected before fetch. Configured and effective
-BackOff policies are rejected until BackOff-aware heartbeat support is
-implemented. The heartbeat interval must be below 80% of the verified AckWait
-window.
+Implementation status: available as a disabled-by-default runtime feature.
+
+The current release provides a bounded heartbeat around active sink writes. It
+is intentionally conservative. It requires either explicit
+`consumer_management.ack_wait_seconds`, explicit
+`consumer_management.backoff_seconds`, or a `bind_only` durable consumer whose
+effective AckWait or BackOff policy can be inspected before fetch. When
+BackOff is present, the first BackOff value is treated as the effective
+acknowledgement wait window. The heartbeat interval must be below 80% of that
+verified effective window.
 
 ## Background
 
@@ -145,7 +148,7 @@ must never become an early ACK and must never suppress a failure.
 - sink writes are expected to take longer than the default consumer `AckWait`,
 - the destination is slow but actively working,
 - idempotency is already in place,
-- the operator can verify the effective `AckWait` or `BackOff` policy,
+- the operator can verify the effective `AckWait` or first `BackOff` policy,
 - the heartbeat interval is meaningfully shorter than the effective wait
   window,
 - shutdown behavior is tested and deterministic.
@@ -160,8 +163,8 @@ occasionally be higher than ordinary message-processing latency.
 
 - the sink may be stuck rather than slow,
 - the consumer `AckWait` is unknown,
-- `BackOff` overrides the effective acknowledgement window and the policy is
-  not configured or verified through `consumer_management`,
+- `BackOff` overrides the effective acknowledgement window and the first
+  BackOff value is not configured or verified through `consumer_management`,
 - the interval is configured too close to the wait window,
 - the maximum heartbeat count is unbounded,
 - logs or metrics would expose sensitive subjects or payloads,
@@ -171,7 +174,7 @@ occasionally be higher than ordinary message-processing latency.
 In those cases, the runner should fail closed when the option is enabled rather
 than process messages with unclear redelivery timing.
 
-## Implementation Split
+## Implementation History
 
 The evaluation split this work into three implementation items:
 
@@ -179,10 +182,11 @@ The evaluation split this work into three implementation items:
 2. Add optional InProgress heartbeat during long sink writes.
 3. Add InProgress metrics and an operator runbook.
 
-The current release implements the runtime heartbeat, stable metrics, operator
-runbook, and effective consumer-policy guardrails. BackOff-aware heartbeat
-support remains separate work because BackOff changes the effective
-acknowledgement wait window.
+The runtime heartbeat, stable metrics, operator runbook, AckWait guardrails,
+bind-only consumer-policy inspection, and BackOff-aware timing guardrails are
+implemented. BackOff-aware support uses the first BackOff value as the
+effective acknowledgement wait window because JetStream BackOff overrides
+AckWait for redelivery timing.
 
 ## Configuration
 
@@ -250,10 +254,9 @@ durable consumer:
 ```
 
 In that mode, startup reads the effective `ack_wait` and `backoff` values from
-the durable consumer before subscribing. Missing, unreadable, non-positive, or
-too-small AckWait fails closed. Any effective BackOff sequence also fails
-closed. Operators using BackOff should leave runtime heartbeats disabled until
-BackOff-aware support is explicitly implemented.
+the durable consumer before subscribing. Missing, unreadable, non-positive,
+non-finite, or too-small timing fails closed. When BackOff is present, the
+first BackOff value is validated as the effective acknowledgement wait window.
 
 ## Metrics Direction
 
@@ -292,6 +295,6 @@ DLQ according to policy.
 ## Current Status
 
 This release includes optional runtime heartbeat support with effective
-AckWait-only startup validation, bind-only consumer-policy inspection, BackOff
-rejection, metrics, documentation, and tests. BackOff-aware heartbeat timing
-remains follow-up work.
+AckWait and BackOff startup validation, bind-only consumer-policy inspection,
+metrics, documentation, and tests. It remains disabled by default and must not
+be used as a substitute for final ACK, NAK, Term, retry, or DLQ decisions.

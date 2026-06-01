@@ -319,8 +319,8 @@ See [Headers-Only Delivery](headers-only-delivery.md).
 Ordered consumers are also intentionally separate from the production sink
 runner. They are useful for inspection and analysis, but they are not a
 replacement for durable pull consumers when writing to Oracle, files, or
-future sinks. See [Ordered Consumer Evaluation](ordered-consumer-evaluation.md)
-for the evaluation and follow-up tooling split.
+future sinks. See [Ordered Consumer Inspection](ordered-consumer-evaluation.md)
+for the read-only inspection boundary and replay tooling split.
 
 Push consumers are available as an explicit opt-in runner mode for deployments
 that already standardize on server-initiated delivery. They add callback
@@ -330,7 +330,7 @@ default. Push mode is manual-ACK only, bounded, and still routes messages
 through the same ACK-after-durable-success pipeline. The certification tests
 exercise callback error containment, temporary failure, permanent DLQ,
 flow-control, heartbeat, overflow, and shutdown paths. See
-[Push Consumer Evaluation](push-consumer-evaluation.md).
+[Push Consumer Mode](push-consumer-evaluation.md).
 
 ## Extension Model
 

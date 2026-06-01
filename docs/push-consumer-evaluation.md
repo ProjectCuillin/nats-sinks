@@ -1,6 +1,6 @@
-# Push Consumer Evaluation
+# Push Consumer Mode
 
-This page records the evaluation and current implementation posture for
+This page records the implementation status and design boundary for
 push-consumer support in `nats-sinks`. It is written for operators and
 maintainers who already use NATS push-consumer patterns and want to understand
 how those patterns fit the `nats-sinks` delivery contract.
@@ -14,6 +14,9 @@ The conclusion is deliberately conservative:
 - push support must never acknowledge before durable sink success,
 - delivery-contract and flow-control certification exists in the unit suite,
   while live NATS push-consumer testing remains explicitly environment-gated.
+
+Implementation status: available as an opt-in runtime mode. Pull consumers
+remain the default.
 
 ## Background
 

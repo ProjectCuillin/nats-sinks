@@ -394,7 +394,7 @@ classification, labels, and timing can reveal operational context. The
 and separated from durable sink writes. Production replay into sinks should use
 durable pull consumers and commit-then-acknowledge rather than ordered
 inspection consumers. See
-[Ordered Consumer Evaluation](ordered-consumer-evaluation.md).
+[Ordered Consumer Inspection](ordered-consumer-evaluation.md).
 
 Push-consumer support is disabled by default and must be explicitly enabled.
 It is manual ACK only, bounded by explicit pending-message and pending-byte
@@ -402,7 +402,7 @@ limits, and protected against unbounded callback intake. Flow-control errors,
 heartbeat events, callback exceptions, and queue saturation must be logged
 without payloads, credentials, private subject families, or sensitive metadata
 values. The certification tests prove these controls without exposing real
-subjects or payloads. See [Push Consumer Evaluation](push-consumer-evaluation.md).
+subjects or payloads. See [Push Consumer Mode](push-consumer-evaluation.md).
 
 Subject-aware observability has a disabled-by-default policy model, bounded
 prepared `labeled_metrics` rows, and a focused certification suite. NATS
