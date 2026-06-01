@@ -30,6 +30,10 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Tightened the Oracle Database version matrix follow-up for issue #424 so
+  blocked local certification entries now emit entry-specific sanitized reasons
+  and Autonomous Database Free container entries no longer look like ordinary
+  missing-image cases.
 - Completed the remaining BackOff-aware InProgress guardrail for issue #426.
   Optional `delivery.in_progress` can now validate safe
   `consumer_management.backoff_seconds` timing and bind-only effective

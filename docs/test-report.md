@@ -13,42 +13,45 @@ generated database passwords, or full raw logs from live systems.
 
 | Field | Value |
 | --- | --- |
-| Overall result | Pass for full local test-cycle validation and warning-cleanup fixes |
-| Report generated | 2026-05-31 full test-cycle validation for `v0.4.3` |
-| Project version | `0.4.2` development tree for the next release |
+| Overall result | Pass for issue `#424` Oracle Database matrix validation and full local check |
+| Report generated | 2026-06-01 issue `#424` validation for `v0.4.4` |
+| Project version | `0.4.3` development tree for the next release |
 | Python version | 3.12.4 |
-| Git revision checked | Bug branch for full-test-cycle findings |
-| Live service details | Local container-backed e2e helpers used short-lived local test services only |
+| Git revision checked | Issue branch for Oracle Database version matrix follow-up |
+| Live service details | No Oracle Database images were present locally; blocked-results and dry-run evidence used sanitized local files only |
 
-This refresh covers the full local check suite, the container-backed e2e suite,
-the Bandit warning-cleanup bug tracked as issue `#393`, and the Coherence
-protobuf warning-cleanup bug tracked as issue `#394`.
+This refresh covers the Oracle Database version matrix evidence model for issue
+`#424` and the repository standard local check suite. It verifies that untested
+Oracle Database entries produce explicit blocked evidence without exposing
+private registry references or pretending a compatibility run passed.
 
-No unresolved code, documentation, or focused validation defects were found
-after the fixes in this pass.
+No suitable Oracle Database container image was available locally for live
+single-instance certification. No live compatibility defect was found, so no
+managed bug was raised.
 
 ## Test Results
 
 | Test Area | Command | Result |
 | --- | --- | --- |
-| Full local check | `scripts/check.sh` | Pass after fix; included Ruff format and lint, mypy, version consistency, dependency manifest checks, backlog and bug report validation, Markdown link checks, full pytest suite with `1418 passed, 17 skipped`, encryption checks, documentation checks, sink checks, security checks, package build, SBOM generation, checksum generation, and Twine validation |
-| Container-backed e2e suite | `python scripts/run-container-e2e-suite.py --timeout-seconds 300` | Pass after fix; covered HTTP NGINX FIPS endpoint, Oracle MySQL Database, Oracle NoSQL Database, and Oracle Coherence Community Edition local test services |
-| Bandit warning regression | `python -m pytest tests/unit/test_security_script.py::test_bandit_source_scan_is_warning_free -q` | Pass after fix |
-| Security script | `scripts/security.sh` | Pass after fix; no high-confidence secret material found and no Bandit warning noise |
-| Coherence warning regression | `python -m pytest tests/unit/test_oracle_coherence_test_container.py::test_oracle_coherence_sink_e2e_sets_environment_for_pytest -q` | Pass after fix |
-| Coherence container-backed e2e | `python scripts/run-coherence-sink-e2e.py --timeout-seconds 300` | Pass after fix; `2 passed` with no warning summary |
+| Full local check | `scripts/check.sh` | Pass; included formatting, Ruff, mypy, version consistency, dependency manifest checks, backlog and bug report validation, Markdown link checks, full pytest suite with `1479 passed, 17 skipped`, focused sink checks with `143 passed`, documentation builds, sink/example validation, reduced multi-sink routing evidence, security checks, package build, SBOM generation, checksum generation, and Twine validation |
+| Oracle Database version matrix unit tests | `python -m pytest tests/unit/test_oracle_db_version_matrix.py -q` | Pass; `17 passed` |
+| Oracle Database full blocked-results evidence | `python scripts/run-oracle-db-version-matrix.py --include all --evidence-file /private/tmp/oracle-db-matrix-after.json` | Pass; single-instance entries reported `requires_image_ref`, Autonomous Database Free entries reported `requires_manual_config`, and all entries included sanitized blocked reasons |
+| Oracle Database dry-run plan | `python scripts/run-oracle-db-version-matrix.py --include oracle-free-26ai --image-ref oracle-free-26ai=registry.example.invalid/oracle/database-free:26.1.0 --dry-run --evidence-file /private/tmp/oracle-db-matrix-dry-run.json` | Pass; validated the explicit-image plan without starting Docker |
+| Ruff focused check | `python -m ruff check scripts/run-oracle-db-version-matrix.py tests/unit/test_oracle_db_version_matrix.py` | Pass |
+| Mypy focused check | `python -m mypy scripts/run-oracle-db-version-matrix.py` | Pass |
+| Documentation build | `python -m mkdocs build --strict` | Pass |
 
-The validation intentionally used synthetic local JSON and filesystem data. No
-live subjects, credentials, generated database passwords, private endpoints,
-wallet paths, certificate material, or container identifiers are retained in
-this report.
+The validation intentionally used synthetic local evidence files. No live
+subjects, credentials, generated database passwords, private endpoints, wallet
+paths, certificate material, private image references, or container identifiers
+are retained in this report.
 
 ## Documentation Evidence
 
 The following release-facing documentation was updated or validated:
 
 - [Mission Metadata](mission-metadata.md)
-- [Configuration](configuration.md)
-- [Security](security.md)
+- [Oracle Database Version Matrix](oracle-database-version-matrix.md)
+- [Testing](testing.md)
 
-The changelog records bugs `#393` and `#394` under `Unreleased`.
+The changelog records issue `#424` under `Unreleased`.
