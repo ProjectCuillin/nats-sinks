@@ -44,6 +44,7 @@ def test_readme_lists_production_and_experimental_sinks() -> None:
         "File",
         "Edge Spool",
         "HTTP",
+        "OCI Object Storage",
         "S3-Compatible Object Storage",
     ):
         assert production_sink in readme

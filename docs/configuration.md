@@ -20,8 +20,8 @@ and reviewable as described in
 
 The minimal example uses the local file sink because it does not require a
 database or credentials. Oracle Database, Oracle MySQL, Oracle NoSQL Database,
-Oracle Coherence Community Edition, the edge spool sink, HTTP, S3-compatible
-object storage, and the experimental Palantir Foundry and Gotham sinks use the
+Oracle Coherence Community Edition, the edge spool sink, HTTP, OCI Object
+Storage, S3-compatible object storage, and the experimental Palantir Foundry and Gotham sinks use the
 same generic runtime sections and add destination-specific fields inside the
 `sink` object. When a
 deployment needs to prepare several destinations for routing and future
@@ -2190,8 +2190,8 @@ group `nats_sinks.sinks`, and only if the package returns a valid
 contain a module path or class path. This is intentional: runtime configuration
 must not be able to choose arbitrary imports.
 
-First-party future Oracle-family sinks, such as OCI Object Storage,
-Oracle Berkeley DB, and OCI Streaming, are expected to be added as built-in
+First-party future Oracle-family sinks, such as Oracle Berkeley DB and
+OCI Streaming, are expected to be added as built-in
 connectors in this repository unless project governance changes that decision.
 They should not require `plugins.enabled`.
 
@@ -2266,6 +2266,11 @@ secret-handling guidance, and examples. The current production sinks are:
 - `"type": "http"` for a fixed HTTP endpoint. HTTPS validation, static and
   environment-backed headers, idempotency-key propagation, bounded request and
   response handling, and retry guidance live in [HTTP Sink](http-sink.md).
+- `"type": "oci_object_storage"` for Oracle Cloud Infrastructure Object
+  Storage. Namespace and bucket validation, deterministic object-key
+  strategies, duplicate verification, checksum metadata, optional OCI Vault
+  key selection, SDK auth modes, upload-manager thresholds, and gated live
+  test guidance live in [OCI Object Storage Sink](oci-object-storage-sink.md).
 - `"type": "s3"` for S3-compatible object storage. Bucket and prefix
   validation, deterministic object-key strategies, duplicate policies,
   metadata sidecars, optional gzip compression, credential modes, and
@@ -2275,8 +2280,8 @@ secret-handling guidance, and examples. The current production sinks are:
 This separation is part of the compatibility contract. Adding a future
 database or object-storage sink should add new sink-specific fields under
 `"sink"` without requiring existing Oracle Database, Oracle MySQL, Oracle
-NoSQL Database, Oracle Coherence Community Edition, file, spool, HTTP, or S3 users
-to change the rest of their configuration.
+NoSQL Database, Oracle Coherence Community Edition, file, spool, HTTP,
+OCI Object Storage, or S3 users to change the rest of their configuration.
 
 ## Payload Storage Modes
 

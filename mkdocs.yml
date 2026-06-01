@@ -51,6 +51,7 @@ nav:
       - Review Package Writer Sink: review-package-sink.md
       - Edge Spool Sink: spool-sink.md
       - HTTP Sink: http-sink.md
+      - OCI Object Storage Sink: oci-object-storage-sink.md
       - S3-Compatible Object Sink: s3-sink.md
       - Palantir Foundry Sink: foundry-sink.md
       - Palantir Gotham Sink: gotham-sink.md
@@ -158,3 +159,4 @@ nav:
       - Oracle First Sink: adr/0003-oracle-first-sink.md
       - Single Repository Namespace: adr/0004-single-repository-single-namespace.md
       - AckTerm And AckNext Evaluation: adr/0005-ackterm-acknext-evaluation.md
+      - First-Party OCI Object Storage Sink: adr/0006-first-party-oci-object-storage-sink.md

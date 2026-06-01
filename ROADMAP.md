@@ -121,6 +121,10 @@ release, and closed only after the containing release is published.
 - First-party S3-compatible object sink with deterministic object keys,
   conditional duplicate handling, optional metadata sidecars, optional gzip
   compression, bounded retries, and least-privilege object-storage guidance.
+- First-party OCI Object Storage sink with native OCI namespace and bucket
+  configuration, deterministic object keys, duplicate verification, checksum
+  metadata, OCI SDK auth modes, optional OCI Vault key selection, and gated
+  live certification guidance.
 - Encrypted edge spool-and-forward sink for disconnected operation, with
   bounded local custody, deterministic duplicate handling, priority-aware
   replay, and explicit forwarding into a final destination sink.
@@ -196,9 +200,6 @@ release, and closed only after the containing release is published.
   idempotency deployments.
 - Deeper Oracle merge insert-versus-match visibility if future Oracle driver
   metadata can support it reliably without guessing.
-- Native Oracle Cloud Infrastructure Object Storage sink design with
-  deterministic object keys, OCI identity support, checksums, multipart upload,
-  and least-privilege bucket guidance.
 - Oracle MySQL sink design for Oracle MySQL and Oracle MySQL HeatWave
   deployments, including Oracle MySQL Connector/Python evaluation, transaction
   commit timing, idempotent upserts, TLS verification, and least-privilege

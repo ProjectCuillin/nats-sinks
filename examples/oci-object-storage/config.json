@@ -1,0 +1,20 @@
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "oci-object-storage-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "oci_object_storage",
+    "namespace": "axaxnpcrorw5",
+    "bucket": "nats-sinks-events",
+    "prefix": "demo/events",
+    "region": "eu-amsterdam-1",
+    "auth_mode": "default_config",
+    "key_strategy": "stream_sequence",
+    "duplicate_policy": "verify_existing",
+    "metadata_mode": "object_metadata",
+    "checksum_mode": "md5_sha256"
+  }
+}

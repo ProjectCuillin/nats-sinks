@@ -255,6 +255,7 @@ def test_cli_registry_always_exposes_first_party_connectors() -> None:
         "gotham",
         "http",
         "mysql",
+        "oci_object_storage",
         "oracle",
         "oracle_nosql",
         "review_package",
@@ -269,6 +270,11 @@ def test_cli_registry_always_exposes_first_party_connectors() -> None:
     assert registry.connector("http").documentation == "docs/http-sink.md"
     assert registry.connector("http").production_ready is True
     assert registry.connector("mysql").requires_extra == "mysql"
+    assert registry.connector("oci_object_storage").requires_extra == "oci"
+    assert (
+        registry.connector("oci_object_storage").documentation == "docs/oci-object-storage-sink.md"
+    )
+    assert registry.connector("oci_object_storage").production_ready is True
     assert registry.connector("oracle_nosql").requires_extra == "oracle-nosql"
     assert registry.connector("oracle_nosql").production_ready is False
     assert registry.connector("oracle").production_ready is True

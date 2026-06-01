@@ -161,6 +161,8 @@ flowchart TB
   or staged delivery patterns. See [Edge Spool Sink](spool-sink.md).
 - **`nats_sinks.http`** writes events to configured HTTP endpoints. See
   [HTTP Sink](http-sink.md).
+- **`nats_sinks.oci_object_storage`** writes events to OCI Object Storage. See
+  [OCI Object Storage Sink](oci-object-storage-sink.md).
 - **`nats_sinks.s3`** writes objects to S3-compatible object storage. See
   [S3-Compatible Object Sink](s3-sink.md).
 - **`nats_sinks.foundry`** is an experimental Palantir Foundry connector. See

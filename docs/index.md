@@ -395,8 +395,7 @@ are implemented, tested, documented, and released.
 Planned areas include:
 
 - additional idempotency strategies,
-- Kafka, OCI Object Storage, Oracle Berkeley DB, OCI Streaming, and other sink
-  modules,
+- Kafka, Oracle Berkeley DB, OCI Streaming, and other sink modules,
 - Docker and Kubernetes deployment assets,
 - more live certification runbooks for secure NATS authentication deployments,
 - more JetStream consumer tuning options,

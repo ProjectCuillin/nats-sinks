@@ -82,7 +82,7 @@ not install connector packages dynamically at runtime, and do not grant the
 service account broader filesystem, network, database, or cloud permissions
 merely because a connector asks for them.
 
-Future Oracle-family sinks such as OCI Object Storage, Oracle Berkeley DB, and
+Oracle-family sinks such as OCI Object Storage, Oracle Berkeley DB, and
 OCI Streaming are expected to be first-party connectors in this repository
 unless project governance changes that posture. Palantir Foundry, Palantir
 Gotham, and other third-party platform

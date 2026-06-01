@@ -18,7 +18,7 @@ messages into another durable system, such as Oracle Database, Oracle
 Autonomous Database on Oracle Cloud Infrastructure (OCI), or another approved
 storage backend.
 
-`nats-sinks` is a Python package for building outbound NATS JetStream sink consumers. It provides a reusable runtime that owns JetStream delivery semantics and delegates destination writes to sink implementations. The current production sinks are Oracle Database, including OCI-hosted Oracle Autonomous Database deployments, Oracle MySQL, local files, encrypted edge spool files, fixed HTTP endpoints, and S3-compatible object storage.
+`nats-sinks` is a Python package for building outbound NATS JetStream sink consumers. It provides a reusable runtime that owns JetStream delivery semantics and delegates destination writes to sink implementations. The current production sinks are Oracle Database, including OCI-hosted Oracle Autonomous Database deployments, Oracle MySQL, local files, encrypted edge spool files, fixed HTTP endpoints, OCI Object Storage, and S3-compatible object storage.
 
 The project is intentionally suitable for mission-oriented environments such as
 defence logistics, operational reporting, secure platform telemetry, and
@@ -54,6 +54,7 @@ The production sink surface is intentionally small and explicit:
 - [File](https://nats-sinks.readthedocs.io/en/latest/file-sink/) for local JSON records.
 - [Edge Spool](https://nats-sinks.readthedocs.io/en/latest/spool-sink/) for encrypted disconnected custody and replay.
 - [HTTP](https://nats-sinks.readthedocs.io/en/latest/http-sink/) for fixed, idempotent endpoints.
+- [OCI Object Storage](https://nats-sinks.readthedocs.io/en/latest/oci-object-storage-sink/) for native Oracle Cloud Infrastructure object archives.
 - [S3-Compatible Object Storage](https://nats-sinks.readthedocs.io/en/latest/s3-sink/).
 
 Experimental and certification-stage sinks are available for evaluation, but
@@ -966,6 +967,8 @@ src/nats_sinks/sinks     Sink protocols and registry
 src/nats_sinks/oracle    Oracle sink implementation
 src/nats_sinks/mysql     Oracle MySQL sink implementation
 src/nats_sinks/http      HTTP sink implementation
+src/nats_sinks/oci_object_storage
+                          OCI Object Storage sink implementation
 src/nats_sinks/s3        S3-compatible object sink implementation
 src/nats_sinks/file      Local file sink implementation
 src/nats_sinks/cli       CLI entry point
@@ -988,6 +991,8 @@ Phase 1:
 - Oracle MySQL sink.
 - File sink.
 - HTTP sink for fixed endpoint forwarding with idempotency-key propagation.
+- OCI Object Storage sink with native OCI namespace and bucket configuration,
+  deterministic object keys, and duplicate verification.
 - S3-compatible object sink with deterministic object keys and conditional
   duplicate handling.
 - NATS reconnect tuning and connection event metrics.
@@ -1040,16 +1045,13 @@ Phase 1:
 Phase 2:
 
 - More idempotency strategies.
-- First-party Oracle-family sink designs for OCI Object Storage,
-  Oracle Berkeley DB, and OCI Streaming, plus deeper live certification for
+- First-party Oracle-family sink designs for Oracle Berkeley DB and
+  OCI Streaming, plus deeper live certification for
   the experimental Oracle NoSQL Database and Oracle Coherence Community
   Edition sinks.
 - Live-certification follow-up for the experimental Palantir Foundry Streams
   sink and experimental Palantir Gotham RevDB object sink.
 - Additional Oracle MySQL HeatWave tuning and certification guidance.
-- Native OCI Object Storage sink design with deterministic object keys,
-  workload identity support, checksums, multipart upload, and least-privilege
-  bucket guidance.
 - Kafka, search, warehouse, document database, key-value, and wide-column
   backend evaluation through the sink framework.
 - Public Docker image release publication automation, including signed image

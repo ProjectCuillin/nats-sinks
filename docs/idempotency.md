@@ -112,8 +112,9 @@ as success rather than creating duplicate business effects.
 ## Current Scope
 
 The current production implementations are Oracle Database, Oracle MySQL,
-FileSink, SpoolSink, HTTP, and S3-compatible object storage. Oracle duplicate handling is documented in
-[Oracle Sink](oracle-sink.md), including `merge`, configurable merge update
+FileSink, SpoolSink, HTTP, OCI Object Storage, and S3-compatible object
+storage. Oracle duplicate handling is documented in [Oracle Sink](oracle-sink.md),
+including `merge`, configurable merge update
 columns, `insert_ignore`, `insert`, and `append` behavior. Oracle MySQL
 duplicate handling is documented in [Oracle MySQL Sink](mysql-sink.md),
 including `upsert`, `insert_ignore`, idempotency key columns, and table routes.
@@ -131,6 +132,9 @@ including deterministic idempotency-key filenames, encrypted replay records,
 `skip_existing`, and replay cleanup after target sink success.
 HTTP idempotency-key propagation, timeout ambiguity, and retry guidance are
 documented in [HTTP Sink](http-sink.md).
+OCI Object Storage object key construction, conditional create behavior,
+duplicate verification, and timeout ambiguity are documented in
+[OCI Object Storage Sink](oci-object-storage-sink.md).
 S3-compatible object key construction, conditional create behavior, duplicate
 policies, and timeout ambiguity are documented in
 [S3-Compatible Object Sink](s3-sink.md).

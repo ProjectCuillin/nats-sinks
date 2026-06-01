@@ -63,6 +63,7 @@ from nats_sinks.foundry import FoundrySink
 from nats_sinks.gotham import GothamSink
 from nats_sinks.http import HttpSink
 from nats_sinks.mysql import MySqlSink
+from nats_sinks.oci_object_storage import OCIObjectStorageSink
 from nats_sinks.oracle import (
     OracleLineageReader,
     OracleSink,
@@ -94,8 +95,8 @@ def _registry(plugins: SinkPluginConfig | None = None) -> SinkRegistry:
     """Build the explicit sink connector registry.
 
     Oracle Database, Oracle MySQL, Oracle NoSQL Database, Oracle Coherence CE,
-    HTTP, S3-compatible object storage, and FileSink are first-party built-ins
-    and are always registered.
+    OCI Object Storage, HTTP, S3-compatible object storage, and FileSink are
+    first-party built-ins and are always registered.
     External connectors are loaded only when the JSON config explicitly enables
     plugin discovery and allow-lists the connector name.
     """
@@ -183,6 +184,18 @@ def _registry(plugins: SinkPluginConfig | None = None) -> SinkRegistry:
             requires_extra="crypto",
             documentation="docs/spool-sink.md",
             certification=("commit-then-ack", "unit", "replay"),
+        )
+    )
+    registry.register_connector(
+        SinkConnector(
+            name="oci_object_storage",
+            factory=OCIObjectStorageSink.from_mapping,
+            summary="Built-in Oracle Cloud Infrastructure Object Storage sink.",
+            built_in=True,
+            production_ready=True,
+            requires_extra="oci",
+            documentation="docs/oci-object-storage-sink.md",
+            certification=("commit-then-ack", "unit", "mock-contract", "live-gated"),
         )
     )
     registry.register_connector(

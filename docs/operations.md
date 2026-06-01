@@ -206,8 +206,9 @@ target sink returns success and `delete_after_replay` is enabled.
 Replay from JetStream into a sink is a write-capable recovery workflow. Treat
 it differently from ordered inspection. Ordered consumers are useful for
 bounded, read-only stream analysis, but replaying to Oracle Database, Oracle
-MySQL, files, fan-out routes, or future sinks must use durable pull consumers
-with the same commit-then-ACK behavior as the normal runner.
+MySQL, OCI Object Storage, files, fan-out routes, or other sinks must use
+durable pull consumers with the same commit-then-ACK behavior as the normal
+runner.
 
 Before replaying retained events, operators should review:
 
@@ -610,9 +611,10 @@ pytest tests/unit/test_fanout_certification.py tests/unit/test_fanout_sink.py
 This suite verifies the route-selection matrix, required ACK blocking,
 optional timeout behavior, no-route policies, CLI validation, and redaction
 behavior without contacting live infrastructure. It complements, but does not
-replace, destination-specific Oracle Database, Oracle MySQL, file, spool, or
-future sink certification. Oracle NoSQL Database follows the same optional
-target model with `oracle_nosql` defaults of `minimum_wait_ms=1000` and
+replace, destination-specific Oracle Database, Oracle MySQL, OCI Object
+Storage, file, spool, or other sink certification. Oracle NoSQL Database
+follows the same optional target model with `oracle_nosql` defaults of
+`minimum_wait_ms=1000` and
 `timeout_ms=5000`; treat it as an optional read model until the configured
 Oracle NoSQL Database store, proxy, consistency, backup, and restore posture
 has been reviewed for ACK-gated custody.
