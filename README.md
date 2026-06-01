@@ -51,6 +51,8 @@ The production sink surface is intentionally small and explicit:
 
 - [Oracle Database](https://nats-sinks.readthedocs.io/en/latest/oracle-sink/), including Oracle Autonomous Database on Oracle Cloud Infrastructure (OCI). See the [Oracle Database version matrix](https://nats-sinks.readthedocs.io/en/latest/oracle-database-version-matrix/) for the local compatibility-evidence model.
 - [Oracle MySQL](https://nats-sinks.readthedocs.io/en/latest/mysql-sink/).
+- [Oracle NoSQL Database](https://nats-sinks.readthedocs.io/en/latest/oracle-nosql-sink/).
+- [Oracle Coherence Community Edition](https://nats-sinks.readthedocs.io/en/latest/coherence-sink/).
 - [File](https://nats-sinks.readthedocs.io/en/latest/file-sink/) for local JSON records.
 - [Edge Spool](https://nats-sinks.readthedocs.io/en/latest/spool-sink/) for encrypted disconnected custody and replay.
 - [HTTP](https://nats-sinks.readthedocs.io/en/latest/http-sink/) for fixed, idempotent endpoints.
@@ -61,8 +63,6 @@ Experimental and certification-stage sinks are available for evaluation, but
 they should not be treated as production-certified until their documentation
 says so:
 
-- [Oracle NoSQL Database](https://nats-sinks.readthedocs.io/en/latest/oracle-nosql-sink/).
-- [Oracle Coherence Community Edition](https://nats-sinks.readthedocs.io/en/latest/coherence-sink/).
 - [Palantir Foundry](https://nats-sinks.readthedocs.io/en/latest/foundry-sink/) experimental sink.
 - [Palantir Gotham](https://nats-sinks.readthedocs.io/en/latest/gotham-sink/) experimental sink.
 
@@ -1046,9 +1046,8 @@ Phase 2:
 
 - More idempotency strategies.
 - First-party Oracle-family sink designs for Oracle Berkeley DB and
-  OCI Streaming, plus deeper live certification for
-  the experimental Oracle NoSQL Database and Oracle Coherence Community
-  Edition sinks.
+  OCI Streaming, plus deeper live certification for production Oracle NoSQL
+  Database and Oracle Coherence Community Edition deployment profiles.
 - Live-certification follow-up for the experimental Palantir Foundry Streams
   sink and experimental Palantir Gotham RevDB object sink.
 - Additional Oracle MySQL HeatWave tuning and certification guidance.

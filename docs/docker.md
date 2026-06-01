@@ -191,7 +191,7 @@ and limitations.
 ## Oracle NoSQL Database Test Backend
 
 The project includes a local-only Oracle NoSQL Database KVLite backend for the
-experimental Oracle NoSQL Database sink:
+Oracle NoSQL Database sink:
 
 ```bash
 python scripts/run-oracle-nosql-container-smoke.py

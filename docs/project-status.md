@@ -21,9 +21,12 @@ operator testing:
 - CLI validation and sink test commands;
 - Oracle Database sink;
 - Oracle MySQL sink;
+- Oracle NoSQL Database sink;
+- Oracle Coherence Community Edition sink;
 - File sink;
 - Edge Spool sink;
 - HTTP sink;
+- OCI Object Storage sink;
 - S3-compatible object sink;
 - payload encryption;
 - message authenticity verification;
@@ -42,8 +45,6 @@ The following areas are available for evaluation and focused testing, but
 should not be described as production-certified unless their dedicated
 documentation has accepted evidence for the intended deployment mode:
 
-- Oracle NoSQL Database sink;
-- Oracle Coherence Community Edition sink;
 - Palantir Foundry sink;
 - Palantir Gotham sink;
 - future external connector discovery;

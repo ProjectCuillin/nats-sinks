@@ -112,17 +112,17 @@ as success rather than creating duplicate business effects.
 ## Current Scope
 
 The current production implementations are Oracle Database, Oracle MySQL,
-FileSink, SpoolSink, HTTP, OCI Object Storage, and S3-compatible object
-storage. Oracle duplicate handling is documented in [Oracle Sink](oracle-sink.md),
-including `merge`, configurable merge update
+Oracle NoSQL Database, Oracle Coherence Community Edition, FileSink,
+SpoolSink, HTTP, OCI Object Storage, and S3-compatible object storage. Oracle
+duplicate handling is documented in [Oracle Sink](oracle-sink.md), including
+`merge`, configurable merge update
 columns, `insert_ignore`, `insert`, and `append` behavior. Oracle MySQL
 duplicate handling is documented in [Oracle MySQL Sink](mysql-sink.md),
 including `upsert`, `insert_ignore`, idempotency key columns, and table routes.
-The experimental Oracle NoSQL Database sink documents K/V-style table
-duplicate behavior in [Oracle NoSQL Database Sink](oracle-nosql-sink.md),
-including conditional `skip_existing`, unconditional `replace`, and
-`fail_existing` policies. The experimental Oracle Coherence Community Edition
-sink documents K/V duplicate behavior in
+The Oracle NoSQL Database sink documents K/V-style table duplicate behavior in
+[Oracle NoSQL Database Sink](oracle-nosql-sink.md), including conditional
+`skip_existing`, unconditional `replace`, and `fail_existing` policies. The
+Oracle Coherence Community Edition sink documents K/V duplicate behavior in
 [Oracle Coherence Community Edition Sink](coherence-sink.md), including
 `skip_existing`, `replace`, and `fail_existing` policies. File
 duplicate handling is documented in [File Sink](file-sink.md), including

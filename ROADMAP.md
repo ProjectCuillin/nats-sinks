@@ -208,12 +208,11 @@ release, and closed only after the containing release is published.
   itself remains backlog work.
 - Oracle Berkeley DB and OCI Streaming sink evaluations as first-party
   Oracle-family connector candidates. Oracle NoSQL Database and Oracle
-  Coherence Community Edition now have experimental first-party sinks. Oracle
-  NoSQL Database now has local KVLite container-backed e2e evidence, but deeper
-  deployment-mode certification remains required before production-ready
-  recommendation. Issue #319 tracks the Oracle NoSQL production-readiness
-  matrix, deterministic SDK-construction certification, and live certification
-  runbooks needed before connector metadata can be promoted.
+  Coherence Community Edition now have production first-party sinks with local
+  container-backed e2e evidence. Deeper deployment-mode certification and live
+  runbooks remain useful for specific Oracle NoSQL Database Cloud Service,
+  Cloud Simulator, and production Coherence cluster profiles, but the connector
+  metadata is no longer experimental.
 - Additional Oracle-family connector evaluations such as Oracle Autonomous AI
   Lakehouse, Oracle AI Data Platform, Oracle JSON document stores, OCI Cache
   Cluster, WebLogic JMS, Oracle TimesTen, Oracle Spatial and Graph profiles,

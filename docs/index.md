@@ -146,12 +146,11 @@ The current release provides the following production-ready foundation:
   pooling, TLS CA support, idempotent `upsert` and `insert_ignore` modes,
   subject-to-table routing, metadata persistence, payload normalization, and
   transaction commit before ACK.
-- `nats_sinks.oracle_nosql.OracleNoSqlSink`, an experimental first-party
-  Oracle NoSQL Database sink that stores one complete normalized event JSON
-  object in a configured JSON value field, with deterministic K/V-style keys,
-  conditional duplicate handling, bounded values, and SDK-backed live test
-  gating.
-- `nats_sinks.coherence.CoherenceSink`, an experimental first-party Oracle
+- `nats_sinks.oracle_nosql.OracleNoSqlSink`, a production first-party Oracle
+  NoSQL Database sink that stores one complete normalized event JSON object in
+  a configured JSON value field, with deterministic K/V-style keys, conditional
+  duplicate handling, bounded values, and SDK-backed live test gating.
+- `nats_sinks.coherence.CoherenceSink`, a production first-party Oracle
   Coherence Community Edition sink that stores one complete normalized event
   JSON object as a configured cache or map value, with deterministic
   idempotency keys, duplicate handling, bounded values, and container-backed
@@ -168,20 +167,21 @@ The current release provides the following production-ready foundation:
   for disconnected operation, bounded local custody, deterministic idempotency,
   priority-aware replay, and forwarding into a final destination sink.
 - A safe sink connector framework with first-party Oracle Database,
-  Oracle MySQL, Oracle Coherence Community Edition, file, spool, HTTP, and S3
-  connector descriptors, explicit registry resolution, public connector
-  metadata, and disabled-by-default allow-listed entry-point discovery for
-  reviewed external connectors.
+  Oracle MySQL, Oracle NoSQL Database, Oracle Coherence Community Edition,
+  file, spool, HTTP, OCI Object Storage, and S3 connector descriptors, explicit
+  registry resolution, public connector metadata, and disabled-by-default
+  allow-listed entry-point discovery for reviewed external connectors.
 - A named multi-sink configuration registry that lets one JSON file declare
-  several Oracle Database, Oracle MySQL, Oracle Coherence Community Edition,
-  file, spool, HTTP, or S3 sink instances for route validation, redacted
-  review, named health checks, and active fan-out execution.
+  several Oracle Database, Oracle MySQL, Oracle NoSQL Database, Oracle
+  Coherence Community Edition, file, spool, HTTP, OCI Object Storage, or S3
+  sink instances for route validation, redacted review, named health checks,
+  and active fan-out execution.
 - A disabled-by-default generic route-match policy selector and opt-in
   `fanout` sink that can match normalized subject, priority, classification,
   labels, and approved non-secret headers to logical target names and bounded
   ACK-gating policy for multi-sink delivery.
 - Tests and documentation for the commit-then-acknowledge invariant across the
-  core runtime and both production sinks.
+  core runtime and production sinks.
 
 The same features are intentionally useful in mission-oriented deployments:
 priority can signal handling urgency, classification can capture the handling
@@ -223,8 +223,9 @@ flowchart LR
 ## Package Status
 
 The current release is `0.4.3`. The project is in the `0.x` phase: it is a
-production-ready foundation with Oracle and local file sinks, while the public
-API remains intentionally small so it can stabilize before `1.0.0`.
+production-ready foundation with Oracle-family, HTTP, object-storage, file, and
+spool sinks, while the public API remains intentionally small so it can
+stabilize before `1.0.0`.
 
 ## Where To Start
 

@@ -41,6 +41,8 @@ def test_readme_lists_production_and_experimental_sinks() -> None:
     for production_sink in (
         "Oracle Database",
         "Oracle MySQL",
+        "Oracle NoSQL Database",
+        "Oracle Coherence Community Edition",
         "File",
         "Edge Spool",
         "HTTP",

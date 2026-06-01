@@ -419,9 +419,9 @@ troubleshooting guidance.
 ## Oracle NoSQL Database Sink And Test Backend
 
 The repository includes a local Oracle NoSQL Database KVLite backend and a
-container-backed e2e test for the experimental first-party Oracle NoSQL
-Database sink. The backend wraps Oracle's documented Community Edition KVLite
-image from GitHub Container Registry and is local test infrastructure only.
+container-backed e2e test for the first-party Oracle NoSQL Database sink. The
+backend wraps Oracle's documented Community Edition KVLite image from GitHub
+Container Registry and is local test infrastructure only.
 
 Run the deterministic asset tests without Docker:
 
@@ -471,7 +471,7 @@ behavior, and troubleshooting guidance.
 ## Oracle Coherence Community Edition Test Backend
 
 The repository includes a local Oracle Coherence Community Edition test backend
-for future Oracle Coherence sink and multi-sink routing work. The backend is a
+for Oracle Coherence sink and multi-sink routing validation. The backend is a
 test-only Oracle Linux 9 slim FIPS image that resolves the Oracle Coherence
 Community Edition runtime, gRPC proxy, and JSON modules during build. It starts
 a short-lived container, exposes the client endpoint only on a random loopback
@@ -501,9 +501,8 @@ Expected sanitized output:
 Oracle Coherence CE container smoke test passed with one verified JSON key/value entry.
 ```
 
-This backend does not implement the Oracle Coherence Community Edition sink and
-does not prove production Coherence durability. It is local test infrastructure
-for future sink certification, routing, and fan-out validation.
+This backend does not prove production Coherence durability. It is local test
+infrastructure for sink certification, routing, and fan-out validation.
 
 The Oracle Coherence sink e2e runner also runs the disconnected spool replay
 certification. It writes `1001` records directly, proves an unreachable
