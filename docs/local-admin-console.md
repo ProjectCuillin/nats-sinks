@@ -378,6 +378,31 @@ tool, and the open-source Palantir Blueprint React framework. The intended
 visual direction is a serious dark mission-operations and data-pipeline console
 without proprietary Palantir branding, proprietary assets, or cloned screens.
 
+The frontend workspace lives under `web/console/`. It is intentionally separate
+from the Python package and is not imported by ordinary `nats-sink` runtime
+code. Node.js is needed only when developing, building, or browser-testing the
+optional console frontend.
+
+```bash
+cd web/console
+npm install
+npm run build
+npm run test:ui
+```
+
+`npm run build` runs TypeScript checks and creates local bundled static assets.
+`npm run test:ui` runs Playwright browser tests against a loopback-only Vite
+server with synthetic same-origin API fixtures. If Playwright has not installed
+its browser binaries yet, run:
+
+```bash
+cd web/console
+npx playwright install chromium
+```
+
+These frontend commands are intentionally separate from the normal Python test
+suite so Node.js remains unnecessary for core runtime validation.
+
 Persistent layout:
 
 - fixed top classification banner,

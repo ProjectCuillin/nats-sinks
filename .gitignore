@@ -176,6 +176,13 @@ venv.bak/
 # mkdocs documentation
 /site
 
+# Local frontend dependencies and build/test output.
+node_modules/
+web/console/dist/
+web/console/playwright-report/
+web/console/test-results/
+*.tsbuildinfo
+
 # Container and image build artifacts.
 # Commit Dockerfiles, Compose examples, and scripts, but never commit actual
 # container images, exported root filesystems, OCI image layouts, or saved image
