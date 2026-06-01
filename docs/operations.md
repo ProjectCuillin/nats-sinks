@@ -295,11 +295,12 @@ redelivery if confirmation fails after durable sink or DLQ success. See
 JetStream `InProgress` support is available as an optional disabled-by-default
 heartbeat for long-running sink writes. It is treated as a bounded signal around
 active work, not as a success signal. The current guardrail requires either an
-explicit `consumer_management.ack_wait_seconds` value or a `bind_only` durable
-consumer whose effective AckWait can be inspected before fetch. Configured and
-effective BackOff timing are rejected for now, and the heartbeat interval must
-be below 80% of the verified AckWait window. See
-[InProgress Evaluation](in-progress-evaluation.md). Stable
+explicit `consumer_management.ack_wait_seconds` value, explicit
+`consumer_management.backoff_seconds`, or a `bind_only` durable consumer whose
+effective AckWait or BackOff policy can be inspected before fetch. When
+BackOff is present, the first BackOff value is the effective acknowledgement
+wait window, and the heartbeat interval must be below 80% of that verified
+window. See [InProgress Heartbeat](in-progress-evaluation.md). Stable
 InProgress metric names and operator guidance are available in the
 [InProgress Metrics Runbook](inprogress-metrics-runbook.md), including shell
 and Prometheus examples that keep payloads, subjects, destinations, and
@@ -339,7 +340,7 @@ Ordered-consumer support is available only through the read-only
 command does not construct a sink, does not write to destinations, and does not
 ACK production durable work. Replay into sinks should still use durable
 pull-consumer semantics with commit-then-acknowledge. See
-[Ordered Consumer Evaluation](ordered-consumer-evaluation.md).
+[Ordered Consumer Inspection](ordered-consumer-evaluation.md).
 
 Push-consumer support is available only as an explicit opt-in mode. It is
 manual-ACK only, bounded by queue and pending-byte limits, and still uses the
@@ -348,7 +349,7 @@ temporary failures without ACK, DLQ-before-ACK permanent failures, callback
 exception containment, flow-control and heartbeat option propagation, queue
 overflow, and shutdown intake behavior. Pull consumers remain the operational
 default because the worker controls when and how many messages are fetched.
-See [Push Consumer Evaluation](push-consumer-evaluation.md).
+See [Push Consumer Mode](push-consumer-evaluation.md).
 
 External metrics sharing should use the policy-controlled observability layer
 rather than ad hoc shell redirection or one-off scripts. The separate

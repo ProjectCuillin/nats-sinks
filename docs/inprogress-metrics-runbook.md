@@ -194,4 +194,4 @@ Keep these invariants intact when using or changing the runtime heartbeat:
 - metrics failures never cause early ACK and never mutate message envelopes.
 
 The detailed timing evaluation remains in
-[InProgress Evaluation](in-progress-evaluation.md).
+[InProgress Heartbeat](in-progress-evaluation.md).

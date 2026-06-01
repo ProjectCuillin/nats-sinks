@@ -379,11 +379,12 @@ JetStream acknowledgement wait window while work is still running, but it never
 turns work into a success. The runner starts it only during
 `sink.write_batch(...)` and stops it before final ACK, NAK, Term, DLQ, retry,
 or shutdown completion. It currently requires an explicit
-`consumer_management.ack_wait_seconds` value or a `bind_only` durable consumer
-whose effective AckWait can be verified at startup. It rejects configured or
-effective BackOff policies and requires the heartbeat interval to be below 80%
-of the verified AckWait window. See
-[InProgress Evaluation](in-progress-evaluation.md).
+`consumer_management.ack_wait_seconds` value, explicit
+`consumer_management.backoff_seconds`, or a `bind_only` durable consumer whose
+effective AckWait or BackOff policy can be verified at startup. When BackOff
+is configured or discovered, the first BackOff value is the effective
+acknowledgement wait window. The heartbeat interval must be below 80% of the
+verified effective window. See [InProgress Heartbeat](in-progress-evaluation.md).
 
 ```mermaid
 flowchart TD
@@ -842,23 +843,19 @@ the runner can verify safe timing from either local configuration or an
 existing durable consumer:
 
 - `nats.durable` must be `true`;
-- `consumer_management.ack_wait_seconds` must be set, or
+- `consumer_management.ack_wait_seconds` or
+  `consumer_management.backoff_seconds` must be set, or
   `consumer_management.mode` must be `bind_only` so the existing durable
   consumer can be inspected before fetch;
-- configured and effective `consumer_management.backoff_seconds`/JetStream
-  `BackOff` must remain unset;
-- `delivery.in_progress.interval_ms` must be below 80% of
-  the verified effective AckWait window.
-
-This first implementation intentionally avoids BackOff-based runtime
-heartbeats. BackOff can override AckWait in JetStream, so deployments using
-BackOff should keep `delivery.in_progress.enabled=false` until BackOff-aware
-heartbeat support is explicitly implemented.
+- configured or effective BackOff is supported only when the first BackOff
+  value can be validated as the effective acknowledgement wait window;
+- `delivery.in_progress.interval_ms` must be below 80% of the verified
+  effective AckWait or first BackOff window.
 
 | Field | Required | Default | Valid values | Description |
 | --- | --- | --- | --- | --- |
-| `enabled` | no | `false` | Boolean. | Enables the heartbeat while `sink.write_batch(...)` is active. Keep disabled unless the AckWait policy and sink latency have been reviewed. |
-| `interval_ms` | no | `5000` | Integer `1` to `3600000`, and less than 80% of AckWait when enabled. | Delay between heartbeat rounds. Each round calls the client `in_progress()` method for every raw message in the active batch. |
+| `enabled` | no | `false` | Boolean. | Enables the heartbeat while `sink.write_batch(...)` is active. Keep disabled unless the effective AckWait or BackOff policy and sink latency have been reviewed. |
+| `interval_ms` | no | `5000` | Integer `1` to `3600000`, and less than 80% of the effective AckWait or first BackOff window when enabled. | Delay between heartbeat rounds. Each round calls the client `in_progress()` method for every raw message in the active batch. |
 | `max_heartbeats` | no | `12` | Integer `1` to `10000`. | Maximum number of heartbeat rounds per active batch. When the limit is reached, the runner stops sending progress signals and preserves normal final ACK or failure behavior. |
 | `shutdown_timeout_ms` | no | `5000` | Integer `0` to `60000`. | Time allowed for the heartbeat task to stop before final acknowledgement handling continues. `0` cancels immediately. |
 
@@ -885,6 +882,25 @@ actively writing. A durable success still produces the final ACK only after the
 write returns successfully. A temporary or permanent failure after one or more
 progress signals still follows the normal NAK, redelivery, or DLQ path.
 
+When a managed consumer uses JetStream BackOff, set the heartbeat interval
+below 80% of the first BackOff value because that first value becomes the
+effective acknowledgement wait window:
+
+```json
+{
+  "consumer_management": {
+    "max_deliver": 3,
+    "backoff_seconds": [10, 30, 120]
+  },
+  "delivery": {
+    "in_progress": {
+      "enabled": true,
+      "interval_ms": 5000
+    }
+  }
+}
+```
+
 For least-privilege production deployments that pre-create consumers, use
 `bind_only` and omit `ack_wait_seconds` only when the runtime identity can read
 the existing durable consumer policy through `consumer_info`:
@@ -905,8 +921,10 @@ the existing durable consumer policy through `consumer_info`:
 ```
 
 In this shape, startup reads the effective consumer `ack_wait` and `backoff`
-fields. If AckWait is missing, unreadable, non-positive, too close to the
-heartbeat interval, or BackOff is present, the worker refuses to fetch messages.
+fields. If timing is missing, unreadable, non-positive, non-finite, or too
+close to the heartbeat interval, the worker refuses to fetch messages. When
+BackOff is present, the first BackOff value is used as the effective
+acknowledgement wait window.
 
 | Field | Required | Default | Valid values | Description |
 | --- | --- | --- | --- | --- |

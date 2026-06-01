@@ -105,7 +105,7 @@ and payload-byte limits, JSONL output-path validation, unsubscribe cleanup, and
 the CLI contract that no sink is built or written. Durable replay-to-sinks
 tests should stay on the normal commit-then-acknowledge contract and prove
 that replay never ACKs before durable sink success. See
-[Ordered Consumer Evaluation](ordered-consumer-evaluation.md) and
+[Ordered Consumer Inspection](ordered-consumer-evaluation.md) and
 [Durable Replay To Sinks](durable-replay-to-sinks.md).
 
 The durable replay design is covered by a documentation guardrail test. That
@@ -125,7 +125,7 @@ exception containment, and unchanged pull-mode behavior. Optional live NATS
 push-consumer certification is isolated behind
 `NATS_SINKS_PUSH_CONSUMER_INTEGRATION=1` so ordinary unit and release checks do
 not depend on a local server. See
-[Push Consumer Evaluation](push-consumer-evaluation.md).
+[Push Consumer Mode](push-consumer-evaluation.md).
 
 ## Bounded Property-Style Tests
 

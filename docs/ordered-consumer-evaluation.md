@@ -1,8 +1,9 @@
-# Ordered Consumer Evaluation
+# Ordered Consumer Inspection
 
-This page records the evaluation for possible ordered-consumer support in
-`nats-sinks`. It is written for operators and maintainers who need to inspect
-or replay stream content without weakening the production sink worker contract.
+This page records the implementation status and design boundary for
+ordered-consumer support in `nats-sinks`. It is written for operators and
+maintainers who need to inspect or replay stream content without weakening the
+production sink worker contract.
 
 The conclusion is intentionally strict:
 
@@ -13,6 +14,9 @@ The conclusion is intentionally strict:
   inspection tooling,
 - replaying into sinks should use durable pull consumers with
   commit-then-acknowledge, not ordered inspection consumers.
+
+Implementation status: available as the read-only `nats-sink inspect-ordered`
+CLI. Ordered consumers are not used for production sink writes.
 
 The current implementation adds a read-only `nats-sink inspect-ordered`
 command. It keeps ordered consumers in the inspection lane only: no sink is

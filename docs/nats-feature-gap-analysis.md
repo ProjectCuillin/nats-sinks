@@ -128,7 +128,7 @@ Current gap details:
 | NATS capability | NATS support | Current `nats-sinks` status | Suggested priority |
 | --- | --- | --- | --- |
 | Double ACK / AckSync | Client can wait for the server to confirm receipt of the ACK. | `delivery.ack_confirmation` is disabled by default and can use bounded `ack_sync` only after durable sink success or successful DLQ publication. Metrics distinguish attempts, successes, timeouts, failures, unsupported paths, and elapsed confirmation time. | Implemented as opt-in |
-| In-progress ACK | Extends `AckWait` while long processing continues. | Optional disabled-by-default runtime heartbeat is available with effective AckWait-only guardrails, bind-only consumer-policy inspection, BackOff rejection, and stable metrics. BackOff-aware heartbeat timing remains future work. See [InProgress Evaluation](in-progress-evaluation.md). | Implemented with BackOff support deferred |
+| In-progress ACK | Extends `AckWait` while long processing continues. | Optional disabled-by-default runtime heartbeat is available with effective AckWait and BackOff guardrails, bind-only consumer-policy inspection, and stable metrics. When BackOff is present, the first BackOff value is validated as the effective acknowledgement wait window. See [InProgress Heartbeat](in-progress-evaluation.md). | Implemented as opt-in |
 | Term ACK | Stops redelivery without marking successful processing. | Supported as explicit `dead_letter.ack_term_after_publish` policy only after DLQ publication succeeds. Disabled by default. | Implemented |
 | AckAll | ACK one message and implicitly ACK earlier messages. | Intentionally unsupported because commit-then-ack requires explicit per-message safety. | Not planned |
 | AckNone | Server treats delivery as success without client ACK. | Intentionally unsupported because it violates commit-then-ack. | Not planned |
@@ -212,7 +212,6 @@ Other gaps are good candidates for future work:
 
 - certified credentials-file, NKEY, and JWT workflows,
 - explicit consumer configuration and reconciliation,
-- explicit BackOff-aware `InProgress` heartbeat timing,
 - optional live push-consumer certification on disposable local NATS servers,
 - durable replay-to-sinks guidance that keeps destination writes on durable
   pull consumers,

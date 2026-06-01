@@ -204,7 +204,7 @@ public `JetStreamContext.subscribe` API and reports only a short sanitized
 reason, such as a missing `ordered_consumer` option or an unreadable client
 signature.
 
-See [Ordered Consumer Evaluation](ordered-consumer-evaluation.md) for the
+See [Ordered Consumer Inspection](ordered-consumer-evaluation.md) for the
 design decision and replay boundaries.
 
 ### `nats-sink stream-plan`

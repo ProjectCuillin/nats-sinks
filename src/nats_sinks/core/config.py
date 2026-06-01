@@ -1423,27 +1423,25 @@ def validate_in_progress_consumer_policy(
             "effective JetStream consumer policy can be verified before startup"
         )
     if consumer_management.backoff_seconds is not None:
-        raise ConfigurationError(
-            "delivery.in_progress.enabled does not yet support "
-            "consumer_management.backoff_seconds; configure AckWait-only timing "
-            "or keep InProgress disabled"
-        )
-    if consumer_management.ack_wait_seconds is None:
+        effective_wait_seconds = consumer_management.backoff_seconds[0]
+    elif consumer_management.ack_wait_seconds is not None:
+        effective_wait_seconds = consumer_management.ack_wait_seconds
+    else:
         if consumer_management.mode == "bind_only":
             return
         raise ConfigurationError(
             "delivery.in_progress.enabled requires consumer_management.ack_wait_seconds "
+            "or consumer_management.backoff_seconds "
             "unless consumer_management.mode='bind_only' verifies an existing durable "
             "consumer before startup"
         )
 
-    ack_wait_ms = consumer_management.ack_wait_seconds * 1000
-    safe_interval_ms = ack_wait_ms * IN_PROGRESS_ACK_WAIT_SAFETY_RATIO
+    safe_interval_ms = effective_wait_seconds * 1000 * IN_PROGRESS_ACK_WAIT_SAFETY_RATIO
     if delivery.in_progress.interval_ms >= safe_interval_ms:
         raise ConfigurationError(
             "delivery.in_progress.interval_ms must be meaningfully lower than "
-            "consumer_management.ack_wait_seconds; use an interval below 80% of "
-            "the effective AckWait window"
+            "the effective JetStream acknowledgement wait window; use an interval "
+            "below 80% of the effective AckWait or first BackOff window"
         )
 
 
