@@ -12,6 +12,10 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the local admin console research and design note for issue #435. The
+  new documentation defines the optional, local-first, read-only phase-1
+  console scope, security model, API/UI boundaries, test strategy, demo
+  container expectations, and the follow-up UI implementation backlog.
 - Added simple first setup and simple service setup documentation for issue
   #433 across every sink page, including CLI-based demo configuration, two
   manual publish commands, and Oracle Linux and Debian systemd service
