@@ -52,8 +52,14 @@ if [ "${NATS_SINKS_RUN_LIVE_ORACLE:-0}" = "1" ]; then
 fi
 
 if [ "${NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX:-0}" = "1" ]; then
-  python scripts/run-oracle-db-version-matrix.py \
-    --include "${NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE:-oracle-free-23ai}"
+  set -- --include "${NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE:-oracle-free-23ai}"
+  if [ "${NATS_SINKS_ORACLE_DB_VERSION_MATRIX_ALLOW_PULL:-0}" = "1" ]; then
+    set -- "$@" --allow-pull
+  fi
+  if [ "${NATS_SINKS_ORACLE_DB_VERSION_MATRIX_PRESERVE_PULLED_IMAGES:-0}" = "1" ]; then
+    set -- "$@" --preserve-pulled-images
+  fi
+  python scripts/run-oracle-db-version-matrix.py "$@"
 fi
 
 if [ "${NATS_SINKS_RUN_LIVE_E2E:-0}" = "1" ]; then

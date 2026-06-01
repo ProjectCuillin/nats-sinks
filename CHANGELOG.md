@@ -52,6 +52,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Changed the Oracle Database version matrix runner for issue #453 so images
+  pulled during a local certification run are removed by default after the
+  short-lived container is cleaned up. Images that were already present remain
+  untouched, and maintainers can opt out with `--preserve-pulled-images` when
+  local debugging needs a retained image.
 - Fixed bug #447 by making the Oracle Database version matrix runner detect
   allowlisted container setup-failure output before waiting for the full
   readiness timeout, while keeping sanitized evidence and cleanup behavior.
