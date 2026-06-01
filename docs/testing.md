@@ -584,6 +584,24 @@ blocked-results report. The report records each matrix entry, its container
 mode, and the public reason it remains untested without starting Docker or
 embedding local registry details.
 
+## Rendered Service-Discovery Configuration Validation
+
+Rendered configuration review is tested as an offline CLI path. It validates
+the same runtime JSON as `nats-sink validate` and, when supplied, checks a
+public-safe metadata sidecar with renderer, discovery mode, review status, and
+a SHA-256 digest of the rendered config file:
+
+```bash
+nats-sink validate-rendered-config config.json \
+  --metadata rendered-config.metadata.json
+```
+
+The command must not contact Consul, Kubernetes, NATS, Oracle Database, or any
+destination service. Unit tests use fake config files and fake metadata to
+cover malformed rendered config, missing metadata, forbidden metadata,
+secret-looking values, endpoint-like values, digest mismatch, JSON output, and
+compatibility with existing config validation.
+
 ## Subject-Aware Observability Certification
 
 Subject-aware observability has its own focused certification suite because

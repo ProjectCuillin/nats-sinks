@@ -36,6 +36,7 @@ that might accidentally weaken ACK ordering or secret handling.
 ```bash
 nats-sink run config.json
 nats-sink validate config.json
+nats-sink validate-rendered-config config.json --metadata rendered-config.metadata.json
 nats-sink show-effective-config config.json
 nats-sink export-catalogue-manifest config.json --dataset-name orders-events
 nats-sink test-sink config.json
@@ -109,6 +110,27 @@ nats-sink export-catalogue-manifest config.json \
 Existing output files are not replaced unless `--overwrite` is set. See
 [Catalogue Manifest Export](catalogue-manifest.md) for the manifest shape and
 governance boundary.
+
+### `nats-sink validate-rendered-config`
+
+Validates a pre-rendered service-discovery configuration artifact before the
+worker starts. The command runs the same config and sink validation path as
+`nats-sink validate`, then optionally validates a public-safe metadata sidecar
+that records the renderer, discovery mode, review status, and SHA-256 digest of
+the rendered config file.
+
+```bash
+nats-sink validate-rendered-config config.json \
+  --metadata rendered-config.metadata.json
+```
+
+Use `--require-metadata` in controlled deployment pipelines where a rendered
+configuration must carry review evidence. Use `--format json` to produce a
+safe machine-readable report. The command does not contact Consul,
+Kubernetes, NATS, Oracle Database, or any sink destination.
+
+See [Service Registration And Discovery](service-discovery.md) for the
+metadata sidecar shape and review boundary.
 
 ### `nats-sink show-effective-config`
 

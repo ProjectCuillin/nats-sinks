@@ -12,6 +12,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added offline rendered service-discovery configuration validation for issue
+  #341. The new `nats-sink validate-rendered-config` command validates the
+  normal runtime JSON plus an optional public-safe review metadata sidecar
+  without contacting Consul, Kubernetes, NATS, Oracle Database, or any sink
+  destination.
 - Added issue #423 documentation subpages for each Oracle Database version
   matrix entry and clarified whether each entry is locally container-tested,
   OCI cloud-tested, passed, failed, or still untested.

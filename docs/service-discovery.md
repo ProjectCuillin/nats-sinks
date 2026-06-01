@@ -44,6 +44,72 @@ from configuration review.
 | Pre-rendered configuration | Strict environments prefer immutable reviewed config files. | Resolve service names during deployment and render explicit endpoints into reviewed JSON. |
 | Static reviewed endpoints | Small deployments do not need discovery. | Static explicit configuration is often safest and easiest to audit. |
 
+## Rendered Configuration Review
+
+When a deployment uses Consul Template, Kubernetes projected files, release
+automation, or another approved renderer, validate the rendered JSON before the
+worker starts:
+
+```bash
+nats-sink validate-rendered-config /etc/nats-sinks/config.json \
+  --metadata /etc/nats-sinks/rendered-config.metadata.json
+```
+
+This command reuses the normal `nats-sink validate` path for the runtime
+configuration and then checks an optional public-safe metadata sidecar. It does
+not contact Consul, Kubernetes, NATS, Oracle Database, or any sink destination.
+It is an offline review step for deployment automation, not a runtime discovery
+loop.
+
+The metadata sidecar binds the reviewed config file to a digest and records how
+the file was rendered:
+
+```json
+{
+  "schema": "nats_sinks.rendered_config_review.v1",
+  "renderer": "consul-template",
+  "rendered_at": "2026-06-01T10:00:00Z",
+  "discovery_mode": "pre-rendered",
+  "service_registry": "consul",
+  "review_status": "reviewed",
+  "change_control": "review-424",
+  "owner": "platform-team",
+  "config_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "notes": ["offline review only"]
+}
+```
+
+The allowed renderer names are `consul-template`, `kubernetes-projection`,
+`platform-automation`, `release-automation`, `systemd-environmentfile`,
+`manual-review`, and `other-approved`. The allowed discovery modes are
+`pre-rendered`, `static-reviewed`, `kubernetes-service-dns`,
+`platform-load-balancer`, `service-mesh-sidecar`, and `consul-template`.
+The allowed service registry values are `consul`, `kubernetes`, `platform`,
+`service-mesh`, `static`, `none`, and `other-approved`.
+
+The sidecar must not include endpoints, private locators, credentials, wallet
+paths, tokens, subjects, table names, payload-derived fields, or live topology
+details. If a digest is present and does not match the rendered config file,
+validation fails before any worker start or JetStream ACK can happen.
+
+Use `--require-metadata` in controlled deployment pipelines when every rendered
+configuration must carry review metadata:
+
+```bash
+nats-sink validate-rendered-config /etc/nats-sinks/config.json \
+  --metadata /etc/nats-sinks/rendered-config.metadata.json \
+  --require-metadata
+```
+
+Use JSON output when a release or deployment pipeline needs a public-safe
+review artifact:
+
+```bash
+nats-sink validate-rendered-config /etc/nats-sinks/config.json \
+  --metadata /etc/nats-sinks/rendered-config.metadata.json \
+  --format json
+```
+
 ## Registration Versus Dependency Discovery
 
 Registering the nats-sinks worker is different from discovering its
