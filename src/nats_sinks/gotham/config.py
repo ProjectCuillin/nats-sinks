@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from typing import Literal
-from urllib.parse import quote, urlsplit
+from urllib.parse import SplitResult, quote, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -74,6 +74,16 @@ def _validate_public_text(value: str | None, *, field: str) -> str | None:
     return rendered
 
 
+def _validated_url_port(parsed: SplitResult, *, field: str) -> int | None:
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"{field} port must be between 1 and 65535") from exc
+    if port is not None and port < 1:
+        raise ValueError(f"{field} port must be between 1 and 65535")
+    return port
+
+
 def _validate_url(
     value: str,
     *,
@@ -99,6 +109,7 @@ def _validate_url(
         raise ValueError(f"{field} must include a host")
     if parsed.username or parsed.password:
         raise ValueError(f"{field} must not include userinfo")
+    _validated_url_port(parsed, field=field)
     if parsed.fragment:
         raise ValueError(f"{field} must not include a fragment")
     if parsed.query:
@@ -213,10 +224,11 @@ class GothamSinkConfig(BaseModel):
         for item in value:
             if not isinstance(item, str):
                 raise ValueError("endpoint_allowed_hosts entries must be strings")
-            host = item.strip().lower()
+            stripped = item.strip()
+            host = stripped.casefold()
             if not host:
                 raise ValueError("endpoint_allowed_hosts entries must not be empty")
-            if host != item or _contains_control_characters(item):
+            if stripped != item or _contains_control_characters(item):
                 raise ValueError(
                     "endpoint_allowed_hosts entries must not contain padding or control characters"
                 )

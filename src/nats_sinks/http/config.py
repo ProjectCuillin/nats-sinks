@@ -175,6 +175,12 @@ def _validate_url(
         raise ValueError("sink.url must include a host")
     if parsed.username or parsed.password:
         raise ValueError("sink.url must not include userinfo")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("sink.url port must be between 1 and 65535") from exc
+    if port is not None and port < 1:
+        raise ValueError("sink.url port must be between 1 and 65535")
     if parsed.fragment:
         raise ValueError("sink.url must not include a fragment")
     if parsed.query:

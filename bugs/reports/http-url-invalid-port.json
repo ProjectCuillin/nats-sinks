@@ -1,0 +1,25 @@
+{
+  "id": "http-url-invalid-port",
+  "title": "[Bug]: HTTP sink URL validation accepts invalid port text",
+  "area": "Configuration",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["sink-http", "security", "testing"],
+  "summary": "The HTTP sink URL validator can accept a URL with a non-numeric or out-of-range port.",
+  "observed": "Configuration validation checks the scheme, host, path, query, and userinfo, but it does not force parsing of the URL port.",
+  "expected": "HTTP sink configuration must reject malformed or out-of-range endpoint ports before any client write is attempted.",
+  "reproduction": "Run the focused Python quality regression test for HTTP sink invalid port validation.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_http_config_rejects_invalid_endpoint_port",
+  "impact": "Invalid endpoint configuration can reach runtime and fail later with a less actionable client error.",
+  "delivery_semantics": "The fix keeps malformed HTTP destination configuration out of delivery processing before any JetStream messages are consumed.",
+  "security": "Failing closed on endpoint shape keeps outbound egress configuration reviewable.",
+  "acceptance": [
+    "HTTP sink configuration rejects non-numeric endpoint ports.",
+    "HTTP sink configuration rejects out-of-range endpoint ports.",
+    "Valid loopback testing URLs continue to validate when explicitly enabled."
+  ],
+  "tests": "Run the focused Python quality regression test and the HTTP sink unit tests.",
+  "documentation": "No public documentation change is required because the existing HTTPS endpoint contract remains the same.",
+  "closeout": "Close only after the release containing the URL validation fix is published."
+}

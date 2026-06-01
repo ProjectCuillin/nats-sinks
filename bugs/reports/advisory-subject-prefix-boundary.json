@@ -1,0 +1,25 @@
+{
+  "id": "advisory-subject-prefix-boundary",
+  "title": "[Bug]: JetStream advisory subject classifier matches unsafe token prefixes",
+  "area": "Metrics and observability",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["nats", "observability", "testing"],
+  "summary": "The JetStream advisory kind classifier treats subjects with a matching text prefix as known advisories even when the next token boundary is missing.",
+  "observed": "A subject such as an API-like prefix with extra characters can be classified as a supported advisory kind.",
+  "expected": "Advisory kind inference must match either the exact advisory subject or a prefix followed by a dot token separator.",
+  "reproduction": "Run the focused Python quality regression test for advisory subject token boundaries.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_advisory_kind_requires_token_boundary",
+  "impact": "Unsupported advisory subjects can be counted under the wrong low-cardinality metric.",
+  "delivery_semantics": "The fix affects observation-only advisory classification and must not influence ACK, retry, or DLQ behavior.",
+  "security": "Strict token-boundary matching avoids misleading operational evidence.",
+  "acceptance": [
+    "Known advisory subjects still classify correctly.",
+    "Subjects that merely share a text prefix classify as unsupported.",
+    "Observation-only metrics behavior remains bounded and safe."
+  ],
+  "tests": "Run the focused Python quality regression test and existing advisory tests.",
+  "documentation": "No public documentation change is required because advisory classification remains internal.",
+  "closeout": "Close only after the release containing the advisory classifier fix is published."
+}

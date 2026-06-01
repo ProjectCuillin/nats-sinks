@@ -109,6 +109,15 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Fixed
 
+- Fixed Python quality-hunt bugs #401 through #415 by tightening static sink
+  URL port validation, case-normalizing Foundry and Gotham allowed hosts,
+  de-duplicating case-varied NATS standard headers, requiring advisory subject
+  token boundaries, making header lookup tolerant of unexpected mapping keys,
+  normalizing semicolon-delimited label list items consistently, rejecting
+  padded or control-character file extensions, rejecting non-finite review
+  package JSON, preserving security labels during spool replay, rejecting
+  ambiguous spool replay header and integer field types, and limiting Oracle
+  identifiers to table or schema-table names.
 - Fixed security-scan warning hygiene bug #393 so reviewed Bandit suppressions
   no longer emit warning noise during the local security gate while preserving
   allow-list validated SQL and configuration review boundaries.

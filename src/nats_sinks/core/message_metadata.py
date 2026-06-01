@@ -94,10 +94,14 @@ def normalise_labels_value(value: object | None) -> tuple[str, ...]:
         rendered = normalise_metadata_value(item)
         if rendered is None:
             continue
-        if rendered in seen:
-            continue
-        labels.append(rendered)
-        seen.add(rendered)
+        for part in rendered.split(LABEL_SEPARATOR):
+            label = normalise_metadata_value(part)
+            if label is None:
+                continue
+            if label in seen:
+                continue
+            labels.append(label)
+            seen.add(label)
     return tuple(labels)
 
 
@@ -113,9 +117,9 @@ def labels_to_storage_string(labels: object | None) -> str | None:
 def case_insensitive_header(headers: Mapping[str, str], name: str) -> str | None:
     """Look up a header by name without depending on publisher casing."""
 
-    wanted = name.lower()
+    wanted = name.casefold()
     for key, value in headers.items():
-        if key.lower() == wanted:
+        if isinstance(key, str) and key.casefold() == wanted:
             return value
     return None
 

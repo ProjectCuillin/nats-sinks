@@ -1,0 +1,25 @@
+{
+  "id": "foundry-allowed-host-case-normalization",
+  "title": "[Bug]: Foundry endpoint host allow-list rejects uppercase host names",
+  "area": "Configuration",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["sink-new", "testing"],
+  "summary": "The Foundry endpoint host allow-list claims to normalize host names but rejects uppercase host entries.",
+  "observed": "Allow-list entries are lowercased and then compared with the original value, causing uppercase host names to fail.",
+  "expected": "Foundry host allow-list entries should normalize case while still rejecting padding, separators, and duplicate hosts.",
+  "reproduction": "Run the focused Python quality regression test for Foundry host allow-list case normalization.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_foundry_allowed_hosts_normalize_case",
+  "impact": "Operators can get unnecessary configuration failures for hostnames that are equivalent under DNS case rules.",
+  "delivery_semantics": "The fix affects configuration validation only and does not change ACK behavior.",
+  "security": "Case normalization preserves the same allow-list boundary while making validation deterministic.",
+  "acceptance": [
+    "Foundry endpoint_allowed_hosts accepts uppercase hostnames by normalizing them to lowercase.",
+    "Duplicate hosts are still rejected after normalization.",
+    "Padding, path separators, userinfo, and port text remain rejected."
+  ],
+  "tests": "Run the focused Python quality regression test and the Foundry sink tests.",
+  "documentation": "No public documentation change is required because host allow-list semantics remain host-equivalence based.",
+  "closeout": "Close only after the release containing the Foundry allow-list normalization fix is published."
+}
