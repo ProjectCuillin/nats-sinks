@@ -406,6 +406,8 @@ def main():
             "nats-sink file sink smoke",
             [str(VENV_DIR / "bin" / "nats-sink"), "test-sink", str(CONFIG_FILE)],
         ),
+        ("nats-sink-console version", [str(VENV_DIR / "bin" / "nats-sink-console"), "--version"]),
+        ("nats-sink-console help", [str(VENV_DIR / "bin" / "nats-sink-console"), "--help"]),
         ("nats-sink-metrics version", [str(VENV_DIR / "bin" / "nats-sink-metrics"), "--version"]),
         ("nats-sink-metrics help", [str(VENV_DIR / "bin" / "nats-sink-metrics"), "--help"]),
         (

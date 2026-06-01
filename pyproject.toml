@@ -97,6 +97,7 @@ Source = "https://github.com/ProjectCuillin/nats-sinks/"
 
 [project.scripts]
 nats-sink = "nats_sinks.cli.main:app"
+nats-sink-console = "nats_sinks.console.cli:app"
 nats-sink-metrics = "nats_sinks.cli.metrics:app"
 nats-sink-observe = "nats_sinks.cli.observability:app"
 

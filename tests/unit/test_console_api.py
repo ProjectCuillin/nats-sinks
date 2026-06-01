@@ -1,0 +1,123 @@
+# SPDX-FileCopyrightText: 2026 Johan Louwers <louwersj@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
+from __future__ import annotations
+
+import json
+from http import HTTPStatus
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from nats_sinks.console.api import ConsoleApiState, api_response_for_path, security_headers
+from nats_sinks.console.cli import app
+from nats_sinks.console.config import (
+    CONSOLE_CONFIG_SCHEMA,
+    ClassificationBannerConfig,
+    ConsoleConfig,
+)
+
+
+def _state(config: ConsoleConfig | None = None) -> ConsoleApiState:
+    return ConsoleApiState(
+        config=config or ConsoleConfig(schema=CONSOLE_CONFIG_SCHEMA),
+        config_path=Path("console.json"),
+        started_at_epoch_seconds=0,
+    )
+
+
+def test_health_endpoint_is_read_only_and_does_not_expose_delivery_controls() -> None:
+    status, payload = api_response_for_path(_state(), "/api/v1/healthz")
+
+    assert status is HTTPStatus.OK
+    assert payload["schema"] == "nats_sinks.console.health.v1"
+    assert payload["status"] == "ok"
+    assert payload["read_only"] is True
+    assert payload["delivery_controls_enabled"] is False
+
+
+def test_bootstrap_endpoint_reports_local_loopback_and_pending_auth_slice() -> None:
+    status, payload = api_response_for_path(_state(), "/api/v1/bootstrap?ignored=true")
+
+    assert status is HTTPStatus.OK
+    assert payload["schema"] == "nats_sinks.console.bootstrap.v1"
+    assert payload["api_prefix"] == "/api/v1"
+    assert payload["bind"] == {"host": "127.0.0.1", "port": 8765, "loopback_only": True}
+    assert payload["authentication"] == {
+        "required": True,
+        "implemented": False,
+        "implementation_issue": 436,
+    }
+    assert payload["delivery_controls_enabled"] is False
+
+
+def test_classification_endpoint_uses_configured_safe_banner() -> None:
+    config = ConsoleConfig(
+        schema=CONSOLE_CONFIG_SCHEMA,
+        classification=ClassificationBannerConfig(
+            label="LOCAL TEST",
+            short_label="LT",
+            environment_name="DEV",
+            system_name="nats-sinks",
+        ),
+    )
+
+    status, payload = api_response_for_path(_state(config), "/api/v1/classification")
+
+    assert status is HTTPStatus.OK
+    assert payload["configured"] is True
+    assert payload["banner"]["label"] == "LOCAL TEST"
+    assert payload["banner"]["short_label"] == "LT"
+
+
+def test_unknown_endpoint_returns_sanitized_not_found() -> None:
+    status, payload = api_response_for_path(_state(), "/api/v1/unknown")
+
+    assert status is HTTPStatus.NOT_FOUND
+    assert payload == {
+        "schema": "nats_sinks.console.error.v1",
+        "error": "not_found",
+        "message": "Console API endpoint not found.",
+    }
+
+
+def test_state_changing_method_is_blocked_in_backend_skeleton() -> None:
+    status, payload = api_response_for_path(_state(), "/api/v1/healthz", method="POST")
+
+    assert status is HTTPStatus.METHOD_NOT_ALLOWED
+    assert payload["error"] == "method_not_allowed"
+    assert "read-only" in payload["message"]
+
+
+def test_security_headers_are_strict_for_local_api() -> None:
+    headers = security_headers()
+
+    assert headers["Cache-Control"] == "no-store"
+    assert headers["X-Frame-Options"] == "DENY"
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
+    assert "object-src 'none'" in headers["Content-Security-Policy"]
+
+
+def test_check_config_cli_validates_console_config(tmp_path: Path) -> None:
+    path = tmp_path / "console.json"
+    path.write_text(json.dumps({"schema": CONSOLE_CONFIG_SCHEMA}), encoding="utf-8")
+
+    result = CliRunner().invoke(app, ["check-config", "--config", str(path)])
+
+    assert result.exit_code == 0, result.output
+    assert "Console config OK" in result.output
+    assert "bind=127.0.0.1:8765" in result.output
+
+
+def test_disabled_console_config_refuses_serve_before_binding(tmp_path: Path) -> None:
+    path = tmp_path / "console.json"
+    path.write_text(
+        json.dumps({"schema": CONSOLE_CONFIG_SCHEMA, "enabled": False}),
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(app, ["serve", "--config", str(path)])
+
+    assert result.exit_code == 2
+    assert "console is disabled" in result.output
