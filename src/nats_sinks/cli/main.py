@@ -52,6 +52,11 @@ from nats_sinks.core.ordered_inspection import (
     validate_ordered_inspection_options,
     write_ordered_inspection_jsonl,
 )
+from nats_sinks.core.rendered_config import (
+    RenderedConfigValidationError,
+    rendered_config_review_json_text,
+    validate_rendered_config_review,
+)
 from nats_sinks.core.runner import JetStreamSinkRunner
 from nats_sinks.core.stream_management import (
     StreamManagementOptions,
@@ -523,6 +528,71 @@ def validate(config: Annotated[Path, typer.Argument(exists=True, readable=True)]
     typer.echo("Configuration is valid.")
     typer.echo(f"Active sink: {loaded.sink.type}")
     typer.echo("ACK policy: commit-then-acknowledge")
+    _print_named_sink_report(loaded)
+
+
+@app.command("validate-rendered-config")
+def validate_rendered_config(
+    config: Annotated[Path, typer.Argument(exists=True, readable=True)],
+    metadata: Annotated[
+        Path | None,
+        typer.Option(
+            "--metadata",
+            exists=True,
+            readable=True,
+            help="Optional rendered-configuration review metadata JSON file.",
+        ),
+    ] = None,
+    require_metadata: Annotated[
+        bool,
+        typer.Option(
+            "--require-metadata",
+            help="Fail when no rendered-configuration metadata file is supplied.",
+        ),
+    ] = False,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = "text",
+) -> None:
+    """Validate a pre-rendered service-discovery configuration artifact.
+
+    This offline review command combines the normal configuration validation
+    path with optional rendered-config metadata and digest checks. It never
+    contacts Consul, Kubernetes, NATS, Oracle, or any destination service.
+    """
+
+    loaded = _load_or_exit(config)
+    try:
+        _validate_all_sink_configs(loaded)
+        review = validate_rendered_config_review(
+            config,
+            metadata_path=metadata,
+            require_metadata=require_metadata,
+        )
+    except (ConfigurationError, PydanticValidationError, RenderedConfigValidationError) as exc:
+        typer.echo(f"Configuration error: {exc}", err=True)
+        raise typer.Exit(2) from exc
+
+    if output_format == "json":
+        typer.echo(rendered_config_review_json_text(review, active_sink=loaded.sink.type))
+        return
+    if output_format != "text":
+        typer.echo("Configuration error: --format must be text or json", err=True)
+        raise typer.Exit(2)
+
+    typer.echo("Rendered configuration is valid.")
+    typer.echo(f"Active sink: {loaded.sink.type}")
+    typer.echo("ACK policy: commit-then-acknowledge")
+    if review.metadata is None:
+        typer.echo("Rendered metadata: not provided")
+    else:
+        typer.echo("Rendered metadata: valid")
+        typer.echo(f"Renderer: {review.metadata.renderer}")
+        typer.echo(f"Discovery mode: {review.metadata.discovery_mode}")
+        typer.echo(f"Service registry: {review.metadata.service_registry}")
+        typer.echo(f"Review status: {review.metadata.review_status}")
+        typer.echo("Config digest: matched")
     _print_named_sink_report(loaded)
 
 

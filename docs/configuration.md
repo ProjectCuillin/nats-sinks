@@ -14,7 +14,9 @@ file-backed identity material, and approved platform injection patterns as
 described in [Secret Store Credential Management](secret-store-credential-management.md).
 If service discovery is used, keep the rendered runtime configuration explicit
 and reviewable as described in
-[Service Registration And Discovery](service-discovery.md).
+[Service Registration And Discovery](service-discovery.md). For pre-rendered
+files, `nats-sink validate-rendered-config` can validate the rendered JSON and
+an optional public-safe review metadata sidecar before restart or rollout.
 
 ## Minimal Configuration
 

@@ -3,7 +3,7 @@
   "title": "[Feature]: Evaluate and add validation for rendered service-discovery configuration",
   "area": "Configuration",
   "priority": "P3 - backlog candidate",
-  "target_release": "unscheduled",
+  "target_release": "v0.4.4",
   "labels": ["configuration", "deployment", "security", "testing"],
   "problem": "A safe service-discovery pattern may use Consul Template, Kubernetes projection, platform automation, or another approved mechanism to render nats-sinks configuration before startup. Rendered files are reviewable, but they can still drift, contain stale targets, include secret-looking values, or change dependency routing without a clear validation step.",
   "proposal": "Evaluate and, if useful, add validation support for rendered service-discovery configuration. The likely implementation is a documentation-first pattern plus a local helper or CLI mode that validates rendered nats-sinks configuration and optional discovery metadata before the worker starts. It should not make the long-running runner poll Consul or Kubernetes APIs. Validation should confirm that sink types are allow-listed, endpoints are present only in approved fields, database privilege guidance is not bypassed, service-discovery metadata is bounded and non-secret, and the rendered config passes the existing `nats-sink validate` checks.",
