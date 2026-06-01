@@ -1,7 +1,7 @@
 # Project Status
 
-The current public release is `0.4.2`. Active development work is staged for
-`v0.4.3` on the release branch until the maintainer decides to release it.
+The current public release is `0.4.3`. Active development work after this
+release is staged for `v0.4.4` on the next release branch.
 
 `nats-sinks` is pre-1.0 software, but the core delivery model is intentionally
 conservative: commit first, ACK last, and design every sink for safe
