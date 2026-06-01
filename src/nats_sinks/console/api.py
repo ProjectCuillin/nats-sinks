@@ -14,7 +14,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, cast
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from nats_sinks import __version__
 from nats_sinks.console.adapters import (
@@ -60,6 +60,19 @@ MAX_LOCAL_NOTE_LENGTH = 512
 ASCII_CONTROL_BOUNDARY = 32
 ASCII_DELETE = 127
 CSRF_HEADER = "x-csrf-token"
+MAX_STATIC_ASSET_BYTES = 8_388_608
+STATIC_CONTENT_TYPES = {
+    ".css": "text/css; charset=utf-8",
+    ".eot": "application/vnd.ms-fontobject",
+    ".html": "text/html; charset=utf-8",
+    ".ico": "image/x-icon",
+    ".js": "application/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml; charset=utf-8",
+    ".ttf": "font/ttf",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+}
 
 
 @dataclass(frozen=True)
@@ -815,6 +828,10 @@ class ConsoleRequestHandler(BaseHTTPRequestHandler):
     sys_version = ""
 
     def do_GET(self) -> None:
+        static_file = static_asset_for_path(self._state().config, self.path)
+        if static_file is not None:
+            self._send_static(static_file)
+            return
         result = api_response_for_request(
             self._state(),
             self.path,
@@ -824,6 +841,10 @@ class ConsoleRequestHandler(BaseHTTPRequestHandler):
         self._send_json(result)
 
     def do_HEAD(self) -> None:
+        static_file = static_asset_for_path(self._state().config, self.path)
+        if static_file is not None:
+            self._send_static_headers(static_file)
+            return
         result = api_response_for_request(
             self._state(),
             self.path,
@@ -858,9 +879,10 @@ class ConsoleRequestHandler(BaseHTTPRequestHandler):
         *,
         body_length: int,
         extra_headers: dict[str, str] | None = None,
+        content_type: str = "application/json; charset=utf-8",
     ) -> None:
         self.send_response(status.value)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(body_length))
         for key, value in security_headers().items():
             self.send_header(key, value)
@@ -873,9 +895,83 @@ class ConsoleRequestHandler(BaseHTTPRequestHandler):
         self._send_headers(result.status, body_length=len(body), extra_headers=result.headers)
         self.wfile.write(body)
 
+    def _send_static_headers(self, path: Path) -> None:
+        if path.stat().st_size > MAX_STATIC_ASSET_BYTES:
+            self._send_json(
+                _error(
+                    HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                    "static_asset_too_large",
+                    "Static asset exceeds the local console size limit.",
+                )
+            )
+            return
+        self._send_headers(
+            HTTPStatus.OK,
+            body_length=path.stat().st_size,
+            content_type=_static_content_type(path),
+        )
+
+    def _send_static(self, path: Path) -> None:
+        if path.stat().st_size > MAX_STATIC_ASSET_BYTES:
+            self._send_json(
+                _error(
+                    HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                    "static_asset_too_large",
+                    "Static asset exceeds the local console size limit.",
+                )
+            )
+            return
+        body = path.read_bytes()
+        self._send_headers(
+            HTTPStatus.OK,
+            body_length=len(body),
+            content_type=_static_content_type(path),
+        )
+        self.wfile.write(body)
+
 
 def _json_bytes(payload: dict[str, Any]) -> bytes:
     return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def static_asset_for_path(config: ConsoleConfig, raw_path: str) -> Path | None:
+    """Resolve a safe local frontend asset path for same-origin SPA hosting."""
+
+    root = config.static_assets_path
+    if root is None:
+        return None
+    parsed = urlsplit(raw_path)
+    request_path = unquote(parsed.path)
+    if request_path == API_PREFIX or request_path.startswith(f"{API_PREFIX}/"):
+        return None
+    if ".." in Path(request_path.lstrip("/")).parts:
+        return None
+
+    root_resolved = root.resolve()
+    candidate = _static_candidate(root_resolved, request_path)
+    if candidate is not None:
+        return candidate
+    if Path(request_path).suffix:
+        return None
+    index = root_resolved / "index.html"
+    return index if index.is_file() else None
+
+
+def _static_candidate(root: Path, request_path: str) -> Path | None:
+    relative = request_path.lstrip("/") or "index.html"
+    parts = Path(relative).parts
+    if any(part in {"", ".", ".."} for part in parts):
+        return None
+    candidate = (root / relative).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        return None
+    return candidate if candidate.is_file() else None
+
+
+def _static_content_type(path: Path) -> str:
+    return STATIC_CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
 
 
 def _alert_action_from_path(path: str) -> tuple[str | None, str | None]:

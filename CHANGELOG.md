@@ -12,6 +12,13 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the optional Local Admin Console demo container and runbook for issue
+  #441. The new fixture-backed Oracle Linux 9 slim FIPS demo image serves the
+  bundled React console from the same local origin as the API, creates a
+  disposable local Security/Admin account, uses synthetic config and metrics
+  fixtures, and is validated by a loopback-only smoke helper that checks
+  health, login, status, config, metrics, graph, sink, alert, report, audit,
+  static frontend, cleanup, and sentinel secret redaction behavior.
 - Added the optional Local Admin Console phase-1 pages and reports for issue
   #440. The React/TypeScript/Blueprint console now has operational pages for
   overview, flow graph, sink inventory, metrics, active config, alerts, DLQ,

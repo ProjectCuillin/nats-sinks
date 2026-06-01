@@ -1,0 +1,30 @@
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "ORDERS",
+    "consumer": "console-demo",
+    "subject": "orders.SECRET_SENTINEL_TOKEN",
+    "user": "console-demo",
+    "password": "SECRET_SENTINEL_PASSWORD"
+  },
+  "dead_letter": {
+    "enabled": true,
+    "subject": "orders.dlq.SECRET_SENTINEL_PAYLOAD"
+  },
+  "logging": {
+    "level": "INFO",
+    "payload_logging": false
+  },
+  "sink": {
+    "type": "file",
+    "directory": ".local/SECRET_SENTINEL_PRIVATE_KEY",
+    "mode": "one_file_per_message",
+    "filename_strategy": "stream_sequence",
+    "duplicate_policy": "skip_existing",
+    "payload_mode": "json_or_envelope",
+    "extension": ".json",
+    "include_metadata": true,
+    "create_directory": true,
+    "fsync": true
+  }
+}

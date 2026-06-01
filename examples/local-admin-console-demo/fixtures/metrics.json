@@ -1,0 +1,25 @@
+{
+  "counters": {
+    "messages_dlq_total": 1,
+    "messages_failed_total": 1,
+    "messages_fetched_total": 7,
+    "messages_prepared_total": 7,
+    "messages_written_total": 6
+  },
+  "gauges": {
+    "last_sink_success_epoch_seconds": 100.0,
+    "last_success_timestamp": 100.0
+  },
+  "generated_at_epoch_seconds": 100.0,
+  "namespace": "nats_sinks",
+  "observations": {
+    "sink_batch_write_duration_seconds": {
+      "count": 2,
+      "max": 0.05,
+      "mean": 0.035,
+      "min": 0.02,
+      "sum": 0.07
+    }
+  },
+  "schema": "nats_sinks.metrics.snapshot.v1"
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "nats_sinks.console.config.v1",
+  "enabled": true,
+  "bind_host": "0.0.0.0",
+  "allow_non_loopback_bind": true,
+  "port": 8765,
+  "database_path": "/var/lib/nats-sinks-console-demo/console.db",
+  "static_assets_path": "/opt/nats-sinks/web/console/dist",
+  "active_nats_sinks_config_path": "/opt/nats-sinks/demo/fixtures/nats-sinks-config.json",
+  "metrics_snapshot_path": "/opt/nats-sinks/demo/fixtures/metrics.json",
+  "metrics_poll_interval_seconds": 5,
+  "metrics_history_retention_seconds": 86400,
+  "metrics_stale_after_seconds": 86400,
+  "audit_retention_days": 7,
+  "session_timeout_minutes": 30,
+  "login_lockout_threshold": 5,
+  "login_lockout_window_seconds": 300,
+  "classification": {
+    "label": "LOCAL DEMO DATA",
+    "short_label": "DEMO",
+    "caveat": "SYNTHETIC DATA ONLY",
+    "releasability": "LOCAL",
+    "environment_name": "LOCAL DEMO",
+    "system_name": "nats-sinks",
+    "foreground_color": "#ffffff",
+    "background_color": "#3f2f00",
+    "border_color": "#d99e0b",
+    "warning_text": "Synthetic local demonstration data only."
+  }
+}
