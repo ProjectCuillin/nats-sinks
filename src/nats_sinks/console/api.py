@@ -9,12 +9,26 @@ import json
 import time
 from dataclasses import dataclass, field
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
 
 from nats_sinks import __version__
+from nats_sinks.console.auth import (
+    ROLE_OPERATOR,
+    ROLE_SECURITY_ADMIN,
+    SESSION_COOKIE_NAME,
+    ConsoleAuthError,
+    ConsoleAuthStore,
+    ConsoleSession,
+    audit_public_dict,
+    constant_time_token_match,
+    role_at_least,
+    session_public_dict,
+    user_public_dict,
+)
 from nats_sinks.console.config import (
     ConsoleConfig,
     classification_banner_or_default,
@@ -26,6 +40,9 @@ HEALTH_SCHEMA = "nats_sinks.console.health.v1"
 BOOTSTRAP_SCHEMA = "nats_sinks.console.bootstrap.v1"
 CLASSIFICATION_SCHEMA = "nats_sinks.console.classification.v1"
 ERROR_SCHEMA = "nats_sinks.console.error.v1"
+SESSION_SCHEMA = "nats_sinks.console.session.v1"
+MAX_JSON_BODY_BYTES = 16_384
+CSRF_HEADER = "x-csrf-token"
 
 
 @dataclass(frozen=True)
@@ -34,7 +51,17 @@ class ConsoleApiState:
 
     config: ConsoleConfig
     config_path: Path
+    auth_store: ConsoleAuthStore | None = None
     started_at_epoch_seconds: float = field(default_factory=time.time)
+
+
+@dataclass(frozen=True)
+class ConsoleApiResult:
+    """Deterministic API result used by the local handler and tests."""
+
+    status: HTTPStatus
+    payload: dict[str, Any]
+    headers: dict[str, str] = field(default_factory=dict)
 
 
 def security_headers() -> dict[str, str]:
@@ -90,8 +117,7 @@ def bootstrap_response(state: ConsoleApiState) -> dict[str, Any]:
         "delivery_controls_enabled": False,
         "authentication": {
             "required": True,
-            "implemented": False,
-            "implementation_issue": 436,
+            "implemented": state.auth_store is not None,
         },
         "bind": {
             "host": state.config.bind_host,
@@ -115,29 +141,66 @@ def api_response_for_path(
 ) -> tuple[HTTPStatus, dict[str, Any]]:
     """Return the deterministic JSON response for a local API path."""
 
+    result = api_response_for_request(state, raw_path, method=method)
+    return result.status, result.payload
+
+
+def api_response_for_request(  # noqa: PLR0911
+    state: ConsoleApiState,
+    raw_path: str,
+    *,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    body: bytes = b"",
+) -> ConsoleApiResult:
+    """Return the deterministic JSON response for a local API request."""
+
     parsed = urlsplit(raw_path)
     path = parsed.path.rstrip("/") or "/"
-    if method != "GET":
-        return (
+    normalized_method = method.upper()
+    public_get_paths = {
+        f"{API_PREFIX}/healthz",
+        f"{API_PREFIX}/bootstrap",
+        f"{API_PREFIX}/classification",
+        f"{API_PREFIX}/config/public",
+    }
+
+    if path in public_get_paths and normalized_method != "GET":
+        return _error(
             HTTPStatus.METHOD_NOT_ALLOWED,
+            "method_not_allowed",
+            "This console endpoint is read-only in phase 1.",
+        )
+
+    if normalized_method == "GET" and path == f"{API_PREFIX}/healthz":
+        return _result(HTTPStatus.OK, health_response(state))
+    if normalized_method == "GET" and path == f"{API_PREFIX}/bootstrap":
+        return _result(HTTPStatus.OK, bootstrap_response(state))
+    if normalized_method == "GET" and path == f"{API_PREFIX}/classification":
+        return _result(HTTPStatus.OK, _classification_payload(state.config))
+    if normalized_method == "GET" and path == f"{API_PREFIX}/config/public":
+        return _result(
+            HTTPStatus.OK,
             {
-                "schema": ERROR_SCHEMA,
-                "error": "method_not_allowed",
-                "message": "This console endpoint is read-only in phase 1.",
+                "schema": "nats_sinks.console.config_public.v1",
+                "config": console_config_public_dict(state.config),
             },
         )
-    if path == f"{API_PREFIX}/healthz":
-        return HTTPStatus.OK, health_response(state)
-    if path == f"{API_PREFIX}/bootstrap":
-        return HTTPStatus.OK, bootstrap_response(state)
-    if path == f"{API_PREFIX}/classification":
-        return HTTPStatus.OK, _classification_payload(state.config)
-    if path == f"{API_PREFIX}/config/public":
-        return HTTPStatus.OK, {
-            "schema": "nats_sinks.console.config_public.v1",
-            "config": console_config_public_dict(state.config),
-        }
-    return (
+
+    if path.startswith(f"{API_PREFIX}/auth/") or path == f"{API_PREFIX}/session":
+        return _auth_response(state, path, method=normalized_method, headers=headers, body=body)
+    if path == f"{API_PREFIX}/audit":
+        return _audit_response(state, method=normalized_method, headers=headers)
+    if path == f"{API_PREFIX}/admin/users" or path.startswith(f"{API_PREFIX}/admin/users/"):
+        return _admin_users_response(
+            state,
+            path,
+            method=normalized_method,
+            headers=headers,
+            body=body,
+        )
+
+    return _result(
         HTTPStatus.NOT_FOUND,
         {
             "schema": ERROR_SCHEMA,
@@ -145,6 +208,325 @@ def api_response_for_path(
             "message": "Console API endpoint not found.",
         },
     )
+
+
+def _result(
+    status: HTTPStatus,
+    payload: dict[str, Any],
+    *,
+    headers: dict[str, str] | None = None,
+) -> ConsoleApiResult:
+    return ConsoleApiResult(status=status, payload=payload, headers=headers or {})
+
+
+def _error(status: HTTPStatus, error: str, message: str) -> ConsoleApiResult:
+    return _result(
+        status,
+        {
+            "schema": ERROR_SCHEMA,
+            "error": error,
+            "message": message,
+        },
+    )
+
+
+def _auth_store(state: ConsoleApiState) -> ConsoleAuthStore | None:
+    return state.auth_store
+
+
+def _json_request_body(body: bytes) -> dict[str, Any]:
+    if len(body) > MAX_JSON_BODY_BYTES:
+        raise ValueError("request body too large")
+    if not body:
+        return {}
+    parsed = json.loads(body.decode("utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError("request body must be a JSON object")
+    return parsed
+
+
+def _header_value(headers: dict[str, str] | None, name: str) -> str | None:
+    if headers is None:
+        return None
+    lower_name = name.lower()
+    for key, value in headers.items():
+        if key.lower() == lower_name:
+            return value
+    return None
+
+
+def _session_id_from_headers(headers: dict[str, str] | None) -> str | None:
+    cookie_header = _header_value(headers, "cookie")
+    if not cookie_header:
+        return None
+    cookie = SimpleCookie()
+    cookie.load(cookie_header)
+    morsel = cookie.get(SESSION_COOKIE_NAME)
+    if morsel is None:
+        return None
+    return morsel.value
+
+
+def _current_session(
+    state: ConsoleApiState,
+    headers: dict[str, str] | None,
+    *,
+    allow_locked: bool = True,
+) -> ConsoleSession | None:
+    store = _auth_store(state)
+    if store is None:
+        return None
+    session_id = _session_id_from_headers(headers)
+    if session_id is None:
+        return None
+    return store.session_for_id(session_id, allow_locked=allow_locked)
+
+
+def _require_session(
+    state: ConsoleApiState,
+    headers: dict[str, str] | None,
+    *,
+    allow_locked: bool = False,
+) -> ConsoleSession | ConsoleApiResult:
+    session = _current_session(state, headers, allow_locked=allow_locked)
+    if session is None:
+        return _error(HTTPStatus.UNAUTHORIZED, "unauthorized", "Authentication is required.")
+    if session.locked and not allow_locked:
+        return _error(HTTPStatus.LOCKED, "session_locked", "Session is locked.")
+    return session
+
+
+def _require_csrf(
+    headers: dict[str, str] | None,
+    session: ConsoleSession,
+) -> ConsoleApiResult | None:
+    if constant_time_token_match(_header_value(headers, CSRF_HEADER), session.csrf_token):
+        return None
+    return _error(HTTPStatus.FORBIDDEN, "csrf_required", "Valid CSRF token is required.")
+
+
+def _require_role(session: ConsoleSession, role: str) -> ConsoleApiResult | None:
+    if role_at_least(session.user.role, role):
+        return None
+    return _error(HTTPStatus.FORBIDDEN, "forbidden", "The current role cannot perform this action.")
+
+
+def _login_headers(session: ConsoleSession) -> dict[str, str]:
+    return {
+        "Set-Cookie": (
+            f"{SESSION_COOKIE_NAME}={session.session_id}; HttpOnly; SameSite=Strict; Path=/api/v1"
+        ),
+        "X-CSRF-Token": session.csrf_token,
+    }
+
+
+def _logout_headers() -> dict[str, str]:
+    return {
+        "Set-Cookie": (
+            f"{SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/api/v1; Max-Age=0"
+        )
+    }
+
+
+def _auth_response(  # noqa: PLR0911, PLR0912
+    state: ConsoleApiState,
+    path: str,
+    *,
+    method: str,
+    headers: dict[str, str] | None,
+    body: bytes,
+) -> ConsoleApiResult:
+    # Route dispatch stays explicit so each auth boundary is easy to audit.
+    store = _auth_store(state)
+    if store is None:
+        return _error(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "auth_unavailable",
+            "Authentication is not initialized.",
+        )
+    if path == f"{API_PREFIX}/session" and method == "GET":
+        current_session = _current_session(state, headers, allow_locked=True)
+        if current_session is None:
+            return _result(
+                HTTPStatus.OK,
+                {
+                    "schema": SESSION_SCHEMA,
+                    "authenticated": False,
+                    "locked": False,
+                    "user": None,
+                },
+            )
+        return _result(HTTPStatus.OK, session_public_dict(current_session))
+    if path == f"{API_PREFIX}/auth/login" and method == "POST":
+        try:
+            payload = _json_request_body(body)
+            username = str(payload.get("username", ""))
+            password = str(payload.get("password", ""))
+            login_session = store.login(username=username, password=password)
+        except (ConsoleAuthError, ValueError, json.JSONDecodeError, UnicodeDecodeError):
+            return _error(HTTPStatus.UNAUTHORIZED, "invalid_credentials", "Invalid credentials.")
+        return _result(
+            HTTPStatus.OK,
+            {
+                "schema": SESSION_SCHEMA,
+                "authenticated": True,
+                "csrf_token": login_session.csrf_token,
+                "session": session_public_dict(login_session),
+            },
+            headers=_login_headers(login_session),
+        )
+    if path == f"{API_PREFIX}/auth/logout" and method == "POST":
+        logout_session = _require_session(state, headers, allow_locked=True)
+        if isinstance(logout_session, ConsoleApiResult):
+            return logout_session
+        csrf_error = _require_csrf(headers, logout_session)
+        if csrf_error is not None:
+            return csrf_error
+        store.logout(logout_session.session_id)
+        return _result(
+            HTTPStatus.OK,
+            {"schema": SESSION_SCHEMA, "authenticated": False},
+            headers=_logout_headers(),
+        )
+    if path == f"{API_PREFIX}/auth/lock" and method == "POST":
+        lock_session = _require_session(state, headers, allow_locked=True)
+        if isinstance(lock_session, ConsoleApiResult):
+            return lock_session
+        csrf_error = _require_csrf(headers, lock_session)
+        if csrf_error is not None:
+            return csrf_error
+        store.lock_session(lock_session.session_id)
+        return _result(HTTPStatus.OK, {"schema": SESSION_SCHEMA, "locked": True})
+    if path == f"{API_PREFIX}/auth/unlock" and method == "POST":
+        locked_session = _require_session(state, headers, allow_locked=True)
+        if isinstance(locked_session, ConsoleApiResult):
+            return locked_session
+        csrf_error = _require_csrf(headers, locked_session)
+        if csrf_error is not None:
+            return csrf_error
+        try:
+            payload = _json_request_body(body)
+            unlocked = store.unlock_session(
+                locked_session.session_id,
+                password=str(payload.get("password", "")),
+            )
+        except (ConsoleAuthError, ValueError, json.JSONDecodeError, UnicodeDecodeError):
+            return _error(HTTPStatus.UNAUTHORIZED, "invalid_credentials", "Invalid credentials.")
+        return _result(HTTPStatus.OK, session_public_dict(unlocked))
+    if path == f"{API_PREFIX}/auth/change-password" and method == "POST":
+        password_session = _require_session(state, headers)
+        if isinstance(password_session, ConsoleApiResult):
+            return password_session
+        csrf_error = _require_csrf(headers, password_session)
+        if csrf_error is not None:
+            return csrf_error
+        try:
+            payload = _json_request_body(body)
+            store.change_password(
+                password_session.session_id,
+                current_password=str(payload.get("current_password", "")),
+                new_password=str(payload.get("new_password", "")),
+            )
+        except (ConsoleAuthError, ValueError, json.JSONDecodeError, UnicodeDecodeError):
+            return _error(
+                HTTPStatus.BAD_REQUEST,
+                "password_change_failed",
+                "Password change failed.",
+            )
+        return _result(
+            HTTPStatus.OK,
+            {
+                "schema": SESSION_SCHEMA,
+                "changed": True,
+            },
+        )
+    return _error(HTTPStatus.METHOD_NOT_ALLOWED, "method_not_allowed", "Unsupported auth route.")
+
+
+def _audit_response(
+    state: ConsoleApiState,
+    *,
+    method: str,
+    headers: dict[str, str] | None,
+) -> ConsoleApiResult:
+    store = _auth_store(state)
+    if store is None:
+        return _error(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "auth_unavailable",
+            "Authentication is not initialized.",
+        )
+    if method != "GET":
+        return _error(
+            HTTPStatus.METHOD_NOT_ALLOWED,
+            "method_not_allowed",
+            "Unsupported audit route.",
+        )
+    audit_session = _require_session(state, headers)
+    if isinstance(audit_session, ConsoleApiResult):
+        return audit_session
+    role_error = _require_role(audit_session, ROLE_SECURITY_ADMIN)
+    if role_error is not None:
+        return role_error
+    return _result(HTTPStatus.OK, audit_public_dict(store.list_audit_entries()))
+
+
+def _admin_users_response(  # noqa: PLR0911
+    state: ConsoleApiState,
+    path: str,
+    *,
+    method: str,
+    headers: dict[str, str] | None,
+    body: bytes,
+) -> ConsoleApiResult:
+    # Route dispatch stays explicit so admin mutations share one authorization gate.
+    store = _auth_store(state)
+    if store is None:
+        return _error(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "auth_unavailable",
+            "Authentication is not initialized.",
+        )
+    admin_session = _require_session(state, headers)
+    if isinstance(admin_session, ConsoleApiResult):
+        return admin_session
+    role_error = _require_role(admin_session, ROLE_SECURITY_ADMIN)
+    if role_error is not None:
+        return role_error
+    if path == f"{API_PREFIX}/admin/users" and method == "GET":
+        return _result(
+            HTTPStatus.OK,
+            {
+                "schema": "nats_sinks.console.users.v1",
+                "users": [user_public_dict(user) for user in store.list_users()],
+            },
+        )
+    csrf_error = _require_csrf(headers, admin_session)
+    if csrf_error is not None:
+        return csrf_error
+    if path == f"{API_PREFIX}/admin/users" and method == "POST":
+        try:
+            payload = _json_request_body(body)
+            user = store.create_user(
+                username=str(payload.get("username", "")),
+                password=str(payload.get("password", "")),
+                role=str(payload.get("role", ROLE_OPERATOR)),
+            )
+        except (ConsoleAuthError, ValueError, json.JSONDecodeError, UnicodeDecodeError):
+            return _error(HTTPStatus.BAD_REQUEST, "user_create_failed", "User creation failed.")
+        return _result(
+            HTTPStatus.CREATED,
+            {"schema": "nats_sinks.console.users.v1", "user": user_public_dict(user)},
+        )
+    suffix = path.removeprefix(f"{API_PREFIX}/admin/users/")
+    if suffix.endswith("/disable") and method == "POST":
+        raw_user_id = suffix.removesuffix("/disable")
+        try:
+            store.disable_user(int(raw_user_id), actor=admin_session)
+        except (ConsoleAuthError, ValueError):
+            return _error(HTTPStatus.NOT_FOUND, "user_not_found", "User was not found.")
+        return _result(HTTPStatus.OK, {"schema": "nats_sinks.console.users.v1", "disabled": True})
+    return _error(HTTPStatus.METHOD_NOT_ALLOWED, "method_not_allowed", "Unsupported admin route.")
 
 
 class ConsoleHttpServer(ThreadingHTTPServer):
@@ -164,17 +546,35 @@ class ConsoleRequestHandler(BaseHTTPRequestHandler):
     sys_version = ""
 
     def do_GET(self) -> None:
-        status, payload = api_response_for_path(self._state(), self.path, method="GET")
-        self._send_json(status, payload)
+        result = api_response_for_request(
+            self._state(),
+            self.path,
+            method="GET",
+            headers=dict(self.headers.items()),
+        )
+        self._send_json(result)
 
     def do_HEAD(self) -> None:
-        status, payload = api_response_for_path(self._state(), self.path, method="GET")
-        body = _json_bytes(payload)
-        self._send_headers(status, body_length=len(body))
+        result = api_response_for_request(
+            self._state(),
+            self.path,
+            method="GET",
+            headers=dict(self.headers.items()),
+        )
+        body = _json_bytes(result.payload)
+        self._send_headers(result.status, body_length=len(body), extra_headers=result.headers)
 
     def do_POST(self) -> None:
-        status, payload = api_response_for_path(self._state(), self.path, method="POST")
-        self._send_json(status, payload)
+        content_length = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(min(content_length, MAX_JSON_BODY_BYTES + 1))
+        result = api_response_for_request(
+            self._state(),
+            self.path,
+            method="POST",
+            headers=dict(self.headers.items()),
+            body=body,
+        )
+        self._send_json(result)
 
     def log_message(self, format_string: str, *args: object) -> None:
         """Suppress default request logs so local paths and query text stay quiet."""
@@ -183,17 +583,25 @@ class ConsoleRequestHandler(BaseHTTPRequestHandler):
         server = cast(ConsoleHttpServer, self.server)
         return server.state
 
-    def _send_headers(self, status: HTTPStatus, *, body_length: int) -> None:
+    def _send_headers(
+        self,
+        status: HTTPStatus,
+        *,
+        body_length: int,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
         self.send_response(status.value)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(body_length))
         for key, value in security_headers().items():
             self.send_header(key, value)
+        for key, value in (extra_headers or {}).items():
+            self.send_header(key, value)
         self.end_headers()
 
-    def _send_json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
-        body = _json_bytes(payload)
-        self._send_headers(status, body_length=len(body))
+    def _send_json(self, result: ConsoleApiResult) -> None:
+        body = _json_bytes(result.payload)
+        self._send_headers(result.status, body_length=len(body), extra_headers=result.headers)
         self.wfile.write(body)
 
 
@@ -204,7 +612,9 @@ def _json_bytes(payload: dict[str, Any]) -> bytes:
 def serve_console_api(config: ConsoleConfig, *, config_path: Path) -> None:
     """Serve the local API until the process receives an interrupt."""
 
-    state = ConsoleApiState(config=config, config_path=config_path)
+    auth_store = ConsoleAuthStore(config)
+    auth_store.initialize()
+    state = ConsoleApiState(config=config, config_path=config_path, auth_store=auth_store)
     server = ConsoleHttpServer((config.bind_host, config.port), state)
     try:
         server.serve_forever(poll_interval=0.5)

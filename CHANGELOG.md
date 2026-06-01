@@ -12,6 +12,12 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the optional Local Admin Console authentication foundation for issue
+  #436. The `console` extra now carries Argon2id password hashing, the
+  `nats-sink-console user create-admin` command creates the first local
+  Security/Admin account, and the local API supports HttpOnly sessions, CSRF
+  checks, role-gated user and audit endpoints, session lock/unlock, password
+  changes, throttled failed login handling, and a SQLite-backed audit trail.
 - Added the initial optional Local Admin Console backend skeleton for issue
   #437. The new `nats-sink-console` command validates console configuration
   and can serve deterministic read-only local API endpoints for health,
