@@ -201,6 +201,35 @@ Invalid configuration must fail closed. Invalid or missing classification
 configuration should render a conservative banner such as
 `CLASSIFICATION NOT CONFIGURED` with high-visibility styling.
 
+## Initial Backend Skeleton
+
+The first phase-1 implementation slice adds an optional local API boundary and
+the `nats-sink-console` command. It is intentionally small: it validates a
+console configuration file, exposes deterministic read-only API responses, and
+does not implement login, sessions, dashboard pages, or delivery controls yet.
+
+The current commands are:
+
+```bash
+nats-sink-console check-config --config console.json
+nats-sink-console serve --config console.json
+```
+
+The initial local API is served under `/api/v1` and includes:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/healthz` | Minimal local health response with read-only and delivery-control flags. |
+| `GET /api/v1/bootstrap` | UI bootstrap metadata, classification banner details, and phase status. |
+| `GET /api/v1/classification` | Safe display banner metadata for pre-login and app-shell rendering. |
+| `GET /api/v1/config/public` | Bounded console configuration metadata for local diagnostics. |
+
+This skeleton uses the Python standard library plus existing project
+dependencies, so ordinary `nats-sink run` and existing unit tests do not gain a
+new mandatory web dependency. Later issues add local authentication, SQLite
+state, safe data adapters, the React/Blueprint frontend, reports, and the demo
+container.
+
 ## Security Model
 
 Phase 1 requires local authentication. Anonymous dashboard access is not

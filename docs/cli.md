@@ -23,6 +23,11 @@ CloudWatch, and Azure Monitor, approved best-effort datagrams to
 StatsD-compatible aggregators or a Datadog Agent, and RFC 5424-style messages
 to syslog pipelines.
 
+The optional local admin console backend is started with `nats-sink-console`.
+That command validates a separate console configuration file and can serve the
+initial read-only local API skeleton. It does not run a sink, ACK messages,
+replay DLQ records, or mutate destinations.
+
 For readers new to this project, the CLI does not implement a separate
 delivery engine. It validates configuration, creates the selected sink, builds
 `JetStreamSinkRunner`, and then the core runner performs commit-then-ACK
@@ -44,6 +49,8 @@ nats-sink inspect-ordered config.json --max-messages 5 --format jsonl
 nats-sink stream-plan config.json
 nats-sink query-lineage config.json --field mission_id --value MISSION-ALPHA --dry-run
 nats-sink replay-spool spool-config.json target-config.json --dry-run
+nats-sink-console check-config --config console.json
+nats-sink-console serve --config console.json
 nats-sink-metrics show .local/nats-sinks/metrics.json
 nats-sink-observe init-prometheus-policy config.json observability.prometheus.json
 nats-sink-observe prometheus-http .local/nats-sinks/metrics.json observability.prometheus.json --dry-run

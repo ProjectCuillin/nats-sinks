@@ -94,8 +94,8 @@ The tests also cover:
   `nats_sinks.oracle`, and `nats_sinks.s3`,
 - documented configuration helpers such as `load_config` and
   `redacted_config`,
-- command entry points for `nats-sink`, `nats-sink-metrics`, and
-  `nats-sink-observe`.
+- command entry points for `nats-sink`, `nats-sink-console`,
+  `nats-sink-metrics`, and `nats-sink-observe`.
 
 ## Why This Matters
 

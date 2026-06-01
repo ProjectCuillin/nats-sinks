@@ -12,6 +12,10 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the initial optional Local Admin Console backend skeleton for issue
+  #437. The new `nats-sink-console` command validates console configuration
+  and can serve deterministic read-only local API endpoints for health,
+  bootstrap, classification banner metadata, and safe public console config.
 - Added the Oracle Database Free 23ai local version-matrix target for issue
   #446. The `oracle-free-23ai` inventory now pins the explicit Oracle Container
   Registry image tag and Docker platform, the opt-in sink check gate runs that
