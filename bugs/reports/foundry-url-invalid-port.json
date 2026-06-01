@@ -1,0 +1,25 @@
+{
+  "id": "foundry-url-invalid-port",
+  "title": "[Bug]: Foundry sink URL validation accepts invalid port text",
+  "area": "Configuration",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["sink-new", "security", "testing"],
+  "summary": "The experimental Palantir Foundry sink URL validator can accept a stream or OAuth URL with a malformed port.",
+  "observed": "The validator checks scheme, host, userinfo, query, and fragment but does not force safe port parsing.",
+  "expected": "Foundry endpoint URLs must reject malformed and out-of-range ports during configuration validation.",
+  "reproduction": "Run the focused Python quality regression test for Foundry invalid port validation.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_foundry_config_rejects_invalid_endpoint_port",
+  "impact": "Malformed endpoint settings can survive config validation and fail later at the client boundary.",
+  "delivery_semantics": "The fix prevents invalid Foundry destinations from entering delivery processing.",
+  "security": "Endpoint validation should fail closed at the outbound integration boundary.",
+  "acceptance": [
+    "Foundry stream push URLs reject non-numeric ports.",
+    "Foundry OAuth token URLs reject out-of-range ports.",
+    "Valid local loopback test URLs remain accepted when local HTTP testing is explicitly enabled."
+  ],
+  "tests": "Run the focused Python quality regression test and the Foundry sink tests.",
+  "documentation": "No public documentation change is required because the existing endpoint contract remains unchanged.",
+  "closeout": "Close only after the release containing the Foundry URL validation fix is published."
+}

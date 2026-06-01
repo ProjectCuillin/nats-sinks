@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Johan Louwers <louwersj@gmail.com>
 
-FROM container-registry.oracle.com/os/oraclelinux:9-slim
+FROM container-registry.oracle.com/os/oraclelinux:9-slim-fips
 
 ARG ORACLE_MYSQL_VERSION="9.7.0"
 ARG ORACLE_MYSQL_CREATED="unknown"
@@ -14,7 +14,7 @@ ENV ORACLE_MYSQL_TEST_DATABASE="nats_sinks_test" \
     ORACLE_MYSQL_PORT="3306"
 
 LABEL org.opencontainers.image.title="nats-sinks Oracle MySQL test database" \
-      org.opencontainers.image.description="Short-lived Oracle MySQL test database image for nats-sinks Oracle MySQL sink development and e2e certification." \
+      org.opencontainers.image.description="Short-lived Oracle MySQL test database image built on Oracle Linux 9 slim FIPS for nats-sinks Oracle MySQL sink development and e2e certification." \
       org.opencontainers.image.source="https://github.com/ProjectCuillin/nats-sinks" \
       org.opencontainers.image.url="https://github.com/ProjectCuillin/nats-sinks" \
       org.opencontainers.image.documentation="https://nats-sinks.readthedocs.io/en/latest/oracle-mysql-test-container/" \
@@ -22,7 +22,7 @@ LABEL org.opencontainers.image.title="nats-sinks Oracle MySQL test database" \
       org.opencontainers.image.vendor="ProjectCuillin" \
       org.opencontainers.image.version="${ORACLE_MYSQL_VERSION}" \
       org.opencontainers.image.created="${ORACLE_MYSQL_CREATED}" \
-      org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim"
+      org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim-fips"
 
 RUN printf '%s\n' \
       '[ol9_mysql97_community]' \

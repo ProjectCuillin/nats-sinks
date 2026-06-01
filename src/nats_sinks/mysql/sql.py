@@ -221,7 +221,7 @@ def build_write_sql(
 
     if mode in {"insert", "append"}:
         # Identifiers are allow-list validated above; all data values remain placeholders.
-        sql = f"insert into {quoted_table_name} ({column_list}) values ({placeholders})"  # noqa: S608  # nosec B608
+        sql = f"insert into {quoted_table_name} ({column_list}) values ({placeholders})"  # noqa: S608  # nosec
         return MySqlWriteSql(
             table_name=table_name,
             quoted_table_name=quoted_table_name,
@@ -234,7 +234,7 @@ def build_write_sql(
 
     if mode == "insert_ignore":
         # Identifiers are allow-list validated above; all data values remain placeholders.
-        sql = f"insert ignore into {quoted_table_name} ({column_list}) values ({placeholders})"  # noqa: S608  # nosec B608
+        sql = f"insert ignore into {quoted_table_name} ({column_list}) values ({placeholders})"  # noqa: S608  # nosec
         return MySqlWriteSql(
             table_name=table_name,
             quoted_table_name=quoted_table_name,
@@ -263,7 +263,7 @@ def build_write_sql(
         assignments = f"{first_key} = {first_key}"
     # Identifiers are allow-list validated above; all data values remain placeholders.
     sql = (
-        f"insert into {quoted_table_name} ({column_list}) values ({placeholders}) "  # noqa: S608  # nosec B608
+        f"insert into {quoted_table_name} ({column_list}) values ({placeholders}) "  # noqa: S608  # nosec
         f"on duplicate key update {assignments}"
     )
     return MySqlWriteSql(

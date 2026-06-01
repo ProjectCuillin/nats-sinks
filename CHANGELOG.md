@@ -12,6 +12,149 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 No changes yet.
 
+## [0.4.3] - 2026-06-01
+
+### Added
+
+- Added README front-door restructuring for issue #343. The README now keeps
+  the overview, exposes a concise available-sinks section, shortens the local
+  MVP demo, links detailed capability and status content to dedicated docs
+  pages, and documents a one-command local Docker demo helper for Debian,
+  Ubuntu, and Oracle Linux developer machines.
+- Added the Oracle Linux 9 slim FIPS based NGINX HTTP sink test endpoint for
+  issue #344. The new local-only container asset and e2e runner build an NGINX
+  endpoint, run it with loopback-only exposure and hardened Docker flags, send
+  fake events through the production `HttpSink`, verify captured HTTP envelope
+  and idempotency evidence, document the workflow, and include the runner in
+  the opt-in full container-backed sink e2e gate.
+- Added the first-party Oracle Linux 9 slim FIPS NATS JetStream test-service
+  image for issue #379. The local Docker smoke runner can now build the
+  repository-owned image, verify the pinned NATS Server release checksum during
+  image construction, run the file-sink smoke flow against it, or keep using
+  the public NATS image fallback for ordinary developer convenience.
+- Added defence and mission-support documentation blueprints and synthetic
+  fixtures for issues #353 through #363 and #372. The new pages and examples
+  cover safe normalized Link 16 / TADIL-J, VMF, FMV/KLV, MIP4-IES C2 object,
+  NFFI/FFTS tracking, NATO-style data-governance metadata, and deployment
+  certification checklist patterns while keeping all protocol parsing,
+  authorization, tactical validation, and classified semantics outside
+  `nats-sinks`.
+- Added disconnected backend spool-and-replay certification for issue #334.
+  The reusable helper and deterministic unit test exercise the `1001 + 1001 +
+  1001` message pattern, proving direct backend writes, fail-closed outage
+  detection, encrypted local spool custody, replay cleanup, and final backend
+  verification. Oracle MySQL Database, Oracle NoSQL Database, Oracle Coherence
+  Community Edition, and live-gated Oracle Database integration paths now have
+  backend-specific hooks for the same recovery pattern, and the opt-in local
+  container suite includes Oracle MySQL Database alongside the Oracle NoSQL
+  Database and Oracle Coherence Community Edition runners.
+- Added optional first-party generic mission metadata profiles for issues #364,
+  #366, #370, and #371. Known profiles now cover artifact references, data
+  quality scores, geo-temporal track/fix custody, and object/relationship
+  events with bounded validation, safe examples, and documentation while
+  leaving deployment-defined mission metadata backward compatible.
+- Added the operator-defined mission metadata profile registry for issue #365.
+  Deployments can now define named profiles with required and optional fields,
+  JSON type constraints, enum checks, string and nesting limits, version checks,
+  and unknown-field behavior while preserving fail-closed DLQ-before-ACK
+  semantics.
+- Added a redacted catalogue manifest export helper for issue #367 and an
+  opt-in review package writer sink for issue #368. The new CLI helper emits a
+  local data-product manifest from validated configuration without querying
+  destinations or exporting payloads, and the package writer creates
+  deterministic filesystem evidence packages only when explicitly enabled.
+- Added the opt-in Oracle Database version compatibility matrix for issue
+  #377. The new local runner inventories Oracle Database Free, Autonomous
+  Database Free Container Image, and Oracle `docker-images` SingleInstance
+  paths, requires explicit image tags or digests, writes sanitized local
+  evidence, and keeps heavy Oracle Database container checks out of routine
+  branch automation.
+- Added the external normalizer and adapter boundary contract for issue #352.
+  The new Defence And Mission Support page defines how external gateways,
+  protocol decoders, media decoders, C2 adapters, and enterprise adapters
+  publish approved normalized events into JetStream while nats-sinks remains a
+  generic persistence, policy, custody, DLQ, and sink-write framework.
+- Added the Defence And Mission Support interoperability standards matrix for
+  issue #351. The new page maps public high-level mission standards and
+  concepts to nats-sinks support boundaries: supported today, external
+  normalizer responsibility, future generic feature work, and intentionally
+  out-of-scope protocol or tactical behavior.
+- Added Oracle Label Security research, a Defence And Mission Support
+  blueprint, and synthetic mapping fixtures for issues #397, #396, and #399.
+  The new guidance explains how Oracle Database row-label enforcement can
+  complement nats-sinks classification and security label metadata without
+  making the sink runtime an Oracle Label Security policy administrator or
+  changing commit-then-ACK delivery semantics.
+
+### Changed
+
+- Expanded the architecture component model documentation with the current
+  destination modules and a linked component reference for each diagram node.
+- Extended read-only Oracle lineage query helpers for issue #369 with
+  allow-listed artifact, gateway, media, C2 object, tracking, schema, and event
+  timestamp metadata fields. Queries remain bounded, bind-variable based, and
+  limited to configured Oracle sink tables.
+- Changed first-party container assets for issue #374 to use Oracle Linux 9
+  slim FIPS as the required base image. The root `nats-sinks` image, Oracle
+  MySQL Database test container, Oracle Coherence Community Edition test
+  backend, HTTP NGINX FIPS test endpoint, and post-release PyPI validation
+  image now share the same FIPS base-image invariant, with tests and
+  documentation distinguishing first-party images from third-party service
+  images used only as external local test dependencies. Follow-up issue #375
+  tracks feasibility research for replacing retained third-party service
+  images with Oracle Linux 9 slim FIPS based local test services where
+  practical.
+- Documented the third-party local service-image review for issue #375. The
+  new inventory records decisions for the public NATS JetStream image, Oracle's
+  Oracle NoSQL Database KVLite image, and the legacy developer Oracle Database
+  Compose image, creates follow-up issue #379 for a first-party Oracle Linux 9
+  slim FIPS NATS JetStream test-service image, and points Oracle Database
+  compatibility work to issue #377.
+
+### Fixed
+
+- Fixed Python quality-hunt bugs #401 through #415 by tightening static sink
+  URL port validation, case-normalizing Foundry and Gotham allowed hosts,
+  de-duplicating case-varied NATS standard headers, requiring advisory subject
+  token boundaries, making header lookup tolerant of unexpected mapping keys,
+  normalizing semicolon-delimited label list items consistently, rejecting
+  padded or control-character file extensions, rejecting non-finite review
+  package JSON, preserving security labels during spool replay, rejecting
+  ambiguous spool replay header and integer field types, and limiting Oracle
+  identifiers to table or schema-table names.
+- Fixed security-scan warning hygiene bug #393 so reviewed Bandit suppressions
+  no longer emit warning noise during the local security gate while preserving
+  allow-list validated SQL and configuration review boundaries.
+- Fixed Coherence e2e evidence noise bug #394 by applying scoped warning
+  filters for known upstream protobuf deprecation warnings in the local
+  Coherence container-backed test path.
+- Fixed CLI registry test bug #391 so the deterministic first-party connector
+  list includes the built-in review package writer sink.
+- Fixed Docker local smoke runner bug #381 so Docker image-build timeouts are
+  reported as concise smoke-test failures instead of uncaught tracebacks. The
+  runner now supports a bounded build timeout and can skip rebuilding the
+  project image when validating a prebuilt local image with the first-party
+  NATS JetStream FIPS test service.
+- Fixed NATS JetStream FIPS test-service image bug #382 by removing the
+  conflicting `curl-minimal` install from the Oracle Linux 9 slim FIPS
+  Dockerfile while preserving checksum-verified download of the pinned NATS
+  Server release.
+- Fixed HTTP sink NGINX FIPS endpoint test bugs #345, #346, and #347 found
+  during live container validation. The endpoint entrypoint now recreates
+  tmpfs-backed NGINX and capture directories before startup, NGINX temp paths
+  stay under writable tmpfs, the e2e runner uses only supported certification
+  envelope arguments, sink framework errors are reported cleanly, and request
+  evidence is transferred with a bounded shell-free `docker exec cat` retry
+  path that works with the local Docker engine.
+- Fixed Oracle Database disconnected replay verification bug #335 by ensuring
+  final certification counting opens a non-destructive verification connection
+  instead of the drop-capable integration setup helper. A focused regression now
+  proves the verification path cannot accidentally drop the table before
+  counting replayed records.
+- Fixed the disconnected replay regression import bug #336 so the Oracle
+  verification guard runs inside `scripts/check-sinks.sh` without requiring the
+  `tests/` directory to be an importable package.
+
 ## [0.4.2] - 2026-05-29
 
 ### Added

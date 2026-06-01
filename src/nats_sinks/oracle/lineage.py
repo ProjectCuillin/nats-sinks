@@ -30,11 +30,31 @@ from nats_sinks.oracle.errors import oracle_error_code
 from nats_sinks.oracle.sql import validate_identifier
 
 LineageField = Literal[
+    "artifact_id",
+    "artifact_sha256",
     "correlation_id",
     "causation_id",
+    "collection_id",
+    "event_id",
+    "event_time",
+    "friendly_track_id",
+    "object_id",
+    "object_type",
+    "object_version",
+    "payload_sha256",
+    "presentation_timestamp",
     "mission_id",
+    "receive_time",
+    "relationship_id",
+    "schema_profile",
+    "schema_version",
+    "segment_id",
+    "sensor_id",
+    "source_gateway",
+    "source_system",
     "tasking_id",
     "track_id",
+    "unit_reference",
     "message_id",
     "subject",
 ]
@@ -68,6 +88,36 @@ class LineageFieldSpec:
 
 
 LINEAGE_FIELD_SPECS: dict[LineageField, LineageFieldSpec] = {
+    "event_id": LineageFieldSpec(
+        field="event_id",
+        description="Generic event identifier in mission metadata.",
+        mission_metadata_json_path="$.event_id",
+    ),
+    "artifact_id": LineageFieldSpec(
+        field="artifact_id",
+        description="External artifact identifier in mission metadata.",
+        mission_metadata_json_path="$.artifact_id",
+    ),
+    "artifact_sha256": LineageFieldSpec(
+        field="artifact_sha256",
+        description="SHA-256 digest for an externally referenced artifact.",
+        mission_metadata_json_path="$.artifact_sha256",
+    ),
+    "payload_sha256": LineageFieldSpec(
+        field="payload_sha256",
+        description="SHA-256 digest for the normalized or referenced payload.",
+        mission_metadata_json_path="$.payload_sha256",
+    ),
+    "source_gateway": LineageFieldSpec(
+        field="source_gateway",
+        description="Gateway or adapter identifier in mission metadata.",
+        mission_metadata_json_path="$.source_gateway",
+    ),
+    "source_system": LineageFieldSpec(
+        field="source_system",
+        description="Source system identifier in mission metadata.",
+        mission_metadata_json_path="$.source_system",
+    ),
     "correlation_id": LineageFieldSpec(
         field="correlation_id",
         description="Application or mission correlation identifier in mission metadata.",
@@ -92,6 +142,76 @@ LINEAGE_FIELD_SPECS: dict[LineageField, LineageFieldSpec] = {
         field="track_id",
         description="Track identifier in mission metadata.",
         mission_metadata_json_path="$.track_id",
+    ),
+    "friendly_track_id": LineageFieldSpec(
+        field="friendly_track_id",
+        description="Friendly track identifier in mission metadata.",
+        mission_metadata_json_path="$.friendly_track_id",
+    ),
+    "unit_reference": LineageFieldSpec(
+        field="unit_reference",
+        description="Generic unit or asset reference in mission metadata.",
+        mission_metadata_json_path="$.unit_reference",
+    ),
+    "object_id": LineageFieldSpec(
+        field="object_id",
+        description="Generic object identifier in mission metadata.",
+        mission_metadata_json_path="$.object_id",
+    ),
+    "object_type": LineageFieldSpec(
+        field="object_type",
+        description="Generic object type in mission metadata.",
+        mission_metadata_json_path="$.object_type",
+    ),
+    "object_version": LineageFieldSpec(
+        field="object_version",
+        description="Generic object version in mission metadata.",
+        mission_metadata_json_path="$.object_version",
+    ),
+    "relationship_id": LineageFieldSpec(
+        field="relationship_id",
+        description="Generic object relationship identifier in mission metadata.",
+        mission_metadata_json_path="$.relationship_id",
+    ),
+    "collection_id": LineageFieldSpec(
+        field="collection_id",
+        description="Media or collection identifier in mission metadata.",
+        mission_metadata_json_path="$.collection_id",
+    ),
+    "segment_id": LineageFieldSpec(
+        field="segment_id",
+        description="Media segment identifier in mission metadata.",
+        mission_metadata_json_path="$.segment_id",
+    ),
+    "sensor_id": LineageFieldSpec(
+        field="sensor_id",
+        description="Sensor identifier in mission metadata.",
+        mission_metadata_json_path="$.sensor_id",
+    ),
+    "schema_profile": LineageFieldSpec(
+        field="schema_profile",
+        description="Schema profile name in mission metadata.",
+        mission_metadata_json_path="$.schema_profile",
+    ),
+    "schema_version": LineageFieldSpec(
+        field="schema_version",
+        description="Schema version in mission metadata.",
+        mission_metadata_json_path="$.schema_version",
+    ),
+    "presentation_timestamp": LineageFieldSpec(
+        field="presentation_timestamp",
+        description="Media presentation timestamp in mission metadata.",
+        mission_metadata_json_path="$.presentation_timestamp",
+    ),
+    "event_time": LineageFieldSpec(
+        field="event_time",
+        description="Event timestamp in mission metadata.",
+        mission_metadata_json_path="$.event_time",
+    ),
+    "receive_time": LineageFieldSpec(
+        field="receive_time",
+        description="Receive timestamp in mission metadata.",
+        mission_metadata_json_path="$.receive_time",
     ),
     "message_id": LineageFieldSpec(
         field="message_id",
@@ -279,7 +399,7 @@ def build_oracle_lineage_query(
     received_column = validate_identifier(columns.received_at_epoch_ns)
     sequence_column = validate_identifier(columns.stream_sequence)
     sql = (
-        f"select {select_sql} from {table_name} "  # noqa: S608  # nosec B608
+        f"select {select_sql} from {table_name} "  # noqa: S608  # nosec
         f"where {where_expression} = :lineage_value "
         f"order by {received_column} nulls last, {sequence_column} nulls last "
         f"fetch first {bounded_limit} rows only"

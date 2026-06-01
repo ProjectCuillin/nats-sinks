@@ -1,0 +1,25 @@
+{
+  "id": "review-package-nonfinite-json-output",
+  "title": "[Bug]: Review package JSON writer can emit non-standard JSON constants",
+  "area": "File sink",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["sink-file", "security", "testing"],
+  "summary": "The review package writer does not explicitly disable NaN and Infinity when serializing package JSON files.",
+  "observed": "A non-finite float can be rendered as a non-standard JSON constant by the package JSON helper.",
+  "expected": "Review package JSON serialization must reject non-finite values before evidence is written.",
+  "reproduction": "Run the focused Python quality regression test for review package non-finite JSON output.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_review_package_json_rejects_nonfinite_values",
+  "impact": "Package evidence can become non-portable JSON if an unexpected non-finite value reaches the writer.",
+  "delivery_semantics": "The fix fails the sink write before ACK if package evidence cannot be serialized as standard JSON.",
+  "security": "Tamper-evident review evidence should use strict, portable JSON.",
+  "acceptance": [
+    "Review package pretty JSON rejects NaN and Infinity.",
+    "Review package compact JSON rejects NaN and Infinity.",
+    "Normal package JSON output remains deterministic."
+  ],
+  "tests": "Run the focused Python quality regression test and review package sink tests.",
+  "documentation": "No public documentation change is required because this enforces the existing JSON package contract.",
+  "closeout": "Close only after the release containing the review package JSON fix is published."
+}

@@ -1601,6 +1601,51 @@ async def test_invalid_mission_metadata_goes_to_dlq_before_ack() -> None:
 
 
 @pytest.mark.asyncio
+async def test_invalid_mission_metadata_profile_registry_goes_to_dlq_before_ack() -> None:
+    events: list[str] = []
+    message = FakeMessage(events)
+    message.headers = {
+        "Nats-Msg-Id": "m-1",
+        "Nats-Sinks-Mission-Metadata": json.dumps(
+            {
+                "profile": "business-event-v1",
+                "event_type": "created",
+            }
+        ),
+    }
+    js = FakeJetStream(events)
+    runner = JetStreamSinkRunner(
+        nats_url="nats://localhost:4222",
+        stream="ORDERS",
+        consumer="oracle",
+        subject="orders.*",
+        sink=RecordingSink(events),
+        mission_metadata=MissionMetadataConfig.model_validate(
+            {
+                "enabled": True,
+                "profiles": [
+                    {
+                        "name": "business-event-v1",
+                        "required_fields": [
+                            {"name": "event_id", "type": "string"},
+                            {"name": "event_type", "type": "string"},
+                        ],
+                    }
+                ],
+            }
+        ),
+        dead_letter=DeadLetterConfig(enabled=True, subject="orders.dlq"),
+        jetstream=js,
+    )
+
+    await runner.process_raw_batch([message])
+
+    assert events == ["dlq", "ack"]
+    assert message.acked
+    assert js.published[0][0] == "orders.dlq"
+
+
+@pytest.mark.asyncio
 async def test_invalid_security_labels_go_to_dlq_before_ack() -> None:
     events: list[str] = []
     message = FakeMessage(events)

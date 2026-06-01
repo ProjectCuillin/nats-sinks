@@ -25,6 +25,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from nats_sinks.core.message_metadata import contains_ascii_control_characters
 from nats_sinks.core.payload import PayloadStorageMode
 
 FileWriteMode = Literal["one_file_per_message"]
@@ -76,6 +77,8 @@ class FileSinkConfig(BaseModel):
 
         if not value:
             raise ValueError("sink.extension must not be empty")
+        if value != value.strip() or contains_ascii_control_characters(value):
+            raise ValueError("sink.extension must not contain padding or control characters")
         if not value.startswith("."):
             raise ValueError("sink.extension must start with '.'")
         if "/" in value or "\\" in value:

@@ -38,7 +38,7 @@ Typical command:
 nats-sink run /etc/nats-sinks/config.json
 ```
 
-Containerized deployments should use the hardened Oracle Linux slim image
+Containerized deployments should use the hardened Oracle Linux 9 slim FIPS image
 baseline documented in [Production Container Hardening](container-hardening.md).
 That page describes the non-root UID/GID, read-only-root filesystem behavior,
 writable mount expectations, OCI image labels, SBOM and vulnerability-scanning
@@ -770,6 +770,8 @@ production.
 The examples directory includes JSON-formatted Compose files. For the current
 local Docker image and NATS JetStream smoke-test stack, see
 [Local Docker Stack](docker.md).
+For the external service-image boundary in local examples, see
+[Third-Party Test Service Image Review](third-party-service-images.md).
 
 ```bash
 python scripts/run-docker-local-smoke.py

@@ -29,7 +29,7 @@ The production container baseline has four goals:
 
 ```mermaid
 flowchart LR
-    Source[Repository source] --> Build[Oracle Linux slim image build]
+    Source[Repository source] --> Build[Oracle Linux 9 slim FIPS image build]
     Build --> Labels[OCI labels and version metadata]
     Build --> User[Non-root UID/GID 10001]
     Build --> Paths[Explicit writable mounts]
@@ -40,17 +40,25 @@ flowchart LR
 
 ## Image Construction Baseline
 
-The tracked `Dockerfile` uses Oracle's Oracle Linux 9 slim base image:
+The tracked `Dockerfile` uses Oracle's Oracle Linux 9 slim FIPS base image:
 
 ```text
-container-registry.oracle.com/os/oraclelinux:9-slim
+container-registry.oracle.com/os/oraclelinux:9-slim-fips
 ```
 
-The base image reference is intentionally Oracle-owned and Oracle-centric.
-Operators who require stronger reproducibility should pin the base image by
-digest in their controlled build pipeline or internal registry mirror. The
-project keeps the human-readable tag in the repository so local developers can
-build and inspect the image without a private mirror.
+The base image reference is intentionally Oracle-owned, Oracle-centric, and
+FIPS-capable. Operators who require stronger reproducibility should pin the
+base image by digest in their controlled build pipeline or internal registry
+mirror. The project keeps the human-readable tag in the repository so local
+developers can build and inspect the image without a private mirror. A FIPS
+base image is a hardening baseline, not an accreditation claim by itself.
+
+The repository also contains first-party local test-service images that follow
+the same base-image rule where the project owns the Dockerfile, including the
+NATS JetStream FIPS test service, Oracle MySQL Database test container, Oracle
+Coherence Community Edition test backend, HTTP NGINX FIPS endpoint, and
+post-release PyPI validation image. These images are local test infrastructure
+unless their own documentation says otherwise.
 
 The image build:
 
@@ -291,3 +299,10 @@ of the release workflow. The tracked Dockerfile and local smoke-test stack are
 ready for local and operator-controlled builds. Public registry publication,
 image signing, signed provenance, release-attached container SBOMs, and
 container-specific vulnerability-scan gates remain separate backlog work.
+
+Some local test workflows intentionally retain external service images for
+developer usability or vendor supportability. Those images are not covered by
+the repository-owned Oracle Linux 9 slim FIPS base-image invariant unless a
+specific first-party replacement image has been implemented and documented.
+The current service-image inventory and decisions are documented in
+[Third-Party Test Service Image Review](third-party-service-images.md).

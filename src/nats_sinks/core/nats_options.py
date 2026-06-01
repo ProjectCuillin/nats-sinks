@@ -110,7 +110,8 @@ def build_nats_tls_context(config: NatsConfig) -> ssl.SSLContext | None:
     context = ssl.create_default_context(cafile=config.tls_ca_file)
     context.check_hostname = config.tls_verify
     if not config.tls_verify:
-        context.verify_mode = ssl.CERT_NONE  # nosec B323 - explicit opt-in configuration.
+        # Explicit opt-in configuration for local or otherwise controlled deployments.
+        context.verify_mode = ssl.CERT_NONE  # nosec B323
     if config.tls_cert_file:
         context.load_cert_chain(
             certfile=config.tls_cert_file,

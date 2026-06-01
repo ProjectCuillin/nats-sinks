@@ -16,6 +16,7 @@ import asyncio
 import contextlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -28,12 +29,17 @@ import nats
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_COMPOSE_FILE = REPO_ROOT / "examples" / "docker-local" / "compose.json"
+DEFAULT_NATS_DOCKERFILE = REPO_ROOT / "examples" / "nats-jetstream-fips-test" / "Dockerfile"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / ".local" / "docker-file-sink"
+DEFAULT_FIRST_PARTY_NATS_IMAGE_TAG = "nats-sinks-nats-jetstream-fips-test:local"
 MIN_MESSAGE_COUNT = 1
 MAX_MESSAGE_COUNT = 10_000
 MIN_TIMEOUT_SECONDS = 5
 MAX_TIMEOUT_SECONDS = 600
+MIN_BUILD_TIMEOUT_SECONDS = 30
+MAX_BUILD_TIMEOUT_SECONDS = 1800
 FAILED_OUTPUT_TAIL_CHARS = 4000
+IMAGE_REFERENCE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 
 
 class SmokeTestError(RuntimeError):
@@ -79,10 +85,51 @@ def parse_args() -> argparse.Namespace:
         help="Docker Compose project name used to isolate this test run.",
     )
     parser.add_argument(
+        "--nats-image",
+        default=None,
+        help=(
+            "Optional NATS service image override. By default the Compose stack "
+            "uses the public nats:2.10 image."
+        ),
+    )
+    parser.add_argument(
+        "--build-first-party-nats-image",
+        action="store_true",
+        help=(
+            "Build and run the repository-owned Oracle Linux 9 slim FIPS NATS "
+            "JetStream test-service image."
+        ),
+    )
+    parser.add_argument(
+        "--skip-project-image-build",
+        action="store_true",
+        help=(
+            "Use an already-built nats-sinks image tag instead of rebuilding the "
+            "project image before starting the Compose stack."
+        ),
+    )
+    parser.add_argument(
+        "--first-party-nats-image-tag",
+        default=DEFAULT_FIRST_PARTY_NATS_IMAGE_TAG,
+        help="Local image tag to use when building the first-party NATS test service.",
+    )
+    parser.add_argument(
+        "--nats-dockerfile",
+        type=Path,
+        default=DEFAULT_NATS_DOCKERFILE,
+        help="Dockerfile for the first-party NATS test-service image.",
+    )
+    parser.add_argument(
         "--timeout-seconds",
         type=float,
         default=45.0,
         help="Maximum time to wait for NATS and sink output.",
+    )
+    parser.add_argument(
+        "--build-timeout-seconds",
+        type=float,
+        default=600.0,
+        help="Maximum time to wait for each local Docker image build.",
     )
     parser.add_argument(
         "--keep-running",
@@ -97,6 +144,20 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def validate_image_reference(value: str, *, label: str) -> None:
+    """Validate bounded local Docker image references used by the smoke test."""
+
+    if value != value.strip() or not value:
+        raise SmokeTestError(f"{label} must be a non-empty Docker image reference.")
+    if not IMAGE_REFERENCE_RE.fullmatch(value):
+        raise SmokeTestError(
+            f"{label} must contain only Docker image reference characters and be at most "
+            "128 characters."
+        )
+    if ".." in value or "//" in value:
+        raise SmokeTestError(f"{label} must not contain ambiguous path segments.")
+
+
 def validate_args(args: argparse.Namespace) -> None:
     """Reject unsafe or unbounded smoke-test inputs before doing work."""
 
@@ -104,6 +165,14 @@ def validate_args(args: argparse.Namespace) -> None:
         raise SmokeTestError("--message-count must be between 1 and 10000.")
     if args.timeout_seconds < MIN_TIMEOUT_SECONDS or args.timeout_seconds > MAX_TIMEOUT_SECONDS:
         raise SmokeTestError("--timeout-seconds must be between 5 and 600.")
+    if (
+        args.build_timeout_seconds < MIN_BUILD_TIMEOUT_SECONDS
+        or args.build_timeout_seconds > MAX_BUILD_TIMEOUT_SECONDS
+    ):
+        raise SmokeTestError(
+            "--build-timeout-seconds must be between "
+            f"{MIN_BUILD_TIMEOUT_SECONDS} and {MAX_BUILD_TIMEOUT_SECONDS}."
+        )
 
     compose_file = args.compose_file.resolve()
     if not compose_file.is_file():
@@ -115,6 +184,24 @@ def validate_args(args: argparse.Namespace) -> None:
     except ValueError as exc:
         raise SmokeTestError("Output directory must stay inside the repository.") from exc
 
+    validate_image_reference(args.image_tag, label="--image-tag")
+    if args.nats_image is not None:
+        validate_image_reference(args.nats_image, label="--nats-image")
+    validate_image_reference(
+        args.first_party_nats_image_tag,
+        label="--first-party-nats-image-tag",
+    )
+
+    nats_dockerfile = args.nats_dockerfile.resolve()
+    if not nats_dockerfile.is_file():
+        raise SmokeTestError(f"NATS Dockerfile does not exist: {nats_dockerfile}")
+    try:
+        nats_dockerfile.relative_to(REPO_ROOT)
+    except ValueError as exc:
+        raise SmokeTestError("NATS Dockerfile must stay inside the repository.") from exc
+    if args.build_first_party_nats_image and args.nats_image is not None:
+        raise SmokeTestError("Use either --build-first-party-nats-image or --nats-image, not both.")
+
 
 def run_command(
     args: list[str],
@@ -124,16 +211,21 @@ def run_command(
 ) -> subprocess.CompletedProcess[str]:
     """Run a subprocess with shell disabled and bounded output capture."""
 
-    completed = subprocess.run(  # noqa: S603 - fixed Docker argv lists are assembled by this script.
-        args,
-        check=False,
-        cwd=REPO_ROOT,
-        env=env,
-        text=True,
-        capture_output=True,
-        timeout=timeout,
-        shell=False,
-    )
+    try:
+        completed = subprocess.run(  # noqa: S603 - fixed Docker argv lists are assembled by this script.
+            args,
+            check=False,
+            cwd=REPO_ROOT,
+            env=env,
+            text=True,
+            capture_output=True,
+            timeout=timeout,
+            shell=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise SmokeTestError(
+            f"Command timed out after {timeout:.0f} seconds: {' '.join(args)}"
+        ) from exc
     if completed.returncode != 0:
         stderr = completed.stderr[-FAILED_OUTPUT_TAIL_CHARS:]
         stdout = completed.stdout[-FAILED_OUTPUT_TAIL_CHARS:]
@@ -240,11 +332,19 @@ def wait_for_output(output_dir: Path, expected_count: int, timeout_seconds: floa
     )
 
 
-def compose_env(args: argparse.Namespace, nats_port: int, monitor_port: int) -> dict[str, str]:
+def compose_env(
+    args: argparse.Namespace,
+    nats_port: int,
+    monitor_port: int,
+    *,
+    nats_image: str | None,
+) -> dict[str, str]:
     """Build the sanitized environment passed to Docker Compose."""
 
     env = os.environ.copy()
     env["NATS_SINKS_IMAGE"] = args.image_tag
+    if nats_image is not None:
+        env["NATS_SINKS_NATS_IMAGE"] = nats_image
     env["NATS_SINKS_NATS_PORT"] = str(nats_port)
     env["NATS_SINKS_NATS_MONITOR_PORT"] = str(monitor_port)
     env["NATS_SINKS_DOCKER_OUTPUT_DIR"] = str(args.output_dir.resolve())
@@ -265,7 +365,10 @@ def main() -> int:
         nats_port = find_free_port()
         monitor_port = find_free_port()
         nats_url = f"nats://127.0.0.1:{nats_port}"
-        env = compose_env(args, nats_port, monitor_port)
+        nats_image = args.nats_image
+        if args.build_first_party_nats_image:
+            nats_image = args.first_party_nats_image_tag
+        env = compose_env(args, nats_port, monitor_port, nats_image=nats_image)
         compose = [
             "docker",
             "compose",
@@ -276,7 +379,25 @@ def main() -> int:
         ]
 
         run_command(["docker", "version"], timeout=30)
-        run_command(["docker", "build", "-t", args.image_tag, "."], timeout=300)
+        if not args.skip_project_image_build:
+            run_command(
+                ["docker", "build", "-t", args.image_tag, "."],
+                timeout=args.build_timeout_seconds,
+            )
+        if args.build_first_party_nats_image:
+            run_command(
+                [
+                    "docker",
+                    "build",
+                    "--pull",
+                    "-f",
+                    str(args.nats_dockerfile.resolve()),
+                    "-t",
+                    args.first_party_nats_image_tag,
+                    str(args.nats_dockerfile.resolve().parent),
+                ],
+                timeout=args.build_timeout_seconds,
+            )
         try:
             run_command([*compose, "up", "-d", "nats"], env=env, timeout=120)
             asyncio.run(wait_for_nats(nats_url, args.timeout_seconds))

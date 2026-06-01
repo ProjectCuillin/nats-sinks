@@ -1,0 +1,28 @@
+{
+  "id": "bandit-nosec-warning-noise",
+  "title": "[Bug]: Bandit security scan emits nosec annotation warnings",
+  "area": "Security",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["security", "testing"],
+  "summary": "The full local security check passes but emits warning noise from Bandit when it parses selected nosec annotations. Release evidence should be clean enough that warnings remain actionable.",
+  "observed": "Running the local security stage reports that selected nosec comments reference tests that did not fail, and also reports ignored words from explanatory prose after a nosec annotation.",
+  "expected": "The security stage should complete without Bandit warning noise while preserving intentional suppressions for reviewed, allow-list validated code paths.",
+  "reproduction": "Run the local security stage or execute the Bandit scan over the source tree and observe warning lines on standard error even though the scan returns success.",
+  "failing_test": "Add a focused regression test that runs the Bandit source scan and asserts the command exits successfully without warning text on standard error.",
+  "impact": "The warning noise can make release evidence harder to review and can hide future security-tool warnings that should receive attention.",
+  "delivery_semantics": "No NATS delivery semantics, sink durability, commit-then-ACK behavior, idempotency behavior, or payload handling are affected. The fix is limited to security-scan hygiene.",
+  "security": "The fix must not weaken SQL identifier validation, URL validation, TLS configuration validation, or any existing test coverage. Intentional suppressions must remain documented and scoped to reviewed code paths.",
+  "acceptance": [
+    "A regression test proves the Bandit source scan exits successfully without warning text on standard error.",
+    "Reviewed nosec annotations are adjusted so Bandit no longer emits warning noise.",
+    "Intentional dynamic SQL construction remains protected by allow-list identifier validation and bind variables.",
+    "The full local check script passes after the cleanup.",
+    "The bug includes sanitized close-out evidence."
+  ],
+  "tests": "Run the focused Bandit warning regression test, scripts/security.sh, and scripts/check.sh.",
+  "documentation": "Update CHANGELOG.md and docs/test-report.md with sanitized validation evidence if the fix changes release evidence.",
+  "closeout": "Close after the warning-free security scan cleanup is merged into the development branch with focused regression evidence and full local validation evidence.",
+  "relationships": {}
+}

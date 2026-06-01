@@ -257,6 +257,7 @@ def test_cli_registry_always_exposes_first_party_connectors() -> None:
         "mysql",
         "oracle",
         "oracle_nosql",
+        "review_package",
         "s3",
         "spool",
     )
@@ -271,6 +272,8 @@ def test_cli_registry_always_exposes_first_party_connectors() -> None:
     assert registry.connector("oracle_nosql").requires_extra == "oracle-nosql"
     assert registry.connector("oracle_nosql").production_ready is False
     assert registry.connector("oracle").production_ready is True
+    assert registry.connector("review_package").documentation == "docs/review-package-sink.md"
+    assert registry.connector("review_package").production_ready is True
     assert registry.connector("s3").requires_extra == "s3"
     assert registry.connector("s3").documentation == "docs/s3-sink.md"
     assert registry.connector("spool").requires_extra == "crypto"

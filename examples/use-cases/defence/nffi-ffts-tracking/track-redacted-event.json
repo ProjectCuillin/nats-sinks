@@ -1,0 +1,11 @@
+{
+  "event_id": "synthetic-track-redacted-0001",
+  "source_system": "tracking-adapter-placeholder",
+  "track_id": "track-placeholder-001",
+  "event_time": "2026-05-31T10:33:00Z",
+  "receive_time": "2026-05-31T10:33:01Z",
+  "position_reference": "withheld-by-policy",
+  "redaction_level": "position-withheld",
+  "classification": "NATO UNCLASSIFIED",
+  "synthetic": true
+}

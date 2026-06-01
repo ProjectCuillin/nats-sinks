@@ -1,0 +1,31 @@
+{
+  "id": "oracle-label-security-row-label-mapping",
+  "title": "[Feature]: Evaluate optional Oracle Label Security row-label mapping support",
+  "area": "Oracle sink",
+  "priority": "P3 - backlog candidate",
+  "target_release": "unscheduled",
+  "labels": ["enhancement", "security", "sink-oracle", "configuration", "testing", "backlog"],
+  "problem": "The Oracle sink currently stores classification and structured security label metadata as ordinary columns and JSON metadata. Deployments that use Oracle Label Security may want first-party support for safely mapping validated event labels into an Oracle Label Security policy label column, but this should not be added casually because row-label mapping affects database-side access control, privileges, schema design, testing, and operator expectations.",
+  "proposal": "Evaluate and, if justified, implement optional Oracle sink configuration for Oracle Label Security row-label mapping. The design should consider a disabled-by-default configuration block, strict allow-list validation of source fields, deterministic mapping from validated security label metadata to a database row-label bind value, safe column identifier validation, clear behavior when mapping is missing or invalid, and live integration tests gated behind an Oracle Label Security-enabled database. The feature should not create policies, grant privileges, or administer user authorizations from the sink runtime.",
+  "users": "Oracle Database administrators, security architects, regulated data platform teams, defence and mission-support deployments, and maintainers deciding whether runtime support is needed beyond documentation and examples.",
+  "delivery_semantics": "If implemented, row-label mapping must remain inside the durable Oracle Database write boundary. Invalid mapping, missing labels, policy errors, insufficient privileges, or database-side row-label failures must prevent ACK and follow existing retry, redelivery, or DLQ policy. The feature must not weaken idempotency, duplicate handling, encryption, or commit-then-ACK behavior.",
+  "security": "The sink runtime must not administer Oracle Label Security policies, define official classification vocabularies, grant user authorizations, or log row-label values that may be sensitive. Configuration must reject unsafe SQL identifiers, unbounded field paths, arbitrary expressions, secret-looking values, and ambiguous mapping modes. Documentation must state that database security administrators own policy setup and user authorization.",
+  "acceptance": [
+    "A design decision states whether first-party row-label mapping code is required or documentation-only support is sufficient.",
+    "If code is added, the configuration is disabled by default and validates label column names, source fields, mapping modes, and failure behavior.",
+    "If code is added, tests prove no ACK occurs on row-label mapping failure or Oracle policy write failure.",
+    "If code is added, unit tests cover valid mapping, missing mapping, invalid identifiers, strict failure, permissive documented fallback if any, redaction, and backward compatibility.",
+    "Live Oracle Label Security tests are environment-gated and use synthetic labels only.",
+    "Documentation clearly says nats-sinks does not create Oracle Label Security policies or administer user authorizations."
+  ],
+  "tests": "Start with design and unit tests using fake Oracle row mapping. Any live test must be explicitly gated by environment variables and must run only against a synthetic Oracle Label Security test schema. Tests must not print policy labels, credentials, endpoints, payloads, or private schema details.",
+  "documentation": "Update Oracle sink configuration, security label profile, and the Oracle Label Security blueprint if runtime mapping support is added. If deferred, document the reason and point users to the blueprint and synthetic examples.",
+  "closeout": "Close after the release containing the design decision or implementation is published. Include the release tag, decision outcome, test evidence, documentation links, and whether an Oracle Label Security test environment is still required.",
+  "relationships": {
+    "related": [
+      "backlog:oracle-label-security-patterns-research",
+      "backlog:oracle-label-security-blueprint-docs",
+      "backlog:oracle-label-security-synthetic-examples"
+    ]
+  }
+}

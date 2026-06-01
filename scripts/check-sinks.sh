@@ -10,6 +10,9 @@ set -eu
 
 pytest \
   tests/unit/test_container_e2e_suite.py \
+  tests/unit/test_http_nginx_test_container.py \
+  tests/unit/test_disconnected_spool_replay.py \
+  tests/unit/test_oracle_disconnected_replay_verification.py \
   tests/unit/test_file_mapping.py \
   tests/unit/test_file_sink.py \
   tests/unit/test_oracle_nosql_sink.py \
@@ -44,6 +47,10 @@ python scripts/run-multi-sink-routing-e2e.py \
 
 if [ "${NATS_SINKS_RUN_LIVE_ORACLE:-0}" = "1" ]; then
   pytest -m integration tests/integration/test_oracle_sink.py
+fi
+
+if [ "${NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX:-0}" = "1" ]; then
+  python scripts/run-oracle-db-version-matrix.py --list
 fi
 
 if [ "${NATS_SINKS_RUN_LIVE_E2E:-0}" = "1" ]; then

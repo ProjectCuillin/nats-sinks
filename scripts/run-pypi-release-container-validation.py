@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Johan Louwers <louwersj@gmail.com>
-"""Validate the public PyPI artifact in a short-lived Oracle Linux container.
+"""Validate the public PyPI artifact in a short-lived Oracle Linux FIPS container.
 
 This script is a local post-release QA guard. It intentionally installs
 `nats-sinks` from PyPI inside a clean container instead of importing the local
@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_BASE_IMAGE = "container-registry.oracle.com/os/oraclelinux:9-slim"
+DEFAULT_BASE_IMAGE = "container-registry.oracle.com/os/oraclelinux:9-slim-fips"
 DEFAULT_ARTIFACT_DIR = REPO_ROOT / ".local" / "pypi-release-validation"
 DEFAULT_REPORT_DIR = DEFAULT_ARTIFACT_DIR / "reports"
 DEFAULT_IMAGE_TAG_PREFIX = "nats-sinks-pypi-release-validation"

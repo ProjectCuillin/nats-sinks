@@ -1,0 +1,36 @@
+{
+  "event_id": "SYN-OLS-0001",
+  "source_system": "synthetic-event-producer",
+  "source_gateway": "synthetic-gateway",
+  "event_type": "synthetic.custody.event",
+  "event_timestamp": "2026-05-31T10:15:00Z",
+  "received_timestamp": "2026-05-31T10:15:01Z",
+  "priority": "priority",
+  "classification": "NATO SECRET",
+  "labels": ["synthetic", "ols-example", "mission-support"],
+  "security_labels": {
+    "profile": "nats-sinks.security-label.v1",
+    "priority": "priority",
+    "classification": "NATO SECRET",
+    "labels": ["synthetic", "ols-example", "mission-support"],
+    "releasability": ["NATO"],
+    "handling_caveats": ["MISSION"],
+    "owner": "synthetic-owner",
+    "originator": "synthetic-originator",
+    "policy_id": "synthetic-policy",
+    "retention_category": "mission-log-1y",
+    "extensions": {
+      "ols_mapping_hint": "synthetic-secret-mission"
+    }
+  },
+  "mission_metadata": {
+    "profile": "generic-mission-event",
+    "profile_version": 1,
+    "mission_id": "SYNTHETIC-MISSION",
+    "correlation_id": "SYN-CORR-0001"
+  },
+  "payload": {
+    "status": "synthetic",
+    "detail": "placeholder only"
+  }
+}

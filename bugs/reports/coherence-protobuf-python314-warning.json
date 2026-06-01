@@ -1,0 +1,28 @@
+{
+  "id": "coherence-protobuf-python314-warning",
+  "title": "[Bug]: Coherence e2e test emits protobuf Python compatibility warnings",
+  "area": "Testing",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["testing", "coherence"],
+  "summary": "The Oracle Coherence Community Edition container-backed sink e2e test passes but emits upstream protobuf deprecation warnings about a future Python runtime change.",
+  "observed": "Running the container-backed e2e suite prints two deprecation warnings from the Coherence client dependency through google protobuf internals during the Coherence test run.",
+  "expected": "The Coherence e2e helper should keep local release evidence clean by handling known upstream dependency warnings in a scoped and documented way until the dependency resolves them.",
+  "reproduction": "Run the container-backed e2e suite with the Coherence optional dependency installed and observe the warning summary from the Coherence integration test.",
+  "failing_test": "Add a focused regression test proving the Coherence e2e runner passes scoped warning filters to the pytest command used by the local container-backed test.",
+  "impact": "The warnings do not currently break the sink, but they make release evidence noisy and create an unresolved compatibility signal for future Python runtimes.",
+  "delivery_semantics": "No NATS delivery semantics, sink durability, commit-then-ACK behavior, idempotency behavior, or payload handling are affected. The fix is limited to the local Coherence test runner evidence path.",
+  "security": "The fix must not suppress application warnings broadly, hide sink failures, expose local container details, or alter Coherence sink runtime behavior.",
+  "acceptance": [
+    "A regression test proves the Coherence e2e runner applies scoped warning filters for the known upstream protobuf deprecation warnings.",
+    "The Coherence e2e runner continues to execute the same integration test file through a fixed no-shell command.",
+    "The container-backed e2e suite passes without the known protobuf deprecation warnings in its output.",
+    "The full local check script passes after the cleanup.",
+    "The bug includes sanitized close-out evidence."
+  ],
+  "tests": "Run the focused Coherence e2e runner unit test, the container-backed e2e suite, and scripts/check.sh.",
+  "documentation": "Update CHANGELOG.md and docs/test-report.md with sanitized validation evidence if the fix changes release evidence.",
+  "closeout": "Close after the scoped warning filter is merged into the development branch with focused regression evidence and full local validation evidence.",
+  "relationships": {}
+}

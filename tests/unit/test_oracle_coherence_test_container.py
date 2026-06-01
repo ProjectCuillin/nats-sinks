@@ -48,15 +48,15 @@ def _load_sink_e2e_script() -> ModuleType:
     return module
 
 
-def test_oracle_coherence_dockerfile_uses_oracle_linux_9_slim_only() -> None:
-    """The test backend should be built only from Oracle Linux 9 slim stages."""
+def test_oracle_coherence_dockerfile_uses_oracle_linux_9_slim_fips_only() -> None:
+    """The test backend should be built only from Oracle Linux 9 slim FIPS stages."""
 
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
     from_lines = [line for line in dockerfile.splitlines() if line.startswith("FROM ")]
 
     assert "SPDX-License-Identifier: Apache-2.0" in dockerfile
     assert (
-        'ARG ORACLE_LINUX_BASE_IMAGE="container-registry.oracle.com/os/oraclelinux:9-slim"'
+        'ARG ORACLE_LINUX_BASE_IMAGE="container-registry.oracle.com/os/oraclelinux:9-slim-fips"'
         in dockerfile
     )
     assert from_lines == [
@@ -64,7 +64,7 @@ def test_oracle_coherence_dockerfile_uses_oracle_linux_9_slim_only() -> None:
         "FROM ${ORACLE_LINUX_BASE_IMAGE}",
     ]
     assert (
-        'org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim"'
+        'org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim-fips"'
         in dockerfile
     )
     assert 'ARG ORACLE_COHERENCE_CE_VERSION="25.03.1"' in dockerfile
@@ -97,7 +97,9 @@ def test_oracle_coherence_smoke_script_declares_runtime_contract() -> None:
 
     module = _load_smoke_script()
 
-    assert module.ORACLE_LINUX_BASE_IMAGE == "container-registry.oracle.com/os/oraclelinux:9-slim"
+    assert module.ORACLE_LINUX_BASE_IMAGE == (
+        "container-registry.oracle.com/os/oraclelinux:9-slim-fips"
+    )
     assert module.ORACLE_COHERENCE_CE_VERSION == "25.03.1"
     assert module.DEFAULT_CONTAINER_GRPC_PORT == 1408
     assert module.DEFAULT_IMAGE_TAG == "nats-sinks-oracle-coherence-ce-test:local"
@@ -296,6 +298,13 @@ def test_oracle_coherence_sink_e2e_sets_environment_for_pytest(
 
     kwargs = captured["kwargs"]
     assert isinstance(kwargs, dict)
+    args = captured["args"]
+    assert isinstance(args, tuple)
+    command = args[0]
+    assert isinstance(command, list)
+    assert "-W" in command
+    assert any("ScalarMapContainer" in item for item in command)
+    assert any("MessageMapContainer" in item for item in command)
     env = kwargs["env"]
     assert isinstance(env, dict)
     assert env["NATS_SINKS_COHERENCE_INTEGRATION"] == "1"

@@ -226,7 +226,7 @@ NATS runtime account authorization templates are documented in
 Kubernetes-specific deployment examples, including service accounts,
 security contexts, Secret references, NetworkPolicy guidance, and resource
 limits, are documented in [Kubernetes Deployment](kubernetes.md).
-Container image hardening guidance, including Oracle Linux slim image
+Container image hardening guidance, including Oracle Linux 9 slim FIPS image
 construction, non-root UID/GID `10001`, read-only root filesystem behavior,
 writable mount boundaries, OCI labels, vulnerability scanning expectations,
 and defence-oriented accreditation caveats, is documented in
@@ -314,7 +314,11 @@ stay synthetic, and live deployments should protect mission metadata with the
 same access-control, retention, and release rules used for the surrounding
 event. The core mission metadata feature validates object structure, size,
 duplicate keys, non-standard JSON constants, and secret-looking field names
-before sinks see the message.
+before sinks see the message. Deployments can also enable operator-defined
+metadata profile registry checks so approved profile names fail closed on
+missing required fields, wrong JSON types, unsupported enum values, excessive
+string length, unexpected root fields, or nested object structures that exceed
+configured limits.
 See [Mission Metadata](mission-metadata.md) and
 [F2T2EA Event Phase Tagging](use-cases/defence/f2t2ea-event-phase-tagging.md)
 for safe example wording and non-goals. The broader

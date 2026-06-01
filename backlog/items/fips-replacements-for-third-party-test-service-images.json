@@ -1,0 +1,26 @@
+{
+  "id": "fips-replacements-for-third-party-test-service-images",
+  "title": "[Feature]: Evaluate Oracle Linux 9 slim FIPS replacements for third-party local service images",
+  "area": "Operations and deployment",
+  "priority": "P3 - backlog candidate",
+  "target_release": "v0.4.3",
+  "labels": ["security", "deployment", "testing", "release-v0.4.3"],
+  "problem": "The first-party container audit for issue #374 migrated repository-built images to Oracle Linux 9 slim FIPS, but several local examples still depend on third-party service images. These include public NATS service images for JetStream smoke tests, Oracle's Oracle NoSQL Database KVLite image, and the legacy developer Oracle Database Compose image. Those images are external test dependencies and are not rebuilt by this repository, so their base operating-system layers require a separate feasibility review before the project can claim full local test-service FIPS-base consistency.",
+  "proposal": "Evaluate whether the remaining third-party service images used by local tests can be replaced by project-built Oracle Linux 9 slim FIPS based service images without weakening maintainability, upstream supportability, security, licensing, or developer usability. For each service image, document whether a first-party FIPS replacement is feasible, whether the upstream image should remain as an explicitly documented external dependency, or whether a separate purpose-built test container should be created.",
+  "users": "Maintainers, release engineers, security reviewers, and developers who need local container-backed testing evidence in controlled or defence-oriented environments.",
+  "delivery_semantics": "Any replacement service image must preserve existing local test behavior and must not alter nats-sinks delivery semantics, commit-then-ACK behavior, sink idempotency, DLQ handling, retry behavior, or cleanup-by-default test posture.",
+  "security": "The evaluation must keep examples local-only, avoid secrets in images, preserve least-privilege runtime settings, avoid privileged Docker modes unless a narrow documented bootstrap exception is unavoidable, and avoid claiming that a FIPS base image alone provides accreditation.",
+  "acceptance": [
+    "The repository has a documented inventory of third-party service images used by local tests and examples.",
+    "Each service image has a feasibility decision for Oracle Linux 9 slim FIPS replacement, explicit external-dependency retention, or a narrower follow-up implementation issue.",
+    "Any proposed replacement image keeps local test data synthetic and preserves loopback-only exposure where applicable.",
+    "Documentation explains the distinction between first-party FIPS images and retained external service images.",
+    "No implementation changes are made without a narrower issue for the specific service image."
+  ],
+  "tests": "This is a research and planning item. Validation should include static inventory checks, documentation review, and proof that any later implementation issue has a focused test plan before code changes start.",
+  "documentation": "Update docs/docker.md, docs/container-hardening.md, and any service-specific test-container pages with the final retained-external-image or replacement-image decision.",
+  "closeout": "Close only after the research decision is documented and any required narrower implementation issues are created.",
+  "relationships": {
+    "related": ["#374", "#310", "#344"]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "event_id": "synthetic-klv-0001",
+  "artifact_id": "artifact-placeholder-0001",
+  "klv_packet_reference": "artifact://synthetic/fmv/segment-0001/klv/0001",
+  "klv_packet_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "presentation_timestamp": "2026-05-31T10:10:00Z",
+  "normalized_payload": {
+    "synthetic": true,
+    "metadata_profile": "decoded-klv-placeholder",
+    "placeholder_fields": {
+      "field_a": "value-a"
+    }
+  },
+  "classification": "NATO UNCLASSIFIED",
+  "labels": ["synthetic", "klv", "custody"]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "cli-registry-review-package-expectation",
+  "title": "[Bug]: CLI connector registry test omits review package sink",
+  "area": "Testing",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["cli", "testing", "sink-registry"],
+  "summary": "The full local check suite fails because the CLI connector registry regression test still expects the older first-party connector list and does not include the review package writer sink.",
+  "observed": "Running the full local check script reaches the unit suite and fails in test_cli_registry_always_exposes_first_party_connectors because registry.names includes review_package while the expected tuple does not.",
+  "expected": "The CLI registry test should reflect every built-in first-party connector exposed by the registry, including the review package writer sink, so the full local check script can pass.",
+  "reproduction": "Run scripts/check.sh or python -m pytest tests/unit/test_cli.py -q and observe the stale registry expectation failure.",
+  "failing_test": "The existing tests/unit/test_cli.py::test_cli_registry_always_exposes_first_party_connectors regression test is the failing test. It already proves the issue by comparing the full connector tuple.",
+  "impact": "The defect blocks release validation even though the runtime registry exposes the connector correctly. It can hide future connector-registry regressions by keeping the expected list stale.",
+  "delivery_semantics": "No NATS delivery semantics, sink durability, commit-then-ACK behavior, idempotency behavior, or payload handling are affected. The fix is limited to test coverage for connector registry exposure.",
+  "security": "The fix must not add dynamic connector loading, weaken the safe registry, or expose credentials. It should only update the deterministic test expectation and assertions for the built-in review package connector.",
+  "acceptance": [
+    "The CLI registry test expects review_package in the first-party connector list.",
+    "The test asserts the review package connector documentation path and production readiness metadata.",
+    "The focused CLI unit test passes.",
+    "The full local check script passes or any remaining blockers are documented with separate issues.",
+    "The issue includes sanitized close-out evidence."
+  ],
+  "tests": "Run python -m pytest tests/unit/test_cli.py -q and scripts/check.sh after the test expectation is corrected.",
+  "documentation": "Update CHANGELOG.md and the latest sanitized test report if the fix affects release evidence. No user-facing connector behavior changes are expected.",
+  "closeout": "Close after the corrected test is merged into the development branch with focused CLI test evidence and full validation evidence.",
+  "relationships": {
+    "related": ["#365"]
+  }
+}

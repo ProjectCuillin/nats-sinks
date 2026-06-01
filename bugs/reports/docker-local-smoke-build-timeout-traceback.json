@@ -1,0 +1,35 @@
+{
+  "id": "docker-local-smoke-build-timeout-traceback",
+  "title": "[Bug]: Docker local smoke runner emits traceback when image build times out",
+  "area": "Testing",
+  "severity": "medium",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": [
+    "bug",
+    "deployment",
+    "testing"
+  ],
+  "summary": "The local Docker smoke runner lets subprocess.TimeoutExpired escape when an image build exceeds the fixed timeout.",
+  "observed": "During issue #379 validation, the local Docker image build exceeded the default build timeout and the script emitted a Python traceback instead of a concise operator-facing SmokeTestError.",
+  "expected": "All subprocess failures in the local smoke runner, including timeouts, should be reported as sanitized SmokeTestError messages without tracebacks.",
+  "reproduction": "Run python scripts/run-docker-local-smoke.py --message-count 3 --timeout-seconds 180 --build-first-party-nats-image in an environment where the Docker image build exceeds the configured build timeout.",
+  "failing_test": "Add a focused unit test that monkeypatches subprocess.run to raise subprocess.TimeoutExpired and proves run_command raises SmokeTestError with a concise timeout message.",
+  "impact": "The defect affects local test ergonomics and release evidence collection. It does not affect production sink delivery semantics, durable sink writes, DLQ behavior, or JetStream ACK decisions.",
+  "delivery_semantics": "The failure occurs before the temporary local NATS service and sink runner are started. It does not change commit-then-ACK behavior.",
+  "security": "The fix must not include raw Docker logs, local registry names, private endpoints, image digests, credentials, subjects, payloads, or container identifiers in public issue evidence.",
+  "acceptance": [
+    "A focused regression test proves subprocess timeouts become SmokeTestError instead of tracebacks.",
+    "The smoke runner exposes a bounded build-timeout option so slow first builds can be handled without code changes.",
+    "Default behavior remains cleanup-by-default and shell-free.",
+    "The issue #379 live smoke test can be rerun with a bounded longer build timeout."
+  ],
+  "tests": "Run the focused Docker asset tests that cover timeout handling and the issue #379 smoke path.",
+  "documentation": "Mention the build timeout option in Docker and NATS JetStream FIPS test-service documentation if added.",
+  "closeout": "Mark completed after the failing regression test passes, the smoke runner reports timeouts cleanly, and issue #379 validation can proceed.",
+  "relationships": {
+    "related": [
+      "backlog:nats-jetstream-fips-test-service-image"
+    ]
+  }
+}

@@ -37,7 +37,7 @@ The feature adds:
 The selected base image is:
 
 ```text
-container-registry.oracle.com/os/oraclelinux:9-slim
+container-registry.oracle.com/os/oraclelinux:9-slim-fips
 ```
 
 The selected Oracle Coherence Community Edition runtime version is:
@@ -46,7 +46,7 @@ The selected Oracle Coherence Community Edition runtime version is:
 25.03.1
 ```
 
-The Dockerfile intentionally uses Oracle Linux 9 slim for both build and
+The Dockerfile intentionally uses Oracle Linux 9 slim FIPS for both build and
 runtime stages. It installs only the local test runtime requirements, resolves
 the Oracle Coherence Community Edition runtime jars from Maven Central through
 the reviewed `pom.xml`, and starts `com.tangosol.net.DefaultCacheServer`
@@ -58,7 +58,7 @@ client-facing gRPC proxy starts with the server.
 The smoke runner is designed for local test safety:
 
 - all data is fake and deterministic;
-- the image is built from Oracle Linux 9 slim only;
+- the image is built from Oracle Linux 9 slim FIPS only;
 - container names and host ports are random per run;
 - the container publishes the client endpoint only on loopback;
 - Docker privileged mode, host networking, and Docker socket mounts are not
@@ -82,7 +82,7 @@ sequenceDiagram
     participant C as Coherence CE container
     participant P as Python client
 
-    S->>D: Build Oracle Linux 9 slim test image
+    S->>D: Build Oracle Linux 9 slim FIPS test image
     S->>D: Start short-lived container
     D->>C: Expose gRPC endpoint on loopback
     S->>C: Wait for TCP readiness
@@ -126,7 +126,7 @@ Expected output:
 
 These tests cover:
 
-- explicit Oracle Linux 9 slim base-image selection;
+- explicit Oracle Linux 9 slim FIPS base-image selection;
 - explicit Oracle Coherence Community Edition runtime version and Maven module
   selection;
 - the client-facing gRPC port contract;

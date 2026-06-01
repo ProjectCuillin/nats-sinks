@@ -1,0 +1,25 @@
+{
+  "id": "file-extension-control-padding",
+  "title": "[Bug]: File sink extension validation accepts padding and control characters",
+  "area": "File sink",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["sink-file", "security", "testing"],
+  "summary": "The file sink extension validator rejects path separators but can accept padded or control-character suffixes.",
+  "observed": "Extensions such as a padded suffix or a suffix containing a newline can pass validation.",
+  "expected": "File sink extensions should be simple, filename-only suffixes without padding or control characters.",
+  "reproduction": "Run the focused Python quality regression test for file sink extension hardening.",
+  "failing_test": "tests/unit/test_bug_hunt_python_quality.py::test_file_extension_rejects_padding_and_control_characters",
+  "impact": "Unsafe suffix text can create confusing file names and operator evidence.",
+  "delivery_semantics": "The fix rejects invalid configuration before delivery processing starts.",
+  "security": "Tighter suffix validation keeps filesystem output names predictable.",
+  "acceptance": [
+    "File sink extensions reject surrounding whitespace.",
+    "File sink extensions reject ASCII control characters.",
+    "Normal extensions and gzip default extension behavior continue to work."
+  ],
+  "tests": "Run the focused Python quality regression test and file sink configuration tests.",
+  "documentation": "No public documentation change is required because this enforces the existing filename-only extension contract.",
+  "closeout": "Close only after the release containing the file extension validation fix is published."
+}

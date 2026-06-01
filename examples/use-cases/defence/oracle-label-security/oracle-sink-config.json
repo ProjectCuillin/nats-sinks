@@ -1,0 +1,61 @@
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "MISSION",
+    "consumer": "ols-oracle-sink",
+    "subject": "mission.synthetic.ols.>",
+    "durable": true
+  },
+  "delivery": {
+    "ack_policy": "after_sink_commit"
+  },
+  "message_metadata": {
+    "priority": {
+      "default": "priority"
+    },
+    "classification": {
+      "default": "NATO SECRET"
+    },
+    "labels": {
+      "default": ["synthetic", "ols-example", "mission-support"]
+    }
+  },
+  "security_labels": {
+    "enabled": true,
+    "max_bytes": 8192,
+    "allowed_priorities": ["routine", "priority", "immediate"],
+    "allowed_classifications": ["NATO UNCLASSIFIED", "NATO RESTRICTED", "NATO SECRET"],
+    "allowed_releasability": ["NATO"],
+    "allowed_handling_caveats": ["MISSION"],
+    "allowed_retention_categories": ["mission-log-1y"],
+    "default": {
+      "profile": "nats-sinks.security-label.v1",
+      "priority": "priority",
+      "classification": "NATO SECRET",
+      "labels": ["synthetic", "ols-example", "mission-support"],
+      "releasability": ["NATO"],
+      "handling_caveats": ["MISSION"],
+      "owner": "synthetic-owner",
+      "originator": "synthetic-originator",
+      "policy_id": "synthetic-policy",
+      "retention_category": "mission-log-1y",
+      "extensions": {
+        "ols_mapping_hint": "synthetic-secret-mission"
+      }
+    }
+  },
+  "sink": {
+    "type": "oracle",
+    "dsn": "localhost:1521/FREEPDB1",
+    "user": "app_user",
+    "password_env": "ORACLE_PASSWORD",
+    "table": "NATS_SINK_EVENTS",
+    "mode": "merge",
+    "auto_create": false,
+    "payload_mode": "json_or_envelope",
+    "idempotency": {
+      "strategy": "stream_sequence",
+      "columns": ["STREAM_NAME", "STREAM_SEQUENCE"]
+    }
+  }
+}

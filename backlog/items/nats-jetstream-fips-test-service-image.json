@@ -1,0 +1,33 @@
+{
+  "id": "nats-jetstream-fips-test-service-image",
+  "title": "[Feature]: Add a first-party Oracle Linux 9 slim FIPS NATS JetStream test service image",
+  "area": "Testing",
+  "priority": "P3 - backlog candidate",
+  "target_release": "unscheduled",
+  "labels": ["security", "deployment", "testing", "release-unscheduled"],
+  "problem": "The local Docker smoke stack and standalone NATS Compose example currently use the public NATS service image as an external test dependency. That image is maintained by the NATS project and is appropriate for ordinary local developer testing, but it is not built by this repository and does not let nats-sinks claim a fully first-party Oracle Linux 9 slim FIPS based local test-service stack. Controlled environments may want a reviewable NATS JetStream test image that uses the same Oracle Linux 9 slim FIPS base-image policy as the other repository-built test containers.",
+  "proposal": "Create an optional, test-only NATS JetStream service image based on Oracle Linux 9 slim FIPS. The image should install a pinned NATS server release from an approved public release artifact or operator-provided mirror, verify checksums, run as a non-root user, expose only the NATS client and monitoring ports required by local tests, and provide an explicit JetStream-enabled command suitable for `scripts/run-docker-local-smoke.py`, WebSocket e2e tests, and any future local container-backed NATS harnesses. The existing public NATS image may remain the default for broad developer usability until the first-party image is built, tested, and documented as the controlled-environment option.",
+  "users": "Maintainers, release engineers, developers running local container smoke tests, and security reviewers who need a NATS JetStream test service image with the same Oracle Linux 9 slim FIPS base-image posture as other first-party test containers.",
+  "delivery_semantics": "This feature must not change nats-sinks delivery semantics. The replacement test service image must preserve JetStream behavior used by the existing smoke, WebSocket, and sink e2e tests. ACK-after-commit, DLQ, retry, idempotency, and cleanup behavior must continue to be tested at the sink runner and sink layers.",
+  "security": "The image must not contain secrets, credentials, private configuration, generated test data, or private endpoints. It should run as a non-root user, avoid privileged mode, support loopback-only host publishing through the test scripts, drop Linux capabilities where practical, avoid host networking by default, and keep all test data synthetic. Release artifact downloads must be pinned and checksum-verified, or sourced from an operator-controlled mirror.",
+  "acceptance": [
+    "A dedicated NATS JetStream test-service Dockerfile or generated Dockerfile uses Oracle Linux 9 slim FIPS as its only base image.",
+    "The NATS server version is explicit, pinned, documented, and checksum-verified.",
+    "The image runs NATS as a non-root user and supports JetStream for local smoke tests.",
+    "The local Docker smoke test can run against the first-party image through an explicit flag or configuration option without removing the public NATS image fallback.",
+    "Unit tests verify the base-image invariant, version pinning, checksum configuration, non-root runtime identity, no secret-bearing build arguments, and safe Docker command construction.",
+    "Optional container-backed tests prove the first-party image can start, create a stream, publish messages, deliver to nats-sinks, and preserve commit-then-ACK behavior through the existing smoke flow.",
+    "Documentation explains when to use the first-party FIPS image versus the public NATS image and why this remains a local test service rather than a production NATS distribution.",
+    "The implementation keeps ordinary branch pushes quiet and does not add heavyweight GitHub Actions by default."
+  ],
+  "tests": "Add deterministic unit tests for the Dockerfile or renderer, smoke-test flag parsing, image reference validation, checksum configuration, non-root runtime posture, and sanitized output. Add an optional local Docker smoke test that starts the first-party NATS JetStream image, publishes fake messages, runs the file sink smoke flow, validates persisted fake output, and cleans up by default.",
+  "documentation": "Update docs/docker.md, docs/container-hardening.md, docs/testing.md, docs/test-report.md, README.md links if affected, and CHANGELOG.md when implementation begins. Documentation must clearly distinguish the public NATS image fallback from the first-party Oracle Linux 9 slim FIPS NATS test-service image.",
+  "closeout": "Close only after the release containing the first-party NATS JetStream test-service image is published. Include release tag, image path, pinned NATS version, checksum source, scripts updated, tests run, documentation links, and known limitations.",
+  "relationships": {
+    "related": [
+      "#375",
+      "backlog:fips-replacements-for-third-party-test-service-images",
+      "backlog:websocket-integration-certification-harness"
+    ]
+  }
+}

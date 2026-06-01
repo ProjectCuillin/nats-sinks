@@ -1553,9 +1553,30 @@ releasability, domain, or a use-case-specific lifecycle marker.
     "header": "Nats-Sinks-Mission-Metadata",
     "max_bytes": 8192,
     "allowed_profiles": ["mission-event-v1"],
+    "profiles": [
+      {
+        "name": "mission-event-v1",
+        "version": 1,
+        "unknown_fields": "forbid",
+        "required_fields": [
+          {"name": "event_id", "type": "string", "max_length": 128},
+          {"name": "source_system", "type": "string", "max_length": 128}
+        ],
+        "optional_fields": [
+          {
+            "name": "phase",
+            "type": "string",
+            "enum": ["find", "fix", "track", "target", "engage", "assess"]
+          },
+          {"name": "origin_domain", "type": "string", "max_length": 128}
+        ]
+      }
+    ],
     "default": {
       "profile": "mission-event-v1",
       "profile_version": 1,
+      "event_id": "default-event",
+      "source_system": "operator-default",
       "origin_domain": "operations"
     },
     "rules": [
@@ -1564,6 +1585,8 @@ releasability, domain, or a use-case-specific lifecycle marker.
         "metadata": {
           "profile": "mission-event-v1",
           "profile_version": 1,
+          "event_id": "synthetic-default",
+          "source_system": "local-harness",
           "origin_domain": "synthetic-test"
         }
       }
@@ -1578,8 +1601,33 @@ releasability, domain, or a use-case-specific lifecycle marker.
 | `header` | no | `Nats-Sinks-Mission-Metadata` | Non-empty header name without control characters. | Header containing a JSON object supplied by a publisher. |
 | `max_bytes` | no | `8192` | Integer from `1` to `262144`. | Maximum canonical JSON size for one mission metadata object. |
 | `allowed_profiles` | no | `[]` | List of non-empty strings. | Optional profile allow-list. When set, the metadata object must contain `profile` with one of these values. |
+| `profiles` | no | `[]` | List of profile objects. | Optional fail-closed validation registry for operator-defined metadata profiles. A profile applies when `mission_metadata.profile` equals its `name`. |
 | `default` | no | `null` | JSON object or `null`. | Global default used when the header is absent and no subject rule matches. |
 | `rules` | no | `[]` | List of subject-rule objects. | Ordered subject-specific defaults evaluated before the global default. |
+
+Profile fields:
+
+| Profile field | Required | Default | Valid values | Description |
+| --- | --- | --- | --- | --- |
+| `name` | yes | none | Safe profile name. | Profile value to validate, for example `business-event-v1` or `mission-event-v1`. |
+| `version` | no | `null` | Non-negative integer or short string. | Optional required value for `mission_metadata.profile_version`. |
+| `required_fields` | no | `[]` | List of field-rule objects. | Fields that must be present and match their configured rule. |
+| `optional_fields` | no | `[]` | List of field-rule objects. | Fields that are validated only when present. |
+| `unknown_fields` | no | `allow` | `allow` or `forbid`. | Controls whether root fields outside `profile`, `profile_version`, and configured fields are accepted. |
+| `max_depth` | no | `null` | Integer from `0` to `8`. | Optional profile-specific nesting-depth limit after the global mission metadata limit. |
+| `max_fields` | no | `null` | Integer from `0` to `128`. | Optional profile-specific root field-count limit after the global mission metadata limit. |
+
+Profile field-rule objects:
+
+| Field-rule field | Required | Default | Valid values | Description |
+| --- | --- | --- | --- | --- |
+| `name` | yes | none | Safe root field name except `profile`. | Metadata field to validate. Secret-looking names are rejected. |
+| `type` | yes | none | `string`, `integer`, `number`, `boolean`, `object`, `array`, or `null`. | JSON type constraint for the field. Booleans are not accepted as integers or numbers. |
+| `max_length` | no | `null` | Integer from `0` to `4096`. | String length limit. Valid only with `type: "string"`. |
+| `enum` | no | `[]` | List of JSON scalar values. | Optional exact value allow-list. |
+| `max_items` | no | `null` | Integer from `0` to `256`. | Array item-count limit. Valid only with `type: "array"`. |
+| `max_depth` | no | `null` | Integer from `0` to `8`. | Optional nested object or array depth limit for the field value. |
+| `max_fields` | no | `null` | Integer from `0` to `128`. | Object field-count limit. Valid only with `type: "object"`. |
 
 Rule fields:
 
@@ -1598,7 +1646,14 @@ nats pub mission.synthetic.sensor.track.0001 '{"event_id":"SYN-0001"}' \
 Mission metadata is validated before sink delivery. Invalid JSON, duplicate
 keys, secret-looking key names, unsupported value types, control characters,
 oversized objects, and profile allow-list violations are permanent validation
-failures and follow DLQ-before-ACK semantics when DLQ is configured.
+failures and follow DLQ-before-ACK semantics when DLQ is configured. Known
+first-party generic profiles such as `nats-sinks.artifact-reference.v1`,
+`nats-sinks.data-quality.v1`, `nats-sinks.geo-temporal-track-fix.v1`, and
+`nats-sinks.object-relationship.v1` receive additional bounded validation for
+required fields, hashes, URI schemes, timestamps, enum values, and numeric
+ranges. Operator-defined `profiles` add the same fail-closed behavior for
+deployment-specific metadata without hard-coding a domain standard into the
+runtime.
 
 See [Mission Metadata](mission-metadata.md) for the full storage contract and
 [F2T2EA Event Phase Tagging](use-cases/defence/f2t2ea-event-phase-tagging.md)

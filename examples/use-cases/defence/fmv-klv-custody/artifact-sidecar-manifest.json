@@ -1,0 +1,19 @@
+{
+  "manifest_id": "synthetic-fmv-manifest-0001",
+  "artifact_id": "artifact-placeholder-0001",
+  "artifacts": [
+    {
+      "uri": "object://synthetic/fmv/segment-0001.ts",
+      "media_type": "video/mp2t",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "relationship": "video-segment"
+    },
+    {
+      "uri": "artifact://synthetic/fmv/segment-0001/klv/0001",
+      "media_type": "application/octet-stream",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "relationship": "decoded-metadata-source"
+    }
+  ],
+  "synthetic": true
+}

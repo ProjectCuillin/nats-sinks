@@ -1,0 +1,46 @@
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "MISSION",
+    "consumer": "link16-file-sink",
+    "subject": "mission.synthetic.link16.>",
+    "durable": true
+  },
+  "delivery": {
+    "batch_size": 8,
+    "batch_timeout_ms": 1000,
+    "ack_policy": "after_sink_commit",
+    "temporary_failure_action": "nak"
+  },
+  "dead_letter": {
+    "enabled": true,
+    "subject": "mission.synthetic.link16.dlq",
+    "include_payload": true,
+    "include_headers": true,
+    "include_error": true
+  },
+  "message_metadata": {
+    "priority": {
+      "default": "normal"
+    },
+    "classification": {
+      "default": "NATO UNCLASSIFIED"
+    },
+    "labels": {
+      "default": ["synthetic", "link16", "custody"]
+    }
+  },
+  "sink": {
+    "type": "file",
+    "directory": ".local/defence-examples/link16",
+    "mode": "one_file_per_message",
+    "filename_strategy": "stream_sequence",
+    "duplicate_policy": "skip_existing",
+    "payload_mode": "json_or_envelope",
+    "extension": ".json",
+    "include_metadata": true,
+    "partition_by_subject": true,
+    "create_directory": true,
+    "fsync": true
+  }
+}

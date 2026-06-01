@@ -1,0 +1,36 @@
+{
+  "event_id": "synthetic-link16-0001",
+  "source_gateway": "gateway-placeholder",
+  "source_system": "mission-integration-placeholder",
+  "message_family": "TADIL-J",
+  "message_type": "J-series",
+  "message_name": "Jx.x",
+  "event_time": "2026-05-31T10:00:00Z",
+  "receive_time": "2026-05-31T10:00:01Z",
+  "track_id": "track-placeholder-001",
+  "correlation_id": "correlation-placeholder-001",
+  "sequence": "sequence-placeholder-001",
+  "payload_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "raw_payload_reference": "artifact://synthetic/link16/0001",
+  "normalized_payload": {
+    "synthetic": true,
+    "message_status": "observed",
+    "placeholder_fields": {
+      "field_a": "value-a",
+      "field_b": "value-b"
+    }
+  },
+  "classification": "NATO UNCLASSIFIED",
+  "labels": ["synthetic", "link16", "custody"],
+  "security_labels": {
+    "profile": "example-security-label-v1",
+    "handling": "synthetic-only"
+  },
+  "mission_metadata": {
+    "profile": "normalized-link-event",
+    "profile_version": 1,
+    "mission_id": "mission-placeholder"
+  },
+  "schema_profile": "normalized-link16-event",
+  "schema_version": 1
+}

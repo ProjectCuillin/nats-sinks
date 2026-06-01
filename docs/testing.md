@@ -235,6 +235,55 @@ export NATS_SINKS_FILE_E2E_DELETE_AFTER=false
 pytest tests/integration/test_file_sink_e2e.py
 ```
 
+## HTTP Sink NGINX Container E2E Test
+
+The HTTP sink has a local container-backed e2e test endpoint based on Oracle
+Linux 9 slim FIPS and NGINX. The test starts a short-lived local endpoint,
+sends fake events through the production `HttpSink`, copies bounded request
+evidence from the container, and verifies the HTTP envelope, subject,
+idempotency key, route header, and payload marker.
+
+Run the focused test with:
+
+```bash
+python scripts/run-http-sink-nginx-e2e.py
+```
+
+Expected output:
+
+```text
+HTTP sink NGINX container e2e test passed.
+```
+
+The runner binds NGINX to a random `127.0.0.1` host port, drops Linux
+capabilities, uses a read-only root filesystem, and removes the container plus
+copied evidence by default. See
+[HTTP Sink NGINX FIPS Test Endpoint](http-nginx-test-container.md) for the
+complete local test contract and troubleshooting guidance.
+
+The focused static unit tests run without Docker:
+
+```bash
+pytest tests/unit/test_http_nginx_test_container.py
+```
+
+## NATS JetStream FIPS Test Service
+
+The local Docker smoke test can use a repository-owned NATS JetStream test
+service built from Oracle Linux 9 slim FIPS:
+
+```bash
+python scripts/run-docker-local-smoke.py --build-first-party-nats-image
+```
+
+The public `nats:2.10` image remains the default developer path. Use the
+first-party image when release evidence or a controlled local environment
+requires the NATS test service to follow the same base-image policy as other
+repository-built test containers. See
+[NATS JetStream FIPS Test Service](nats-jetstream-test-container.md) for the
+image construction, checksum verification, architecture support, and
+limitations.
+
 ## Palantir Foundry Mock Certification
 
 The experimental Palantir Foundry sink is certified locally with a fake
@@ -337,10 +386,10 @@ Expected sanitized output:
 Oracle MySQL sink container e2e test passed.
 ```
 
-That e2e runner builds the same Oracle Linux 9 slim based Oracle MySQL image,
-starts a fresh container with generated credentials, exposes it only on a
-random loopback port, runs `tests/integration/test_mysql_sink.py`, and removes
-the container, Docker volume, and generated secret files by default.
+That e2e runner builds the same Oracle Linux 9 slim FIPS based Oracle MySQL
+image, starts a fresh container with generated credentials, exposes it only on
+a random loopback port, runs `tests/integration/test_mysql_sink.py`, and
+removes the container, Docker volume, and generated secret files by default.
 
 The integration test validates:
 
@@ -350,12 +399,15 @@ The integration test validates:
 - metadata persistence for priority, classification, and labels;
 - non-JSON payload wrapping;
 - empty payload handling;
-- Oracle MySQL duplicate/upsert metrics through the shared metrics recorder.
+- Oracle MySQL duplicate/upsert metrics through the shared metrics recorder;
+- disconnected backend recovery by writing `1001` records directly, spooling
+  `1001` records during a simulated outage, replaying them, and writing a
+  final `1001` records before verifying `3003` unique backend records.
 
-The smoke test builds the Oracle Linux 9 slim based Oracle MySQL image, starts
-a fresh short-lived container with generated random credentials, waits for
-readiness, creates a test table, inserts and reads one row, and removes the
-container, Docker volume, and generated secret files by default. Use
+The smoke test builds the Oracle Linux 9 slim FIPS based Oracle MySQL image,
+starts a fresh short-lived container with generated random credentials, waits
+for readiness, creates a test table, inserts and reads one row, and removes
+the container, Docker volume, and generated secret files by default. Use
 `--preserve-artifacts` only for local debugging and clean up preserved files
 under `.local/oracle-mysql-test/` afterward.
 
@@ -408,7 +460,8 @@ That e2e runner starts the same short-lived KVLite backend, binds the HTTP
 proxy to a random loopback port, enables the live-gated
 `tests/integration/test_oracle_nosql_sink_e2e.py` test, creates the narrow
 key/value table through generated safe DDL, writes the same normalized
-envelope twice, and removes the container by default.
+envelope twice, runs the disconnected spool replay certification, and removes
+the container by default.
 
 See [Oracle NoSQL Database Sink](oracle-nosql-sink.md) for sink configuration
 and [Oracle NoSQL Database Test Backend](oracle-nosql-test-container.md) for
@@ -419,7 +472,7 @@ behavior, and troubleshooting guidance.
 
 The repository includes a local Oracle Coherence Community Edition test backend
 for future Oracle Coherence sink and multi-sink routing work. The backend is a
-test-only Oracle Linux 9 slim image that resolves the Oracle Coherence
+test-only Oracle Linux 9 slim FIPS image that resolves the Oracle Coherence
 Community Edition runtime, gRPC proxy, and JSON modules during build. It starts
 a short-lived container, exposes the client endpoint only on a random loopback
 port, writes one complete fake event JSON object as a key/value entry, reads it
@@ -452,10 +505,79 @@ This backend does not implement the Oracle Coherence Community Edition sink and
 does not prove production Coherence durability. It is local test infrastructure
 for future sink certification, routing, and fan-out validation.
 
+The Oracle Coherence sink e2e runner also runs the disconnected spool replay
+certification. It writes `1001` records directly, proves an unreachable
+Coherence endpoint fails closed, writes `1001` records into encrypted local
+spool custody, replays them to the reachable cache, writes another `1001`
+records directly, and verifies the expected keys through the Coherence client.
+
 See [Oracle Coherence Community Edition Test Backend](oracle-coherence-test-container.md)
-for Oracle Linux 9 slim base-image selection, runtime module selection, runtime
+for Oracle Linux 9 slim FIPS base-image selection, runtime module selection, runtime
 sequence, optional client setup, smoke-test commands, cleanup behavior, and
 security boundaries.
+
+## Disconnected Backend Spool Replay
+
+The disconnected spool replay certification is part of the standard
+deterministic sink checks and the explicit local container gate. The
+deterministic unit test proves the full `1001 + 1001 + 1001` message flow
+without network calls:
+
+```bash
+python -m pytest \
+  tests/unit/test_disconnected_spool_replay.py \
+  tests/unit/test_oracle_disconnected_replay_verification.py \
+  -q
+```
+
+Expected output:
+
+```text
+3 passed
+```
+
+Backend-specific coverage is enabled by the maintained e2e runners for Oracle
+MySQL Database, Oracle NoSQL Database, and Oracle Coherence Community Edition.
+Oracle Database coverage remains live-environment gated:
+
+```bash
+export NATS_SINKS_ORACLE_DISCONNECTED_REPLAY=1
+python -m pytest -m integration tests/integration/test_oracle_sink.py -q
+```
+
+See [Disconnected Spool Replay Testing](disconnected-spool-replay-testing.md)
+for the phase model, backend support matrix, commands, expected output,
+cleanup behavior, and troubleshooting.
+
+## Oracle Database Version Matrix
+
+Oracle Database version compatibility is validated through an explicit local
+matrix runner rather than routine unit tests or routine GitHub Actions. The
+runner is intended for release preparation and local certification evidence
+when a maintainer has Docker resources, Oracle registry or license setup, and
+approved image references available.
+
+List the default inventory:
+
+```bash
+python scripts/run-oracle-db-version-matrix.py --list
+```
+
+Dry-run a selected version plan without starting Docker:
+
+```bash
+python scripts/run-oracle-db-version-matrix.py \
+  --include oracle-free-26ai \
+  --image-ref oracle-free-26ai=registry.example.invalid/oracle/database-free:26.1.0 \
+  --dry-run
+```
+
+The live runner starts a single selected Oracle Database container, waits for
+readiness, runs the existing Oracle sink integration certification, optionally
+includes disconnected replay, writes sanitized evidence under `.local/`, and
+removes the container by default. See
+[Oracle Database Version Matrix](oracle-database-version-matrix.md) for the
+inventory, status model, prerequisites, exclusions, and evidence format.
 
 ## Subject-Aware Observability Certification
 
@@ -492,7 +614,7 @@ before enabling subject-family metrics in an operator policy.
 ## Local PyPI Artifact Container Validation
 
 After a release has been published to PyPI, maintainers can run a local
-post-release validation in a clean Oracle Linux 9 slim based container:
+post-release validation in a clean Oracle Linux 9 slim FIPS based container:
 
 ```bash
 python scripts/run-pypi-release-container-validation.py --version 0.4.1
@@ -787,9 +909,9 @@ available level:
 | Sink | Unit tests | Smoke tests | End-to-end tests |
 | --- | --- | --- | --- |
 | Oracle | SQL, mapping, routing, payload, idempotency, encrypted payload storage, and contract tests. | `nats-sink validate examples/oracle-jetstream/config.json`; live `test-sink` when Oracle env is available. | Live NATS-to-Oracle e2e when `.local` integration env is available. |
-| Oracle MySQL | SQL, mapping, routing, payload, idempotency, TLS configuration, metrics, and contract tests. | `nats-sink validate examples/oracle-mysql-basic/config.json`; `python scripts/run-oracle-mysql-container-smoke.py`. | Local short-lived Oracle MySQL container e2e with `python scripts/run-mysql-sink-e2e.py`. |
-| Oracle NoSQL Database | Config validation, SDK authorization-provider construction, namespace and compartment handle defaults, cloud table-limit setup, key strategy, JSON value mapping, generated table DDL, duplicate policy, timeout handling, optional dependency failure, fan-out defaults, test-container asset checks, and contract tests with fake SDK clients. | `nats-sink validate examples/oracle-nosql-basic/config.json`; `python scripts/run-oracle-nosql-container-smoke.py`. | Local short-lived Oracle NoSQL Database KVLite container e2e with `python scripts/run-oracle-nosql-sink-e2e.py`; Cloud Simulator and Oracle NoSQL Database Cloud Service certification remains explicitly environment-gated. |
-| Oracle Coherence Community Edition | Config validation, key strategy, JSON value mapping, duplicate policy, timeout handling, optional dependency failure, fan-out defaults, and contract tests. | `nats-sink validate examples/oracle-coherence-basic/config.json`; `python scripts/run-oracle-coherence-container-smoke.py`. | Local short-lived Oracle Coherence Community Edition container e2e with `python scripts/run-coherence-sink-e2e.py`. |
+| Oracle MySQL | SQL, mapping, routing, payload, idempotency, TLS configuration, metrics, disconnected replay, and contract tests. | `nats-sink validate examples/oracle-mysql-basic/config.json`; `python scripts/run-oracle-mysql-container-smoke.py`. | Local short-lived Oracle MySQL container e2e with `python scripts/run-mysql-sink-e2e.py`. |
+| Oracle NoSQL Database | Config validation, SDK authorization-provider construction, namespace and compartment handle defaults, cloud table-limit setup, key strategy, JSON value mapping, generated table DDL, duplicate policy, timeout handling, optional dependency failure, disconnected replay, fan-out defaults, test-container asset checks, and contract tests with fake SDK clients. | `nats-sink validate examples/oracle-nosql-basic/config.json`; `python scripts/run-oracle-nosql-container-smoke.py`. | Local short-lived Oracle NoSQL Database KVLite container e2e with `python scripts/run-oracle-nosql-sink-e2e.py`; Cloud Simulator and Oracle NoSQL Database Cloud Service certification remains explicitly environment-gated. |
+| Oracle Coherence Community Edition | Config validation, key strategy, JSON value mapping, duplicate policy, timeout handling, optional dependency failure, disconnected replay, fan-out defaults, and contract tests. | `nats-sink validate examples/oracle-coherence-basic/config.json`; `python scripts/run-oracle-coherence-container-smoke.py`. | Local short-lived Oracle Coherence Community Edition container e2e with `python scripts/run-coherence-sink-e2e.py`. |
 | File | Path mapping, payload, duplicate policy, compression, encryption, healthcheck, filesystem errors, and fuzz-style path safety tests. | `nats-sink validate examples/file-basic/config.json`; `nats-sink test-sink examples/file-basic/config.json`. | Local deterministic runner-to-file e2e in `tests/integration/test_file_sink_e2e.py`, with uncompressed, gzip, and encrypted output. |
 | S3-compatible object storage | Config validation, bucket and endpoint validation, key strategy, object value mapping, duplicate policy, metadata sidecar behavior, timeout handling, optional dependency failure, fan-out defaults, and contract tests with fake SDK clients. | `nats-sink validate examples/s3-basic/config.json`. | Live S3-compatible object-storage certification remains explicitly environment-gated and should use scoped temporary prefixes, fake payloads, and sanitized reports. |
 
@@ -815,17 +937,19 @@ proves a sink respects the framework boundary, receives only `NatsEnvelope`
 objects, does not own JetStream ACK behavior, and returns success only after
 the sink-specific durable assertion has passed.
 
-To include the local container-backed key/value sink e2e suite, install the
-optional backend clients, make sure Docker is running, and enable the explicit
-container gate:
+To include the local container-backed Oracle-family sink e2e suite, install
+the optional backend clients, make sure Docker is running, and enable the
+explicit container gate:
 
 ```bash
-python -m pip install -e ".[coherence,oracle-nosql]"
+python -m pip install -e ".[mysql,coherence,oracle-nosql]"
 NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh
 ```
 
 That gate runs:
 
+- `python scripts/run-mysql-sink-e2e.py`, which builds and starts a fresh
+  Oracle MySQL Database test container and verifies the Oracle MySQL sink;
 - `python scripts/run-oracle-nosql-sink-e2e.py`, which starts a fresh Oracle
   NoSQL Database KVLite container and verifies the Oracle NoSQL Database sink;
 - `python scripts/run-coherence-sink-e2e.py`, which builds and starts the
@@ -835,6 +959,7 @@ That gate runs:
 Expected successful tail output:
 
 ```text
+Oracle MySQL sink container e2e test passed.
 Oracle NoSQL sink container e2e test passed.
 Oracle Coherence sink e2e test passed.
 Full container-backed sink e2e suite passed.

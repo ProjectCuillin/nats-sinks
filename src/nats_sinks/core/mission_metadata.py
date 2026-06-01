@@ -29,6 +29,11 @@ from typing import TYPE_CHECKING, Any, cast
 
 from nats_sinks.core.errors import ValidationError
 from nats_sinks.core.message_metadata import case_insensitive_header
+from nats_sinks.core.metadata_profiles import (
+    EMPTY_METADATA_PROFILE_REGISTRY,
+    MetadataProfileRegistry,
+    validate_standard_mission_metadata_profile,
+)
 from nats_sinks.core.subjects import matches_subject
 
 if TYPE_CHECKING:
@@ -190,6 +195,7 @@ def normalize_mission_metadata_object(
     *,
     max_bytes: int = DEFAULT_MAX_MISSION_METADATA_BYTES,
     allowed_profiles: Sequence[str] = (),
+    profile_registry: MetadataProfileRegistry | None = None,
     source: str = "mission metadata",
 ) -> dict[str, Any]:
     """Validate a mission metadata object and return a JSON-compatible copy.
@@ -214,6 +220,8 @@ def normalize_mission_metadata_object(
             raise ValidationError(
                 f"{source} profile must be one of the configured values: {allowed}"
             )
+    validate_standard_mission_metadata_profile(normalized, source=source)
+    (profile_registry or EMPTY_METADATA_PROFILE_REGISTRY).validate(normalized, source=source)
     size = _serialized_size(normalized)
     if size > max_bytes:
         raise ValidationError(f"{source} exceeds the configured {max_bytes} byte limit")
@@ -225,6 +233,7 @@ def parse_mission_metadata_header(
     *,
     max_bytes: int,
     allowed_profiles: Sequence[str],
+    profile_registry: MetadataProfileRegistry | None = None,
 ) -> dict[str, Any]:
     """Parse and validate the configured mission metadata header value."""
 
@@ -248,6 +257,7 @@ def parse_mission_metadata_header(
         parsed,
         max_bytes=max_bytes,
         allowed_profiles=allowed_profiles,
+        profile_registry=profile_registry,
         source="mission metadata header",
     )
 
@@ -317,6 +327,7 @@ def resolve_mission_metadata(
                 header_value,
                 max_bytes=config.max_bytes,
                 allowed_profiles=config.allowed_profiles,
+                profile_registry=config.metadata_profile_registry(),
             )
         )
 

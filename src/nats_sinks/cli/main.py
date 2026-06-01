@@ -28,6 +28,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from nats_sinks import __version__
 from nats_sinks.coherence import CoherenceSink
+from nats_sinks.core.catalog_manifest import build_catalog_manifest
 from nats_sinks.core.config import AppConfig, SinkPluginConfig, load_config, redacted_config
 from nats_sinks.core.errors import ConfigurationError, NatsSinksError
 from nats_sinks.core.fanout_sink import FanoutSink
@@ -71,6 +72,7 @@ from nats_sinks.oracle import (
     resolve_lineage_table,
 )
 from nats_sinks.oracle_nosql import OracleNoSqlSink
+from nats_sinks.review_package import ReviewPackageSink
 from nats_sinks.s3 import S3Sink
 from nats_sinks.sinks.base import HealthCheckableSink, Sink
 from nats_sinks.sinks.connectors import SinkConnector, load_entry_point_connectors
@@ -108,6 +110,17 @@ def _registry(plugins: SinkPluginConfig | None = None) -> SinkRegistry:
             production_ready=True,
             documentation="docs/file-sink.md",
             certification=("commit-then-ack", "unit", "integration"),
+        )
+    )
+    registry.register_connector(
+        SinkConnector(
+            name="review_package",
+            factory=ReviewPackageSink.from_mapping,
+            summary="Built-in deterministic filesystem review package writer.",
+            built_in=True,
+            production_ready=True,
+            documentation="docs/review-package-sink.md",
+            certification=("commit-then-ack", "unit", "filesystem"),
         )
     )
     registry.register_connector(
@@ -512,6 +525,38 @@ def show_effective_config(
     _print_redacted(loaded)
 
 
+@app.command("export-catalogue-manifest")
+def export_catalogue_manifest(
+    config: Annotated[Path, typer.Argument(exists=True, readable=True)],
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional JSON file path for the manifest."),
+    ] = None,
+    dataset_name: Annotated[
+        str | None,
+        typer.Option("--dataset-name", help="Optional dataset name override."),
+    ] = None,
+    overwrite: Annotated[
+        bool,
+        typer.Option("--overwrite", help="Replace an existing output file."),
+    ] = False,
+) -> None:
+    """Export a redacted data-product/catalogue manifest from configuration."""
+
+    loaded = _load_or_exit(config)
+    manifest = build_catalog_manifest(loaded, dataset_name=dataset_name)
+    rendered = json.dumps(manifest, indent=2, sort_keys=True)
+    if output is None:
+        typer.echo(rendered)
+        return
+    if output.exists() and not overwrite:
+        typer.echo(f"Output file already exists: {output}", err=True)
+        raise typer.Exit(2)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(f"{rendered}\n", encoding="utf-8")
+    typer.echo(f"Wrote catalogue manifest: {output}")
+
+
 @app.command("stream-plan")
 def stream_plan(
     config: Annotated[Path, typer.Argument(exists=True, readable=True)],
@@ -587,8 +632,9 @@ def query_lineage(
         typer.Option(
             "--field",
             help=(
-                "Allow-listed lineage field: correlation_id, causation_id, mission_id, "
-                "tasking_id, track_id, message_id, or subject."
+                "Allow-listed lineage field such as event_id, correlation_id, "
+                "mission_id, track_id, artifact_id, object_id, source_system, "
+                "message_id, or subject."
             ),
         ),
     ],

@@ -1,0 +1,43 @@
+{
+  "table": "NATS_SINK_EVENTS",
+  "columns": {
+    "STREAM_NAME": "MISSION",
+    "STREAM_SEQUENCE": 42,
+    "SUBJECT": "mission.synthetic.ols.event",
+    "MESSAGE_ID": "SYN-OLS-MSG-0001",
+    "PRIORITY": "priority",
+    "CLASSIFICATION": "NATO SECRET",
+    "LABELS": "synthetic;ols-example;mission-support",
+    "PAYLOAD_JSON": {
+      "status": "synthetic",
+      "detail": "placeholder only"
+    },
+    "SECURITY_LABELS_JSON": {
+      "profile": "nats-sinks.security-label.v1",
+      "priority": "priority",
+      "classification": "NATO SECRET",
+      "labels": ["synthetic", "ols-example", "mission-support"],
+      "releasability": ["NATO"],
+      "handling_caveats": ["MISSION"],
+      "owner": "synthetic-owner",
+      "originator": "synthetic-originator",
+      "policy_id": "synthetic-policy",
+      "retention_category": "mission-log-1y",
+      "extensions": {
+        "ols_mapping_hint": "synthetic-secret-mission"
+      }
+    },
+    "MISSION_METADATA_JSON": {
+      "profile": "generic-mission-event",
+      "profile_version": 1,
+      "mission_id": "SYNTHETIC-MISSION",
+      "correlation_id": "SYN-CORR-0001"
+    }
+  },
+  "oracle_label_security": {
+    "managed_by": "database-security-administrator",
+    "row_label_column": "OLS_ROW_LABEL",
+    "row_label_value": "SYNTHETIC_SECRET_MISSION",
+    "note": "This field is illustrative. The current Oracle sink stores the security metadata; an approved database-side mapping or a future sink feature would populate the Oracle Label Security row label."
+  }
+}

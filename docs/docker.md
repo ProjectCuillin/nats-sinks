@@ -8,8 +8,8 @@ sink.
 This stack is intentionally a local testing workflow. It is useful for
 validating the CLI, JSON configuration, NATS connectivity, pull-consumer
 behavior, and file-sink output without installing `nats-sink` directly on the
-host. The image is built from Oracle Linux 9 slim so the local container path
-remains aligned with Oracle-centric Linux and OCI deployment expectations,
+host. The image is built from Oracle Linux 9 slim FIPS so the local container
+path remains aligned with Oracle-centric Linux and OCI deployment expectations,
 while still keeping the image small and easy to rebuild.
 
 The same Dockerfile now carries a production hardening baseline: non-root
@@ -22,13 +22,37 @@ image as an approved deployment artifact.
 
 The local stack contains two services:
 
-- `nats`, using the public NATS image with JetStream enabled.
+- `nats`, using the public NATS image with JetStream enabled by default, or
+  the optional first-party Oracle Linux 9 slim FIPS NATS test-service image
+  when explicitly selected.
 - `nats-sink`, built from this repository and started with
   `nats-sink run /etc/nats-sinks/config.json`.
 
 The sink configuration is stored in
 `examples/docker-local/config.json`. It subscribes to `orders.*`, uses the
 `ORDERS` stream, and writes JSON records to a mounted directory.
+
+## First-Party And Third-Party Image Boundary
+
+First-party images built by this repository use
+`container-registry.oracle.com/os/oraclelinux:9-slim-fips` as their Oracle
+Linux base image. This covers the root `nats-sinks` image, the Oracle MySQL
+Database test container, the Oracle Coherence Community Edition test backend,
+the HTTP NGINX FIPS test endpoint, and the local post-release PyPI validation
+image.
+
+Some local examples still start third-party service images as external test
+dependencies. The default NATS JetStream smoke path still uses the public
+`nats` image for developer convenience. This public `nats` image remains an
+external test dependency, while
+[NATS JetStream FIPS Test Service](nats-jetstream-test-container.md) documents
+the explicit first-party replacement path. The Oracle NoSQL Database helper
+wraps Oracle's documented `ghcr.io/oracle/nosql` KVLite image, and the legacy
+Oracle Database Compose example uses a developer Oracle Database image for ad
+hoc local labs. Service images that are not rebuilt by this repository should
+be reviewed separately before use in a controlled environment. The current
+inventory and replacement decisions are tracked in
+[Third-Party Test Service Image Review](third-party-service-images.md).
 
 ```mermaid
 flowchart LR
@@ -73,6 +97,35 @@ Use a larger or smaller message count:
 python scripts/run-docker-local-smoke.py --message-count 13
 ```
 
+Build and use the first-party Oracle Linux 9 slim FIPS NATS JetStream test
+service:
+
+```bash
+python scripts/run-docker-local-smoke.py --build-first-party-nats-image
+```
+
+First builds can be slow while the local Docker backend pulls Oracle Linux and
+downloads the pinned NATS Server release. Increase the bounded build timeout
+without changing delivery timing:
+
+```bash
+python scripts/run-docker-local-smoke.py --build-first-party-nats-image --build-timeout-seconds 900
+```
+
+Use an approved local or mirrored NATS image while keeping the public fallback
+available:
+
+```bash
+python scripts/run-docker-local-smoke.py --nats-image registry.example.invalid/nats-test:approved
+```
+
+When `nats-sinks:local` has already been built and only the NATS test service
+needs to be refreshed, skip the project image build:
+
+```bash
+python scripts/run-docker-local-smoke.py --build-first-party-nats-image --skip-project-image-build
+```
+
 Keep the stack and generated files for inspection:
 
 ```bash
@@ -86,7 +139,7 @@ developer machine.
 ## Post-Release PyPI Artifact Container
 
 The project also includes a local post-release validation script that builds a
-temporary Oracle Linux 9 slim based container and installs the public PyPI
+temporary Oracle Linux 9 slim FIPS based container and installs the public PyPI
 artifact inside it:
 
 ```bash
@@ -116,11 +169,11 @@ backend for future sink certification:
 python scripts/run-oracle-coherence-container-smoke.py
 ```
 
-The smoke runner builds a small Oracle Linux 9 slim based test image, resolves
-the explicit Oracle Coherence Community Edition runtime modules during build,
-starts a short-lived container with a random loopback port, verifies one full
-fake event JSON object as a key/value entry through the Coherence Python
-client, and removes the container by default.
+The smoke runner builds a small Oracle Linux 9 slim FIPS based test image,
+resolves the explicit Oracle Coherence Community Edition runtime modules
+during build, starts a short-lived container with a random loopback port,
+verifies one full fake event JSON object as a key/value entry through the
+Coherence Python client, and removes the container by default.
 
 Install the optional client in an isolated local virtual environment before
 running the live smoke test:
@@ -170,15 +223,39 @@ python -m pip install -e ".[oracle-nosql]"
 
 The helper intentionally wraps the official image instead of building a custom
 Oracle NoSQL image. It therefore does not make a local claim about the base OS
-layer of the Oracle-provided image. See
+layer of the Oracle-provided image. The current review decision is to retain
+this official image as an external Oracle developer dependency unless a future
+supported first-party build path becomes available. See
 [Oracle NoSQL Database Test Backend](oracle-nosql-test-container.md) for the
 image strategy, local-only security posture, JSON verification, expected
 output, and troubleshooting.
 
+## HTTP Sink NGINX FIPS Test Endpoint
+
+The project includes a local-only NGINX endpoint for HTTP sink e2e testing:
+
+```bash
+python scripts/run-http-sink-nginx-e2e.py
+```
+
+The helper builds an Oracle Linux 9 slim FIPS based image, starts NGINX with a
+loopback-only host port, sends fake events through the production `HttpSink`,
+copies bounded request evidence from the container, verifies the HTTP envelope
+and idempotency key, and removes the container by default.
+
+Expected successful output:
+
+```text
+HTTP sink NGINX container e2e test passed.
+```
+
+See [HTTP Sink NGINX FIPS Test Endpoint](http-nginx-test-container.md) for the
+runtime flags, test evidence, and security boundaries.
+
 ## Full Local Container E2E Suite
 
-Before release, maintainers can run the Oracle key/value sink e2e tests
-together with one explicit gate:
+Before release, maintainers can run the maintained container-backed sink e2e
+tests together with one explicit gate:
 
 ```bash
 python -m pip install -e ".[coherence,oracle-nosql]"
@@ -186,14 +263,17 @@ NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh
 ```
 
 The gate runs `scripts/run-container-e2e-suite.py`, which invokes the
-container-backed Oracle NoSQL Database sink e2e runner and the
-container-backed Oracle Coherence Community Edition sink e2e runner. Both
-backends use short-lived local containers, loopback endpoints, fake event JSON
-data, bounded readiness waits, and cleanup by default.
+container-backed HTTP sink NGINX endpoint runner, Oracle MySQL Database sink
+e2e runner, Oracle NoSQL Database sink e2e runner, and Oracle Coherence
+Community Edition sink e2e runner. The backends use short-lived local
+containers, loopback endpoints, fake event JSON data, bounded readiness waits,
+and cleanup by default.
 
 Expected successful tail output:
 
 ```text
+HTTP sink NGINX container e2e test passed.
+Oracle MySQL sink container e2e test passed.
 Oracle NoSQL sink container e2e test passed.
 Oracle Coherence sink e2e test passed.
 Full container-backed sink e2e suite passed.
@@ -230,10 +310,10 @@ messages, waits for output, and selects non-conflicting ports automatically.
 
 ## Image Behavior
 
-The `Dockerfile` builds from Oracle's Oracle Linux 9 slim base image:
+The `Dockerfile` builds from Oracle's Oracle Linux 9 slim FIPS base image:
 
 ```text
-container-registry.oracle.com/os/oraclelinux:9-slim
+container-registry.oracle.com/os/oraclelinux:9-slim-fips
 ```
 
 During the image build, Python 3.11 and `pip` are installed from Oracle Linux
@@ -265,10 +345,9 @@ nats-sink run /etc/nats-sinks/config.json
 The image does not contain Oracle wallets, NATS credentials, certificates,
 payload examples from private environments, or other deployment secrets.
 
-The Docker Hub `oraclelinux:9-slim` official image is also available, but the
-project Dockerfile uses the Oracle Container Registry reference so the default
-image source is explicit and Oracle-owned. Operators may still mirror or pin
-the base image by digest in their own controlled build pipeline.
+The project Dockerfile uses the Oracle Container Registry reference so the
+default image source is explicit and Oracle-owned. Operators may still mirror
+or pin the base image by digest in their own controlled build pipeline.
 
 ## Configuration Used By The Example
 
@@ -339,7 +418,7 @@ valid JSON remains JSON and non-JSON payloads are wrapped in a JSON envelope.
 
 The local image follows useful baseline practices:
 
-- It is based on Oracle Linux 9 slim.
+- It is based on Oracle Linux 9 slim FIPS.
 - It runs as non-root UID/GID `10001`.
 - It does not bake secrets into the image.
 - It expects configuration to be mounted read-only.
@@ -410,9 +489,10 @@ Oracle MySQL container smoke test passed with one verified test record.
 ```
 
 The smoke runner builds `examples/oracle-mysql-test/Dockerfile`, starts a
-short-lived Oracle MySQL container based on Oracle Linux 9 slim, generates fresh
-random credentials, exposes the database only on a random loopback port, and
-removes the container, Docker volume, and generated secret files by default.
+short-lived Oracle MySQL container based on Oracle Linux 9 slim FIPS, generates
+fresh random credentials, exposes the database only on a random loopback port,
+and removes the container, Docker volume, and generated secret files by
+default.
 
 For full details, see
 [Oracle MySQL Test Container](oracle-mysql-test-container.md).

@@ -124,7 +124,7 @@ def fanout_certification_policy() -> RoutingMatchPolicyConfig:
         mode="first",
         no_match="reject",
         # Public example names are route target identifiers, not credentials.
-        target_sink_types={  # nosec B105
+        target_sink_types={  # nosec
             "oracle_secret": "oracle",
             "file_audit": "file",
             "oracle_unclass": "oracle",

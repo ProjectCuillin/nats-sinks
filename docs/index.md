@@ -134,7 +134,7 @@ The current release provides the following production-ready foundation:
   labels, SBOM and vulnerability-scanning expectations, and careful defence
   accreditation caveats.
 - [Oracle MySQL test database container](oracle-mysql-test-container.md), a
-  local Oracle Linux 9 slim and Oracle MySQL 9.7.0 LTS test target for Oracle
+  local Oracle Linux 9 slim FIPS and Oracle MySQL 9.7.0 LTS test target for Oracle
   MySQL sink development and e2e testing, with random per-run credentials,
   loopback-only exposure, cleanup by default, and deterministic unit tests.
 - `nats_sinks.oracle.OracleSink`, a production Oracle Database sink with
@@ -222,7 +222,7 @@ flowchart LR
 
 ## Package Status
 
-The current release is `0.4.2`. The project is in the `0.x` phase: it is a
+The current release is `0.4.3`. The project is in the `0.x` phase: it is a
 production-ready foundation with Oracle and local file sinks, while the public
 API remains intentionally small so it can stabilize before `1.0.0`.
 

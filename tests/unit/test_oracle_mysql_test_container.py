@@ -38,8 +38,8 @@ def _load_smoke_script() -> ModuleType:
     return module
 
 
-def test_oracle_mysql_dockerfile_uses_only_oracle_linux_9_slim() -> None:
-    """The test database image must stay anchored on the approved Oracle base."""
+def test_oracle_mysql_dockerfile_uses_only_oracle_linux_9_slim_fips() -> None:
+    """The test database image must stay anchored on the approved Oracle FIPS base."""
 
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
     from_lines = [
@@ -47,7 +47,7 @@ def test_oracle_mysql_dockerfile_uses_only_oracle_linux_9_slim() -> None:
     ]
 
     assert "SPDX-License-Identifier: Apache-2.0" in dockerfile
-    assert from_lines == ["FROM container-registry.oracle.com/os/oraclelinux:9-slim"]
+    assert from_lines == ["FROM container-registry.oracle.com/os/oraclelinux:9-slim-fips"]
     assert "python:" not in dockerfile
     assert "debian:" not in dockerfile
     assert "ubuntu:" not in dockerfile
@@ -66,7 +66,7 @@ def test_oracle_mysql_dockerfile_declares_version_and_oracle_repo() -> None:
     assert "gpgcheck=1" in dockerfile
     assert "HEALTHCHECK NONE" in dockerfile
     assert (
-        'org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim"'
+        'org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim-fips"'
         in dockerfile
     )
 

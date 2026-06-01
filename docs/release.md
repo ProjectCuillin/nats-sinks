@@ -75,7 +75,7 @@ python scripts/run-pypi-release-container-validation.py \
 ```
 
 The script builds a temporary validation image from
-`container-registry.oracle.com/os/oraclelinux:9-slim`, installs `nats-sinks`
+`container-registry.oracle.com/os/oraclelinux:9-slim-fips`, installs `nats-sinks`
 from PyPI inside that container, verifies that `nats_sinks` imports from the
 container virtual environment, and runs artifact-level smoke checks for CLI
 startup, version reporting, public Python imports, configuration validation,
@@ -232,6 +232,11 @@ relying on the stored GitHub CLI login.
 - Confirm `NATS_SINKS_RUN_CONTAINER_E2E=1 scripts/check-sinks.sh` when Docker
   and the optional Oracle NoSQL Database and Oracle Coherence clients are
   available locally; otherwise document the skip in `docs/test-report.md`.
+- Confirm whether
+  `python scripts/run-oracle-db-version-matrix.py --list` and at least one
+  selected Oracle Database version dry-run or live matrix step should be
+  captured for this release; document any live matrix skips in
+  `docs/test-report.md`.
 - Confirm `pytest`.
 - Confirm `bandit -q -r src`.
 - Confirm `python scripts/update-dependency-manifests.py --check`.

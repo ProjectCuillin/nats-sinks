@@ -10,9 +10,11 @@ when Docker is available on a developer machine or release workstation.
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import json
 import socket
+import subprocess
 from pathlib import Path
 from types import ModuleType
 
@@ -35,8 +37,35 @@ def _load_smoke_script() -> ModuleType:
     return module
 
 
-def test_dockerfile_uses_oracle_linux_slim_base_image() -> None:
-    """The local image should stay aligned with the Oracle Linux base-image policy."""
+FIPS_BASE_IMAGE = "container-registry.oracle.com/os/oraclelinux:9-slim-fips"
+
+
+def test_first_party_dockerfiles_use_oracle_linux_9_slim_fips_base() -> None:
+    """First-party images should stay on the reviewed Oracle Linux FIPS base."""
+
+    dockerfiles = (
+        REPO_ROOT / "Dockerfile",
+        REPO_ROOT / "examples" / "oracle-mysql-test" / "Dockerfile",
+        REPO_ROOT / "examples" / "oracle-coherence-ce-test" / "Dockerfile",
+        REPO_ROOT / "examples" / "http-nginx-fips-test" / "Dockerfile",
+        REPO_ROOT / "examples" / "nats-jetstream-fips-test" / "Dockerfile",
+    )
+
+    for dockerfile_path in dockerfiles:
+        dockerfile = dockerfile_path.read_text(encoding="utf-8")
+        from_lines = [
+            line.strip() for line in dockerfile.splitlines() if line.strip().startswith("FROM ")
+        ]
+        assert FIPS_BASE_IMAGE in dockerfile
+        assert 'oraclelinux:9-slim"' not in dockerfile
+        assert (
+            f"FROM {FIPS_BASE_IMAGE}" in from_lines
+            or ('ARG ORACLE_LINUX_BASE_IMAGE="' + FIPS_BASE_IMAGE + '"') in dockerfile
+        )
+
+
+def test_dockerfile_uses_oracle_linux_slim_fips_base_image() -> None:
+    """The local image should stay aligned with the Oracle Linux FIPS policy."""
 
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     from_lines = [
@@ -44,7 +73,7 @@ def test_dockerfile_uses_oracle_linux_slim_base_image() -> None:
     ]
 
     assert "SPDX-License-Identifier: Apache-2.0" in dockerfile
-    assert from_lines == ["FROM container-registry.oracle.com/os/oraclelinux:9-slim"]
+    assert from_lines == [f"FROM {FIPS_BASE_IMAGE}"]
     assert "python:3.12-slim" not in dockerfile
     assert "debian:" not in dockerfile
     assert "ubuntu:" not in dockerfile
@@ -73,7 +102,7 @@ def test_dockerfile_declares_hardening_runtime_invariants() -> None:
     assert "org.opencontainers.image.revision" in dockerfile
     assert "org.opencontainers.image.created" in dockerfile
     assert (
-        'org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim"'
+        'org.opencontainers.image.base.name="container-registry.oracle.com/os/oraclelinux:9-slim-fips"'
         in dockerfile
     )
     assert "PIP_NO_CACHE_DIR=1" in dockerfile
@@ -81,6 +110,30 @@ def test_dockerfile_declares_hardening_runtime_invariants() -> None:
     assert "chmod -R go-w /opt/nats-sinks" in dockerfile
     assert "STOPSIGNAL SIGTERM" in dockerfile
     assert "HEALTHCHECK NONE" in dockerfile
+
+
+def test_docker_documentation_declares_third_party_image_boundary() -> None:
+    """Docs should distinguish first-party FIPS images from external services."""
+
+    docker_docs = (REPO_ROOT / "docs" / "docker.md").read_text(encoding="utf-8")
+    service_review = (REPO_ROOT / "docs" / "third-party-service-images.md").read_text(
+        encoding="utf-8"
+    )
+
+    assert FIPS_BASE_IMAGE in docker_docs
+    assert "third-party service images" in docker_docs
+    assert "Third-Party Test Service Image Review" in docker_docs
+    assert "external test" in docker_docs
+    assert "public `nats` image" in docker_docs
+    assert "`ghcr.io/oracle/nosql`" in docker_docs
+    assert "developer" in docker_docs
+    assert "Oracle Database image" in docker_docs
+
+    assert "`nats:2.10`" in service_review
+    assert "`ghcr.io/oracle/nosql:latest-ce`" in service_review
+    assert "`gvenzl/oracle-free:23-slim`" in service_review
+    assert "Issue #379" in service_review
+    assert "Issue #377" in service_review
 
 
 def test_dockerignore_excludes_private_and_generated_paths() -> None:
@@ -150,7 +203,7 @@ def test_docker_compose_stack_declares_nats_and_sink_services() -> None:
     )
 
     services = compose["services"]
-    assert services["nats"]["image"].startswith("nats:")
+    assert services["nats"]["image"] == "${NATS_SINKS_NATS_IMAGE:-nats:2.10}"
     assert services["nats"]["command"] == ["-js", "-m", "8222"]
     assert services["nats-sink"]["image"] == "${NATS_SINKS_IMAGE:-nats-sinks:local}"
     assert services["nats-sink"]["depends_on"] == ["nats"]
@@ -166,6 +219,118 @@ def test_docker_compose_stack_declares_nats_and_sink_services() -> None:
     assert any(
         "NATS_SINKS_DOCKER_OUTPUT_DIR" in mount for mount in services["nats-sink"]["volumes"]
     )
+
+
+def test_nats_jetstream_fips_test_image_is_pinned_and_checksum_verified() -> None:
+    """The optional first-party NATS image should verify upstream release bytes."""
+
+    dockerfile = (REPO_ROOT / "examples" / "nats-jetstream-fips-test" / "Dockerfile").read_text(
+        encoding="utf-8"
+    )
+    config = (REPO_ROOT / "examples" / "nats-jetstream-fips-test" / "nats-server.conf").read_text(
+        encoding="utf-8"
+    )
+
+    assert "SPDX-License-Identifier: Apache-2.0" in dockerfile
+    assert 'ARG NATS_SERVER_VERSION="2.14.1"' in dockerfile
+    assert "NATS_SERVER_LINUX_AMD64_SHA256" in dockerfile
+    assert "4638c389af67d4c747f5b3e6a9d363bfe8f6b86de37d7c4ee3a36b283a5c2ce2" in dockerfile
+    assert "NATS_SERVER_LINUX_ARM64_SHA256" in dockerfile
+    assert "0bdd20ad850e66a484dcb126f6ce610079520b56d9e8518d099e0864ab8171a1" in dockerfile
+    assert "curl -fsSL" in dockerfile
+    assert "curl-minimal" not in dockerfile
+    assert "sha256sum -c -" in dockerfile
+    assert "nats-server-v${NATS_SERVER_VERSION}-linux-${nats_arch}.tar.gz" in dockerfile
+    assert "USER 10001:10001" in dockerfile
+    assert 'ENTRYPOINT ["nats-server"]' in dockerfile
+    assert 'CMD ["-c", "/etc/nats/nats-server.conf"]' in dockerfile
+    assert "python:" not in dockerfile
+    assert "debian:" not in dockerfile
+    assert "ubuntu:" not in dockerfile
+    assert "alpine:" not in dockerfile
+
+    assert "jetstream" in config
+    assert 'store_dir: "/var/lib/nats/jetstream"' in config
+    assert "http_port: 8222" in config
+
+
+def test_docker_smoke_script_can_select_first_party_nats_image() -> None:
+    """The local smoke runner should keep the public fallback while allowing FIPS NATS."""
+
+    module = _load_smoke_script()
+    args = argparse.Namespace(
+        message_count=3,
+        image_tag="nats-sinks:test",
+        compose_file=module.DEFAULT_COMPOSE_FILE,
+        output_dir=module.DEFAULT_OUTPUT_DIR,
+        project_name="nats-sinks-test",
+        nats_image=None,
+        build_first_party_nats_image=True,
+        skip_project_image_build=False,
+        first_party_nats_image_tag=module.DEFAULT_FIRST_PARTY_NATS_IMAGE_TAG,
+        nats_dockerfile=module.DEFAULT_NATS_DOCKERFILE,
+        timeout_seconds=45.0,
+        build_timeout_seconds=600.0,
+        keep_running=False,
+        keep_output=False,
+    )
+
+    module.validate_args(args)
+    env = module.compose_env(args, 14222, 18222, nats_image=args.first_party_nats_image_tag)
+
+    assert module.DEFAULT_NATS_DOCKERFILE == (
+        REPO_ROOT / "examples" / "nats-jetstream-fips-test" / "Dockerfile"
+    )
+    assert module.DEFAULT_FIRST_PARTY_NATS_IMAGE_TAG == (
+        "nats-sinks-nats-jetstream-fips-test:local"
+    )
+    assert env["NATS_SINKS_NATS_IMAGE"] == "nats-sinks-nats-jetstream-fips-test:local"
+    assert env["NATS_SINKS_NATS_PORT"] == "14222"
+    assert env["NATS_SINKS_NATS_MONITOR_PORT"] == "18222"
+
+
+def test_docker_smoke_script_rejects_ambiguous_nats_image_options() -> None:
+    """NATS image overrides should be explicit and bounded."""
+
+    module = _load_smoke_script()
+    args = argparse.Namespace(
+        message_count=3,
+        image_tag="nats-sinks:test",
+        compose_file=module.DEFAULT_COMPOSE_FILE,
+        output_dir=module.DEFAULT_OUTPUT_DIR,
+        project_name="nats-sinks-test",
+        nats_image="nats:2.10",
+        build_first_party_nats_image=True,
+        skip_project_image_build=False,
+        first_party_nats_image_tag=module.DEFAULT_FIRST_PARTY_NATS_IMAGE_TAG,
+        nats_dockerfile=module.DEFAULT_NATS_DOCKERFILE,
+        timeout_seconds=45.0,
+        build_timeout_seconds=600.0,
+        keep_running=False,
+        keep_output=False,
+    )
+
+    with pytest.raises(module.SmokeTestError, match="Use either"):
+        module.validate_args(args)
+
+    args.build_first_party_nats_image = False
+    args.nats_image = "bad image tag"
+    with pytest.raises(module.SmokeTestError, match="--nats-image"):
+        module.validate_args(args)
+
+
+def test_docker_smoke_script_wraps_subprocess_timeouts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Docker timeouts should become concise smoke-test failures, not tracebacks."""
+
+    module = _load_smoke_script()
+
+    def raise_timeout(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(cmd=["docker", "build"], timeout=30)
+
+    monkeypatch.setattr(module.subprocess, "run", raise_timeout)
+
+    with pytest.raises(module.SmokeTestError, match="Command timed out after 30 seconds"):
+        module.run_command(["docker", "build"], timeout=30)
 
 
 def test_docker_local_config_is_valid_file_sink_config() -> None:

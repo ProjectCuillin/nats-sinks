@@ -132,6 +132,14 @@ from nats_sinks.core.metadata import (
     build_nats_metadata_snapshot,
     datetime_to_epoch_ns,
 )
+from nats_sinks.core.metadata_profiles import (
+    ARTIFACT_REFERENCE_PROFILE,
+    DATA_QUALITY_PROFILE,
+    GEO_TEMPORAL_TRACK_FIX_PROFILE,
+    OBJECT_RELATIONSHIP_PROFILE,
+    STANDARD_MISSION_METADATA_PROFILES,
+    validate_standard_mission_metadata_profile,
+)
 from nats_sinks.core.metrics import (
     DEFAULT_METRIC_NAMESPACE,
     METRIC_SPECS,
@@ -175,6 +183,7 @@ from nats_sinks.core.size_policy import (
 from nats_sinks.file import FileSink
 from nats_sinks.http import HttpIdempotencyConfig, HttpRetryConfig, HttpSink, HttpSinkConfig
 from nats_sinks.oracle_nosql import OracleNoSqlSink, OracleNoSqlSinkConfig
+from nats_sinks.review_package import ReviewPackageSink, ReviewPackageSinkConfig
 from nats_sinks.s3 import S3Sink, S3SinkConfig
 from nats_sinks.sinks.base import FlushableSink, HealthCheckableSink, SchemaAwareSink, Sink
 from nats_sinks.sinks.connectors import (
@@ -188,8 +197,10 @@ from nats_sinks.sinks.connectors import (
 from nats_sinks.spool import SpoolReplayResult, SpoolSink, SpoolSinkConfig, replay_spool_to_sink
 
 __all__ = [
+    "ARTIFACT_REFERENCE_PROFILE",
     "CUSTODY_SCHEMA",
     "CUSTODY_SUPPORTED_ALGORITHMS",
+    "DATA_QUALITY_PROFILE",
     "DEFAULT_ADVISORY_SUBJECTS",
     "DEFAULT_CLASSIFICATION_HEADER",
     "DEFAULT_LABELS_HEADER",
@@ -199,13 +210,16 @@ __all__ = [
     "DEFAULT_SECURITY_LABELS_HEADER",
     "ENCRYPTED_PAYLOAD_KEY",
     "FANOUT_OPTIONAL_ACK_DEFAULTS",
+    "GEO_TEMPORAL_TRACK_FIX_PROFILE",
     "MESSAGE_AUTHENTICITY_SCHEMA",
     "METRIC_SPECS",
     "MISSION_METADATA_PROFILE_VERSION",
     "NATS_RESERVED_HEADER_NAMES",
+    "OBJECT_RELATIONSHIP_PROFILE",
     "SECURITY_LABEL_PROFILE_NAME",
     "SINK_CONNECTOR_API_VERSION",
     "SINK_CONNECTOR_ENTRY_POINT_GROUP",
+    "STANDARD_MISSION_METADATA_PROFILES",
     "SUPPORTED_MESSAGE_AUTHENTICITY_ALGORITHMS",
     "AckConfirmationConfig",
     "AckError",
@@ -271,6 +285,8 @@ __all__ = [
     "PushConsumerCapabilityResult",
     "PushConsumerConfig",
     "RetryExhaustedError",
+    "ReviewPackageSink",
+    "ReviewPackageSinkConfig",
     "RouteHeaderMatchConfig",
     "RouteMatchConfig",
     "RoutePolicyRouteConfig",
@@ -334,8 +350,9 @@ __all__ = [
     "select_route_targets",
     "validate_advisory_subject",
     "validate_push_consumer_capabilities",
+    "validate_standard_mission_metadata_profile",
     "wait_for_fanout_ack_gate",
     "write_metrics_snapshot",
 ]
 
-__version__ = "0.4.2"
+__version__ = "0.4.3"

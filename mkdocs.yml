@@ -15,6 +15,8 @@ nav:
   - Home: index.md
   - Start Here:
       - Getting Started: getting-started.md
+      - Available Today: available-today.md
+      - Project Status: project-status.md
       - Configuration: configuration.md
       - CLI: cli.md
       - Python Usage: python-usage.md
@@ -46,6 +48,7 @@ nav:
       - Oracle NoSQL Database Sink: oracle-nosql-sink.md
       - Oracle Coherence Community Edition Sink: coherence-sink.md
       - File Sink: file-sink.md
+      - Review Package Writer Sink: review-package-sink.md
       - Edge Spool Sink: spool-sink.md
       - HTTP Sink: http-sink.md
       - S3-Compatible Object Sink: s3-sink.md
@@ -57,6 +60,7 @@ nav:
       - Tamper-Evident Custody: tamper-evident-custody.md
       - Priority Lanes: priority-lanes.md
       - Mission Metadata: mission-metadata.md
+      - Catalogue Manifest Export: catalogue-manifest.md
       - Lineage Query Helpers: lineage-query-helpers.md
       - Security Label Profile: security-label-profile.md
   - Observability:
@@ -82,6 +86,8 @@ nav:
       - Operations: operations.md
       - Local Docker Stack: docker.md
       - Production Container Hardening: container-hardening.md
+      - Third-Party Test Service Image Review: third-party-service-images.md
+      - NATS JetStream FIPS Test Service: nats-jetstream-test-container.md
       - Service Deployment: service-deployment.md
       - Kubernetes Deployment: kubernetes.md
   - Security And Supply Chain:
@@ -92,10 +98,14 @@ nav:
       - SBOM: sbom.md
   - Testing And Quality:
       - Testing: testing.md
+      - Oracle Database Version Matrix: oracle-database-version-matrix.md
+      - NATS JetStream FIPS Test Service: nats-jetstream-test-container.md
+      - HTTP Sink NGINX FIPS Test Endpoint: http-nginx-test-container.md
       - Oracle MySQL Test Container: oracle-mysql-test-container.md
       - Oracle NoSQL Database Test Backend: oracle-nosql-test-container.md
       - Oracle Coherence CE Test Backend: oracle-coherence-test-container.md
       - Sink Certification: sink-certification.md
+      - Disconnected Spool Replay Testing: disconnected-spool-replay-testing.md
       - Multi-Sink Routing End-To-End Flow: multi-sink-routing-e2e.md
       - Latest Test Report: test-report.md
       - Public API Compatibility: public-api.md
@@ -110,7 +120,17 @@ nav:
       - Defence And Mission Support:
           - Overview: use-cases/defence/index.md
           - F2T2EA Event Phase Tagging: use-cases/defence/f2t2ea-event-phase-tagging.md
+          - Interoperability Standards Matrix: use-cases/defence/interoperability-standards-matrix.md
+          - External Normalizer / Adapter Contract: use-cases/defence/external-normalizer-contract.md
           - Link 16 / TADIL-J J-Series To Oracle Database: use-cases/defence/link16-j-series-oracle.md
+          - Link 16 / TADIL-J Normalized Event Contract: use-cases/defence/link16-normalized-event-contract.md
+          - VMF / MIL-STD-6017 Normalized Event Contract: use-cases/defence/vmf-mil-std-6017-normalized-event-contract.md
+          - STANAG 4609 / MISB-FMV / KLV Custody: use-cases/defence/fmv-klv-custody.md
+          - MIP4-IES / MIM C2 Object Custody: use-cases/defence/mip4-ies-c2-object-custody.md
+          - NFFI / FFTS Tracking Custody: use-cases/defence/nffi-ffts-tracking-custody.md
+          - NATO-Style Data Governance Metadata: use-cases/defence/nato-data-governance-metadata.md
+          - Oracle Label Security With Oracle Database: use-cases/defence/oracle-label-security.md
+          - Deployment Certification Checklist: use-cases/defence/deployment-certification-checklist.md
           - LOGFAS-Related Mission Logistics To Oracle Database: use-cases/defence/logfas-logistics-oracle.md
           - Sensor Event Custody: use-cases/defence/sensor-event-custody.md
           - Classification And Labels: use-cases/defence/classification-and-labels.md

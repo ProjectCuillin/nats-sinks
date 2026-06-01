@@ -1,0 +1,12 @@
+{
+  "schema": "nats_sinks.file.message.v1",
+  "subject": "mission.synthetic.link16.normalized",
+  "priority": "normal",
+  "classification": "NATO UNCLASSIFIED",
+  "labels_list": ["synthetic", "link16", "custody"],
+  "payload": {
+    "event_id": "synthetic-link16-0001",
+    "schema_profile": "normalized-link16-event",
+    "schema_version": 1
+  }
+}

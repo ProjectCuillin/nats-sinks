@@ -1,0 +1,278 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Johan Louwers <louwersj@gmail.com>
+
+"""Unit tests for the opt-in Oracle Database version matrix runner."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = REPO_ROOT / "scripts" / "run-oracle-db-version-matrix.py"
+MATRIX_FILE = REPO_ROOT / "examples" / "oracle-database-version-matrix" / "matrix.json"
+
+
+def _load_script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("run_oracle_db_version_matrix", SCRIPT)
+    if spec is None or spec.loader is None:
+        raise AssertionError("Unable to load Oracle Database version matrix runner.")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["run_oracle_db_version_matrix"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_default_matrix_contains_required_oracle_version_inventory() -> None:
+    module = _load_script()
+    entries = {entry.entry_id: entry for entry in module.load_matrix(MATRIX_FILE)}
+
+    assert {
+        "oracle-xe-11g-r2",
+        "oracle-12c-r1",
+        "oracle-12c-r2",
+        "oracle-18c-xe",
+        "oracle-19c",
+        "oracle-21c-xe",
+        "oracle-free-23ai",
+        "oracle-free-26ai",
+        "adb-free-19c",
+        "adb-free-23ai",
+        "adb-free-26ai",
+    } <= set(entries)
+    assert entries["oracle-free-26ai"].service_name == "FREEPDB1"
+    assert entries["adb-free-26ai"].container_mode == "adb-free-manual"
+
+
+@pytest.mark.parametrize(
+    "image_ref",
+    [
+        "container-registry.oracle.com/database/free:latest",
+        "container-registry.oracle.com/database/free:latest-lite",
+        "container-registry.oracle.com/database/free",
+        "bad image:tag",
+    ],
+)
+def test_image_reference_validation_rejects_latest_implicit_or_unsafe_refs(
+    image_ref: str,
+) -> None:
+    module = _load_script()
+
+    with pytest.raises(module.OracleDatabaseMatrixError):
+        module.validate_image_reference(image_ref)
+
+
+def test_image_reference_validation_accepts_explicit_tags_and_digests() -> None:
+    module = _load_script()
+
+    assert (
+        module.validate_image_reference("registry.example.invalid/oracle/database:23.6.0-free")
+        == "registry.example.invalid/oracle/database:23.6.0-free"
+    )
+    assert (
+        module.validate_image_reference("registry.example.invalid/oracle/database@sha256:abc123")
+        == "registry.example.invalid/oracle/database@sha256:abc123"
+    )
+
+
+def test_matrix_requires_explicit_include_or_list() -> None:
+    module = _load_script()
+    entries = module.load_matrix(MATRIX_FILE)
+
+    with pytest.raises(module.OracleDatabaseMatrixError, match="Select at least one"):
+        module.select_entries(entries, [])
+
+
+def test_docker_command_uses_fixed_argv_and_loopback_binding() -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-26ai"
+    )
+
+    command = module.docker_command(
+        entry,
+        image_ref="registry.example.invalid/oracle/free:26.1.0",
+        host_port=41521,
+        name="nats-sinks-oracle-matrix-test",
+        password="Generated_Secret_123",  # noqa: S106 - local test placeholder
+    )
+
+    assert command == [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "nats-sinks-oracle-matrix-test",
+        "-p",
+        "127.0.0.1:41521:1521",
+        "-e",
+        "ORACLE_PWD=Generated_Secret_123",
+        "registry.example.invalid/oracle/free:26.1.0",
+    ]
+
+
+def test_bootstrap_runtime_user_command_is_fixed_python_argv() -> None:
+    module = _load_script()
+
+    command = module.bootstrap_runtime_user_command()
+
+    assert command[0:2] == [sys.executable, "-c"]
+    assert "oracledb.connect" in command[2]
+    assert "NATS_SINKS_MATRIX_ORACLE_ADMIN_PASSWORD" in command[2]
+    assert "NATS_SINKS_MATRIX_ORACLE_RUNTIME_PASSWORD" in command[2]
+
+
+def test_adb_entries_are_not_run_by_single_instance_runner() -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "adb-free-26ai"
+    )
+    options = module.MatrixRunOptions(
+        timeout_seconds=120.0,
+        preserve_containers=False,
+        allow_pull=False,
+        dry_run=False,
+        with_disconnected_replay=False,
+    )
+
+    result = module.run_entry(
+        entry,
+        image_ref="registry.example.invalid/oracle/adb-free:26.1.0",
+        options=options,
+    )
+
+    assert result["status"] == "requires_manual_config"
+    assert "single-instance" in result["detail"]
+    assert "image_ref_configured" in result
+
+
+def test_dry_run_writes_sanitized_evidence_without_container_values(tmp_path: Path) -> None:
+    module = _load_script()
+    evidence = tmp_path / "report.json"
+
+    result = module.main(
+        [
+            "--include",
+            "oracle-free-26ai",
+            "--image-ref",
+            "oracle-free-26ai=registry.example.invalid/oracle/free:26.1.0",
+            "--dry-run",
+            "--evidence-file",
+            str(evidence),
+        ]
+    )
+
+    assert result == 0
+    report = json.loads(evidence.read_text(encoding="utf-8"))
+    assert report["schema"] == module.MATRIX_SCHEMA
+    assert report["results"][0]["status"] == "dry_run"
+    serialized = json.dumps(report)
+    assert "ORACLE_PWD" not in serialized
+    assert "NATS_SINKS_MATRIX_ORACLE_PASSWORD" not in serialized
+    assert "127.0.0.1" not in serialized
+
+
+def test_missing_local_image_is_skipped_without_allow_pull(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-26ai"
+    )
+    monkeypatch.setattr(module, "choose_loopback_port", lambda: 41521)
+    monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
+    monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: False)
+
+    result = module.run_entry(
+        entry,
+        image_ref="registry.example.invalid/oracle/free:26.1.0",
+        options=module.MatrixRunOptions(
+            timeout_seconds=120.0,
+            preserve_containers=False,
+            allow_pull=False,
+            dry_run=False,
+            with_disconnected_replay=False,
+        ),
+    )
+
+    assert result["status"] == "image_not_present"
+    assert "internal mirror" in result["detail"]
+
+
+def test_cleanup_runs_after_started_container(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-26ai"
+    )
+    calls: list[list[str]] = []
+    cleaned: list[str] = []
+    monkeypatch.setattr(module, "choose_loopback_port", lambda: 41521)
+    monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
+    monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: True)
+    monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: False)
+
+    def fake_cleanup(name: str) -> None:
+        cleaned.append(name)
+
+    monkeypatch.setattr(module, "cleanup_container", fake_cleanup)
+
+    def fake_run(
+        command: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(module, "run_command", fake_run)
+
+    result = module.run_entry(
+        entry,
+        image_ref="registry.example.invalid/oracle/free:26.1.0",
+        options=module.MatrixRunOptions(
+            timeout_seconds=120.0,
+            preserve_containers=False,
+            allow_pull=False,
+            dry_run=False,
+            with_disconnected_replay=False,
+        ),
+    )
+
+    assert result["status"] == "readiness_timeout"
+    assert calls[0][:4] == ["docker", "run", "-d", "--name"]
+    assert cleaned == ["container-oracle-free-26ai"]
+
+
+def test_certification_env_uses_generated_password_env_and_fresh_table() -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-26ai"
+    )
+
+    password_env_name = module.MATRIX_RUNTIME_PASSWORD_ENV_NAME
+    password_value = "Generated_Secret_123"  # noqa: S105 - local test placeholder
+    runtime_user = "NATS_MATRIX_ABC123DEF456"
+
+    env = module.certification_env(
+        entry,
+        host_port=41521,
+        runtime_user=runtime_user,
+        runtime_password_env_name=password_env_name,
+        runtime_password=password_value,
+        with_disconnected_replay=True,
+    )
+
+    assert env["NATS_SINKS_ORACLE_DSN"] == "127.0.0.1:41521/FREEPDB1"
+    assert env["NATS_SINKS_ORACLE_USER"] == runtime_user
+    assert env["NATS_SINKS_ORACLE_PASSWORD_ENV"] == password_env_name
+    assert env[password_env_name] == password_value
+    assert env["NATS_SINKS_ORACLE_DROP_TABLE_BEFORE"] == "true"
+    assert env["NATS_SINKS_ORACLE_DROP_TABLE_AFTER"] == "true"
+    assert env["NATS_SINKS_ORACLE_DISCONNECTED_REPLAY"] == "1"

@@ -1,0 +1,29 @@
+{
+  "id": "oracle-label-security-synthetic-examples",
+  "title": "[Examples]: Add synthetic Oracle Label Security mapping fixtures",
+  "area": "Testing",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.3",
+  "labels": ["documentation", "testing", "security", "sink-oracle", "backlog"],
+  "problem": "A documentation blueprint alone is not enough to show how Oracle Label Security fits with nats-sinks security label metadata. Users need safe synthetic fixtures that demonstrate how a normalized event can carry classification and security label metadata that a deployment could map to Oracle Label Security row labels.",
+  "proposal": "Add a synthetic examples folder for Oracle Label Security under defence use-case examples. Include a normalized event JSON fixture, an expected Oracle row shape or illustrative mapping document, a safe file or Oracle sink configuration example where practical, and a README explaining the external policy and database administration boundary. Fixtures must remain generic enough for non-military regulated or tenant-separated data as well as military mission-support deployments.",
+  "users": "Documentation readers, test authors, database administrators, security reviewers, and integrators who want concrete but safe examples for mapping nats-sinks metadata to Oracle Database row-label policies.",
+  "delivery_semantics": "Examples must reinforce that the sink ACKs only after durable Oracle Database success. Oracle Label Security mapping failures should be treated as sink write failures or validation failures, not as successful delivery.",
+  "security": "Fixtures must use fabricated values only. They must avoid real classifications, compartments, groups, clearance ranges, user names, unit identifiers, operational labels, endpoints, credentials, payloads, and database policy names. Example row labels must be placeholders and must not imply official policy vocabulary.",
+  "acceptance": [
+    "A synthetic Oracle Label Security examples directory exists under defence use-case examples.",
+    "Example JSON fixtures are valid and contain classification and security label metadata suitable for documentation-level mapping.",
+    "A README explains that Oracle Label Security policy definition and user authorization remain external to nats-sinks.",
+    "The examples link back to the Oracle Label Security blueprint and the generic security label profile.",
+    "A lightweight validation test or existing fixture validation catches invalid JSON examples."
+  ],
+  "tests": "Validate all JSON fixtures. Run the repository documentation or example validation tests. If a config example is included, run config validation or clearly document deployer-supplied placeholder values.",
+  "documentation": "Add README and fixture links from the Oracle Label Security blueprint where appropriate. Update the examples documentation if the repository maintains a central examples index.",
+  "closeout": "Close after the release containing the synthetic examples is published. Include the release tag, fixture paths, validation evidence, and limitations.",
+  "relationships": {
+    "related": [
+      "backlog:oracle-label-security-patterns-research",
+      "backlog:oracle-label-security-blueprint-docs"
+    ]
+  }
+}
