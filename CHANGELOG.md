@@ -12,6 +12,13 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added the optional Local Admin Console React/TypeScript/Blueprint frontend
+  scaffold for issue #439. The isolated `web/console` workspace now includes a
+  local-first dark app shell, persistent classification banners, login flow,
+  phase-1 navigation placeholders, a same-origin API client, and Playwright
+  browser tests that verify banners, navigation, unauthorized state handling,
+  and sentinel secret non-rendering without requiring Node.js for ordinary
+  Python checks.
 - Added the optional Local Admin Console safe data adapters for issue #438.
   Authenticated read-only endpoints now expose redacted active configuration,
   validated current metrics, bounded metric history, a logical flow graph, sink
