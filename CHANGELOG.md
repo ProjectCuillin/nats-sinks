@@ -12,6 +12,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Packaged the optional Local Admin Console static browser assets for issue
+  #467. Production installs of `nats-sinks[console]` can now serve the React
+  console from the local API without requiring Node.js on the target host,
+  while `static_assets_path` remains available for local frontend development
+  and deliberately reviewed custom bundles.
 - Added dynamic synthetic Local Admin Console demo data for issue #465. The
   demo image now starts a local metrics generator inside the container, the
   console flow graph maps safe aggregate metric signals to visible node

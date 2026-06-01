@@ -357,7 +357,11 @@ journalctl -u nats-sink-console.service -n 50
 The console is a local operations UI and API. It is installed as a disabled
 service asset, binds to `127.0.0.1` by default, and must not be treated as part
 of the JetStream delivery path. Console failures must not change commit-then-ACK
-delivery behavior.
+delivery behavior. The packaged `nats-sinks[console]` install includes the
+built browser assets, so the systemd service can serve the UI without Node.js
+on the target host. Leave `static_assets_path` unset for this packaged bundle,
+or set it only when a deployment intentionally provides a separately reviewed
+local asset directory.
 
 Enable the Prometheus textfile timer only after the observability policy has
 been reviewed and explicitly enabled:

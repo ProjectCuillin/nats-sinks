@@ -413,6 +413,12 @@ npx playwright install chromium
 These frontend commands are intentionally separate from the normal Python test
 suite so Node.js remains unnecessary for core runtime validation.
 
+Production Python packages include the built console static assets under the
+optional console package. When `static_assets_path` is omitted, the local
+console API serves that packaged bundle from the same loopback origin as
+`/api/v1`. Set `static_assets_path` only when developing the frontend locally
+or when a deployment deliberately supplies a separately reviewed bundle.
+
 The current phase-1 UI slice implements the authenticated dark app shell and
 the main operational pages against the local API boundary:
 
