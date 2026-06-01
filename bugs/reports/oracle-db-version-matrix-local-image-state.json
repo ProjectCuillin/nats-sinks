@@ -1,0 +1,26 @@
+{
+  "id": "oracle-db-version-matrix-local-image-state",
+  "title": "[Bug]: Oracle Database version matrix unit test depends on local image state",
+  "area": "Testing",
+  "severity": "low",
+  "priority": "P2 - next minor release candidate",
+  "target_release": "v0.4.4",
+  "labels": ["testing", "oracle", "release"],
+  "summary": "The Oracle Database version matrix include-all unit test can start real container validation when a configured Oracle Database image is already present locally.",
+  "observed": "On a machine where the configured Oracle Database Free 23ai image is present, the include-all unit test can execute the live container path and fail the standard test suite with a setup-related matrix status.",
+  "expected": "The include-all unit test should be deterministic and should not depend on local Docker image inventory or start live Oracle Database containers.",
+  "reproduction": "Keep the configured Oracle Database Free 23ai image present locally and run the standard local check script. The include-all matrix unit test can return a non-zero result instead of recording documented blocking statuses.",
+  "failing_test": "Use the existing include-all Oracle Database version matrix unit test as the regression gate; it fails before the fix when a configured local image is present.",
+  "impact": "This is a low-severity test isolation issue. It does not affect JetStream ACK ordering, sink writes, Oracle Database runtime behavior, idempotency, DLQ handling, or release artifacts.",
+  "delivery_semantics": "No delivery semantics are changed. Commit-before-ACK behavior remains untouched.",
+  "security": "The fix must not add service locators, credentials, wallet material, table names, payload bodies, or private environment details to test output.",
+  "acceptance": [
+    "The include-all matrix unit test does not depend on local Docker image inventory.",
+    "The include-all matrix unit test does not start a real Oracle Database container.",
+    "The focused Oracle Database version matrix tests pass on hosts with and without the configured image present locally.",
+    "The standard local check script progresses past the Oracle Database version matrix unit tests."
+  ],
+  "tests": "Run the focused Oracle Database version matrix tests and the standard local check script.",
+  "documentation": "Add a changelog note because this unblocks deterministic release validation.",
+  "closeout": "Close only after the release containing the fix is published. Include the release tag, regression evidence, verification evidence, and remaining limitations if any."
+}
