@@ -1,9 +1,9 @@
 # Oracle NoSQL Database Test Backend
 
 The Oracle NoSQL Database test backend is a local-only KVLite container used
-to certify the experimental Oracle NoSQL Database sink without relying on a
-manual database setup. It is not a production deployment, benchmark target, or
-durability claim.
+to certify the Oracle NoSQL Database sink without relying on a manual database
+setup. It is not a production deployment, benchmark target, or durability
+claim.
 
 The helper uses Oracle's documented Community Edition KVLite image from GitHub
 Container Registry:

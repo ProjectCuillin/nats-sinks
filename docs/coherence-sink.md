@@ -1,8 +1,8 @@
 # Oracle Coherence Community Edition Sink
 
-The Oracle Coherence Community Edition sink is a first-party, experimental
-sink for storing one complete normalized nats-sinks event as the JSON value of
-one Oracle Coherence key/value entry.
+The Oracle Coherence Community Edition sink is a first-party production sink
+for storing one complete normalized nats-sinks event as the JSON value of one
+Oracle Coherence key/value entry.
 
 It is useful when a deployment needs a low-latency Oracle Coherence Community
 Edition data grid view of events while preserving the same core delivery rule
@@ -21,8 +21,8 @@ success only after the Coherence client operation completes.
 
 ## Status
 
-The connector is built in and available as `sink.type: "coherence"`, but it is
-marked experimental in the connector registry. The local unit tests and the
+The connector is built in, available as `sink.type: "coherence"`, and marked
+production-ready in the connector registry. The local unit tests and the
 container-backed e2e flow prove the nats-sinks integration contract. They do
 not prove that a given production Oracle Coherence cluster has persistence,
 backup, recovery, replication, authorization, TLS, or operational durability
@@ -30,9 +30,9 @@ configured correctly.
 
 Operators should use the sink as an ACK-gated durable custody target only after
 they have reviewed and tested the Oracle Coherence Community Edition cluster
-policy that backs the configured cache or map. Until then, it is often better
-to use the sink as an optional fan-out target next to a required Oracle
-Database, Oracle MySQL, file, or encrypted edge spool target.
+policy that backs the configured cache or map. Where that target-specific
+review is still pending, use it as an optional fan-out target next to a
+required Oracle Database, Oracle MySQL, file, or encrypted edge spool target.
 
 ## Install
 

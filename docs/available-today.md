@@ -46,6 +46,8 @@ The production sink surface currently includes:
 | --- | --- | --- |
 | Oracle Database | `nats_sinks.oracle` | Connection pooling, Oracle Autonomous Database options, idempotent `merge` and `insert_ignore` modes, subject-to-table routing, metadata persistence, and transaction commit before ACK. |
 | Oracle MySQL | `nats_sinks.mysql` | Connection pooling, TLS CA support, idempotent `upsert` and `insert_ignore` modes, subject-to-table routing, metadata persistence, payload normalization, and transaction commit before ACK. |
+| Oracle NoSQL Database | `nats_sinks.oracle_nosql` | Stores one complete normalized event JSON object in a configured JSON value field, with deterministic K/V-style keys, duplicate-safe write policies, SDK-backed runtime integration, and container-backed certification tests. |
+| Oracle Coherence Community Edition | `nats_sinks.coherence` | Stores one complete normalized event JSON object as a configured cache or map value, with deterministic keys, duplicate policies, and container-backed local e2e testing. |
 | File | `nats_sinks.file` | Atomic local JSON placement, deterministic filenames, duplicate handling, optional `fsync`, optional gzip compression, and the shared payload normalization contract. |
 | Edge Spool | `nats_sinks.spool` | Encrypted disconnected custody, bounded local storage, deterministic idempotency, priority-aware replay, and forwarding into a final destination sink. |
 | HTTP | `nats_sinks.http` | Fixed endpoint forwarding, HTTPS-by-default validation, idempotency-key propagation, bounded request/response handling, and retry safety guidance. |
@@ -60,8 +62,6 @@ says so.
 
 | Sink | Module | Notes |
 | --- | --- | --- |
-| Oracle NoSQL Database | `nats_sinks.oracle_nosql` | Stores one complete normalized event JSON object in a configured JSON value field, with deterministic K/V-style keys and SDK-backed live test gating. |
-| Oracle Coherence Community Edition | `nats_sinks.coherence` | Stores one complete normalized event JSON object as a configured cache or map value, with deterministic keys and container-backed local e2e testing. |
 | Palantir Foundry | `nats_sinks.foundry` | Experimental Foundry Streams sink using a narrow HTTP client boundary and fake-client contract tests before any live certification claim. |
 | Palantir Gotham | `nats_sinks.gotham` | Experimental Gotham RevDB object sink using a narrow HTTP client boundary and fake-client contract tests before any live certification claim. |
 

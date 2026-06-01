@@ -25,6 +25,14 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
   selection, bounded upload-manager settings, fake-client certification tests,
   example configuration, and operator documentation.
 
+### Changed
+
+- Promoted the Oracle NoSQL Database and Oracle Coherence Community Edition
+  connector registry metadata for issue #421 from experimental to
+  production-ready for the v0.4.4 development branch, while keeping
+  target-specific live certification and operator durability review
+  requirements documented.
+
 ## [0.4.3] - 2026-06-01
 
 ### Added

@@ -1,8 +1,8 @@
 # Oracle NoSQL Database Sink
 
-The Oracle NoSQL Database sink is a first-party, experimental sink for storing
-one complete normalized nats-sinks event as a JSON value field in one Oracle
-NoSQL Database table row.
+The Oracle NoSQL Database sink is a first-party production sink for storing one
+complete normalized nats-sinks event as a JSON value field in one Oracle NoSQL
+Database table row.
 
 The sink follows the same core delivery rule as the other built-in sinks:
 
@@ -19,17 +19,18 @@ success or a configured duplicate-safe conditional put result.
 
 ## Status
 
-The connector is built in and available as `sink.type: "oracle_nosql"`, but it
-is marked experimental in the connector registry. Local unit tests and sink
-certification tests prove the nats-sinks integration contract with a fake SDK
-adapter. Live Oracle NoSQL Database certification is gated and depends on a
-local Oracle NoSQL Database KVLite or Cloud Simulator target.
+The connector is built in, available as `sink.type: "oracle_nosql"`, and marked
+production-ready in the connector registry. Local unit tests, sink
+certification tests, and the maintained Oracle NoSQL Database KVLite
+container-backed e2e path prove the nats-sinks integration contract. Live
+Oracle NoSQL Database certification remains gated for operator-managed Cloud
+Simulator, Cloud Service, and production KVStore deployments.
 
-Use the sink as an ACK-gated durable custody target only after reviewing and
-testing the Oracle NoSQL Database deployment mode, replication, consistency,
-proxy, backup, identity, and restore posture. Until then, it is often better
-to use the sink as an optional fan-out target next to a required Oracle
-Database, Oracle MySQL, file, or encrypted edge spool target.
+Use the sink as an ACK-gated durable custody target after reviewing and testing
+the selected Oracle NoSQL Database deployment mode, replication, consistency,
+proxy, backup, identity, and restore posture. Where that target-specific
+review is still pending, use it as an optional fan-out target next to a
+required Oracle Database, Oracle MySQL, file, or encrypted edge spool target.
 
 The production runtime does not use a mock, stub, or local fake client. The
 runtime path imports the official Oracle NoSQL Python SDK lazily when the sink
@@ -39,23 +40,22 @@ certification tests so normal test runs do not require network access.
 
 ## Production-Readiness Matrix
 
-The connector-wide registry status remains `experimental` and
-`production_ready: false` until every deployment mode selected for production
-recommendation has accepted live evidence. The current certification surface is
-explicit:
+The connector-wide registry status is `production` with
+`production_ready: true`. The current certification surface is still explicit
+so operators can see which target profiles have local evidence and which
+profiles require environment-specific live certification:
 
 | Deployment mode | Auth mode | Current status | Evidence |
 | --- | --- | --- | --- |
 | `kvstore` | `store_access_token` | Locally certified against the maintained short-lived KVLite container e2e path. Production deployments still require operator review of the actual store, proxy, replication, backup, restore, and access-control posture. | Unit tests, sink certification helpers, and `python scripts/run-oracle-nosql-sink-e2e.py`. |
-| `cloudsim` | `cloudsim` | Experimental. The SDK provider construction is covered by deterministic tests, but the standard release gate does not currently start an Oracle NoSQL Cloud Simulator target. | Unit tests and the live-certification runbook below. |
-| `cloud` | `oci_config_file` | Experimental. The SDK signature-provider construction, OCI profile/config-file option handling, optional passphrase environment lookup, and default compartment application are covered by deterministic tests. Live Oracle NoSQL Database Cloud Service certification is environment-gated. | Unit tests and the live-certification runbook below. |
-| `cloud` | `instance_principal` | Experimental. The SDK instance-principal provider construction is covered by deterministic tests, but live certification requires an approved OCI runtime identity. | Unit tests and the live-certification runbook below. |
+| `cloudsim` | `cloudsim` | SDK provider construction is covered by deterministic tests. Live Cloud Simulator certification is environment-gated because the standard release gate does not start a Cloud Simulator target. | Unit tests and the live-certification runbook below. |
+| `cloud` | `oci_config_file` | SDK signature-provider construction, OCI profile/config-file option handling, optional passphrase environment lookup, and default compartment application are covered by deterministic tests. Live Oracle NoSQL Database Cloud Service certification is environment-gated. | Unit tests and the live-certification runbook below. |
+| `cloud` | `instance_principal` | SDK instance-principal provider construction is covered by deterministic tests. Live certification requires an approved OCI runtime identity. | Unit tests and the live-certification runbook below. |
 | Any other deployment/auth combination | n/a | Unsupported and rejected during configuration validation. | Configuration validation tests. |
 
-Do not change the connector registry to production-ready while any mode that
-operators are expected to use for production remains untested or undocumented.
-If only one mode is certified, document that mode explicitly and leave the
-connector-wide metadata conservative.
+Do not treat this table as an accreditation statement for a specific Oracle
+NoSQL Database deployment. If a new deployment or authentication mode is added,
+document its evidence boundary before recommending it for ACK-gated custody.
 
 ## Install
 
@@ -417,13 +417,15 @@ needs them:
 
 Evidence is acceptable for release notes only when it says which deployment
 mode was tested, which command shape was run, whether the connector metadata
-changed, and whether any deployment modes remain experimental. Keep raw logs
-and live service details out of committed documentation.
+changed, and which deployment modes remain live-gated. Keep raw logs and live
+service details out of committed documentation.
 
 ## Limitations
 
-- The connector is experimental and not yet live-certified against every Oracle
-  NoSQL Database deployment mode.
+- Production-ready connector metadata does not certify every Oracle NoSQL
+  Database deployment mode. Cloud Service, Cloud Simulator, and production
+  KVStore targets still require local or live operator certification for the
+  selected identity, consistency, replication, backup, and restore posture.
 - `auto_create` uses generated safe DDL for the default key/value table shape.
   Custom table DDL is intentionally not accepted from JSON config.
 - Cloud least-privilege policy examples must be reviewed against the exact OCI

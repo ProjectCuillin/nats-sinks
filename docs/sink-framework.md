@@ -73,10 +73,9 @@ encryption. Destination modules own destination writes and destination commit
 behavior only.
 
 The current built-in registry includes production-ready Oracle Database,
-Oracle MySQL, file, edge spool, HTTP, OCI Object Storage, and S3-compatible
-object sinks plus experimental Oracle NoSQL Database, Oracle Coherence
-Community Edition, Palantir Foundry Streams, and Palantir Gotham RevDB object
-sinks.
+Oracle MySQL, Oracle NoSQL Database, Oracle Coherence Community Edition, file,
+edge spool, HTTP, OCI Object Storage, and S3-compatible object sinks plus
+experimental Palantir Foundry Streams and Palantir Gotham RevDB object sinks.
 Experimental sinks are still bound by the same commit-then-ACK contract, but
 their documentation must separate local mock certification from live
 destination certification.
@@ -419,8 +418,8 @@ Today, the first-party production connectors are built in:
 | --- | --- | --- | --- |
 | Oracle Database | `oracle` | `nats_sinks.oracle.OracleSink` | Production connector in this repository. |
 | Oracle MySQL | `mysql` | `nats_sinks.mysql.MySqlSink` | Production connector in this repository. |
-| Oracle NoSQL Database | `oracle_nosql` | `nats_sinks.oracle_nosql.OracleNoSqlSink` | Experimental first-party connector in this repository with a documented production-readiness matrix and local KVLite container-backed e2e evidence. |
-| Oracle Coherence Community Edition | `coherence` | `nats_sinks.coherence.CoherenceSink` | Experimental first-party connector in this repository. |
+| Oracle NoSQL Database | `oracle_nosql` | `nats_sinks.oracle_nosql.OracleNoSqlSink` | Production connector in this repository with a documented deployment-mode certification matrix and local KVLite container-backed e2e evidence. |
+| Oracle Coherence Community Edition | `coherence` | `nats_sinks.coherence.CoherenceSink` | Production connector in this repository with container-backed local e2e evidence. |
 | File | `file` | `nats_sinks.file.FileSink` | Production connector in this repository. |
 | Edge spool | `spool` | `nats_sinks.spool.SpoolSink` | Production connector in this repository. |
 | HTTP | `http` | `nats_sinks.http.HttpSink` | Production connector in this repository. |
@@ -430,8 +429,9 @@ Today, the first-party production connectors are built in:
 Future Oracle-family sinks such as Oracle Berkeley DB and OCI Streaming are intended to be first-party
 connectors in this repository unless project governance decides otherwise
 later. They should use the same connector descriptor and certification tests as
-Oracle Database, Oracle MySQL, Oracle Coherence Community Edition, FileSink,
-SpoolSink, and HttpSink, but they do not need external plugin discovery.
+Oracle Database, Oracle MySQL, Oracle NoSQL Database, Oracle Coherence
+Community Edition, FileSink, SpoolSink, HttpSink, OCI Object Storage, and
+S3-compatible object storage, but they do not need external plugin discovery.
 
 The repository includes a local
 [Oracle MySQL test database container](oracle-mysql-test-container.md) used by
@@ -446,9 +446,8 @@ infrastructure, not a production Oracle NoSQL deployment.
 
 The repository also includes a local
 [Oracle Coherence Community Edition test backend](oracle-coherence-test-container.md)
-for future Oracle Coherence sink and multi-sink routing certification. It is
-test infrastructure, not a production Coherence deployment and not a sink
-implementation.
+for Oracle Coherence sink and multi-sink routing certification. It is test
+infrastructure, not a production Coherence deployment.
 
 Optional third-party connector discovery is intentionally disabled by default.
 When enabled, it uses Python packaging entry points under the group
@@ -558,18 +557,13 @@ Current production sinks and their durable success boundaries:
 | --- | --- | --- |
 | Oracle | `nats_sinks.oracle` | Oracle transaction committed. |
 | Oracle MySQL | `nats_sinks.mysql` | Oracle MySQL transaction committed. |
+| Oracle NoSQL Database | `nats_sinks.oracle_nosql` | Oracle NoSQL SDK put operation completed; production ACK-gated custody depends on operator-confirmed Oracle NoSQL Database deployment durability. |
+| Oracle Coherence Community Edition | `nats_sinks.coherence` | Configured Coherence cache or map operation completed; production ACK-gated custody depends on operator-confirmed Coherence cluster durability. |
 | File | `nats_sinks.file` | Output file atomically placed after temporary write, flush, and configured fsync behavior. |
 | Edge spool | `nats_sinks.spool` | Encrypted spool record atomically placed after temporary write, flush, and configured fsync behavior. |
 | HTTP | `nats_sinks.http` | Configured endpoint returned a configured success status for every request. |
 | OCI Object Storage | `nats_sinks.oci_object_storage` | OCI Object Storage accepted the primary object and any required duplicate verification or metadata sidecar object. |
 | S3-compatible object storage | `nats_sinks.s3` | Configured object-storage service accepted the primary object and any required metadata sidecar object. |
-
-Current experimental first-party sinks and their success boundaries:
-
-| Sink | Module | Success boundary |
-| --- | --- | --- |
-| Oracle NoSQL Database | `nats_sinks.oracle_nosql` | Oracle NoSQL SDK put operation completed. Production ACK-gated custody depends on operator-confirmed Oracle NoSQL Database deployment durability. |
-| Oracle Coherence Community Edition | `nats_sinks.coherence` | Configured Coherence cache or map operation completed. Production ACK-gated custody depends on operator-confirmed Coherence cluster durability. |
 
 ## Adding Future Sinks Without Breaking Users
 

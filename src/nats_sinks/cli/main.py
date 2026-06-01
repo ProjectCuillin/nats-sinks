@@ -153,12 +153,11 @@ def _registry(plugins: SinkPluginConfig | None = None) -> SinkRegistry:
             name="oracle_nosql",
             factory=OracleNoSqlSink.from_mapping,
             summary="Built-in Oracle NoSQL Database sink.",
-            status="experimental",
             built_in=True,
-            production_ready=False,
+            production_ready=True,
             requires_extra="oracle-nosql",
             documentation="docs/oracle-nosql-sink.md",
-            certification=("commit-then-ack", "unit", "container-e2e"),
+            certification=("commit-then-ack", "unit", "container-e2e", "live-gated"),
         )
     )
     registry.register_connector(
@@ -166,12 +165,11 @@ def _registry(plugins: SinkPluginConfig | None = None) -> SinkRegistry:
             name="coherence",
             factory=CoherenceSink.from_mapping,
             summary="Built-in Oracle Coherence Community Edition sink.",
-            status="experimental",
             built_in=True,
-            production_ready=False,
+            production_ready=True,
             requires_extra="coherence",
             documentation="docs/coherence-sink.md",
-            certification=("commit-then-ack", "unit", "container-e2e"),
+            certification=("commit-then-ack", "unit", "container-e2e", "live-gated"),
         )
     )
     registry.register_connector(

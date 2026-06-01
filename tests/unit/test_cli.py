@@ -263,7 +263,7 @@ def test_cli_registry_always_exposes_first_party_connectors() -> None:
         "spool",
     )
     assert registry.connector("coherence").requires_extra == "coherence"
-    assert registry.connector("coherence").production_ready is False
+    assert registry.connector("coherence").production_ready is True
     assert registry.connector("file").built_in is True
     assert registry.connector("foundry").production_ready is False
     assert registry.connector("gotham").production_ready is False
@@ -276,7 +276,7 @@ def test_cli_registry_always_exposes_first_party_connectors() -> None:
     )
     assert registry.connector("oci_object_storage").production_ready is True
     assert registry.connector("oracle_nosql").requires_extra == "oracle-nosql"
-    assert registry.connector("oracle_nosql").production_ready is False
+    assert registry.connector("oracle_nosql").production_ready is True
     assert registry.connector("oracle").production_ready is True
     assert registry.connector("review_package").documentation == "docs/review-package-sink.md"
     assert registry.connector("review_package").production_ready is True
