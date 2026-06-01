@@ -49,6 +49,11 @@ def test_default_matrix_contains_required_oracle_version_inventory() -> None:
         "adb-free-26ai",
     } <= set(entries)
     assert entries["oracle-free-26ai"].service_name == "FREEPDB1"
+    assert (
+        entries["oracle-free-23ai"].image_ref
+        == "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64"
+    )
+    assert entries["oracle-free-23ai"].image_platform == "linux/amd64"
     assert entries["adb-free-26ai"].container_mode == "adb-free-manual"
     assert entries["oracle-free-26ai"].blocking_reason
     assert entries["adb-free-26ai"].blocking_reason
@@ -149,6 +154,45 @@ def test_docker_command_uses_fixed_argv_and_loopback_binding() -> None:
         "-e",
         "ORACLE_PWD=Generated_Secret_123",
         "registry.example.invalid/oracle/free:26.1.0",
+    ]
+
+
+def test_docker_command_can_pin_a_platform_for_local_certification() -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-23ai"
+    )
+
+    command = module.docker_command(
+        entry,
+        image_ref="container-registry.oracle.com/database/free:23.26.1.0-lite-amd64",
+        host_port=41521,
+        name="nats-sinks-oracle-matrix-test",
+        password="Generated_Secret_123",  # noqa: S106 - local test placeholder
+    )
+
+    assert "--platform" in command
+    assert command[command.index("--platform") + 1] == "linux/amd64"
+    assert command[-1] == "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64"
+
+
+def test_docker_pull_command_can_pin_a_platform_for_local_certification() -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-23ai"
+    )
+
+    command = module.docker_pull_command(
+        entry,
+        image_ref="container-registry.oracle.com/database/free:23.26.1.0-lite-amd64",
+    )
+
+    assert command == [
+        "docker",
+        "pull",
+        "--platform",
+        "linux/amd64",
+        "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64",
     ]
 
 
@@ -292,7 +336,7 @@ def test_cleanup_runs_after_started_container(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
     monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
     monkeypatch.setattr(module, "docker_image_present", lambda image_ref: True)
-    monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: False)
+    monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: "timeout")
 
     def fake_cleanup(name: str) -> None:
         cleaned.append(name)
@@ -323,6 +367,49 @@ def test_cleanup_runs_after_started_container(monkeypatch: pytest.MonkeyPatch) -
     assert result["status"] == "readiness_timeout"
     assert calls[0][:4] == ["docker", "run", "-d", "--name"]
     assert cleaned == ["container-oracle-free-26ai"]
+
+
+def test_container_setup_failure_is_reported_without_waiting_for_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-23ai"
+    )
+    calls: list[list[str]] = []
+    cleaned: list[str] = []
+    monkeypatch.setattr(module, "choose_loopback_port", lambda: 41521)
+    monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
+    monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: True)
+    monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: "setup_failed")
+    monkeypatch.setattr(module, "cleanup_container", lambda name: cleaned.append(name))
+
+    def fake_run(
+        command: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(module, "run_command", fake_run)
+
+    result = module.run_entry(
+        entry,
+        image_ref="container-registry.oracle.com/database/free:23.26.1.0-lite-amd64",
+        options=module.MatrixRunOptions(
+            timeout_seconds=120.0,
+            preserve_containers=False,
+            allow_pull=False,
+            dry_run=False,
+            with_disconnected_replay=False,
+        ),
+    )
+
+    assert result["status"] == "container_setup_failed"
+    assert result["detail"] == "Oracle Database container reported setup failure before readiness."
+    assert calls[0][:4] == ["docker", "run", "-d", "--name"]
+    assert cleaned == ["container-oracle-free-23ai"]
 
 
 def test_certification_env_uses_generated_password_env_and_fresh_table() -> None:

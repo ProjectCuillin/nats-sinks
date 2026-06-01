@@ -574,7 +574,16 @@ python scripts/run-oracle-db-version-matrix.py \
 The live runner starts a single selected Oracle Database container, waits for
 readiness, runs the existing Oracle sink integration certification, optionally
 includes disconnected replay, writes sanitized evidence under `.local/`, and
-removes the container by default. See
+removes the container by default. `scripts/check-sinks.sh` also includes an
+explicit opt-in gate:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 scripts/check-sinks.sh
+```
+
+That gate runs `oracle-free-23ai` by default. Set
+`NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE` to another matrix ID or `all`
+when a release validation pass intentionally targets a different entry. See
 [Oracle Database Version Matrix](oracle-database-version-matrix.md) for the
 inventory, status model, prerequisites, exclusions, and evidence format.
 
