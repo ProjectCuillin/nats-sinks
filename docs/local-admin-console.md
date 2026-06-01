@@ -201,18 +201,32 @@ Invalid configuration must fail closed. Invalid or missing classification
 configuration should render a conservative banner such as
 `CLASSIFICATION NOT CONFIGURED` with high-visibility styling.
 
-## Initial Backend Skeleton
+## Current Phase-1 Backend Slice
 
-The first phase-1 implementation slice adds an optional local API boundary and
-the `nats-sink-console` command. It is intentionally small: it validates a
-console configuration file, exposes deterministic read-only API responses, and
-does not implement login, sessions, dashboard pages, or delivery controls yet.
+The first phase-1 implementation slices add an optional local API boundary,
+console configuration, local authentication, session handling, role checks,
+SQLite state, and audit logging. The console remains opt-in: ordinary
+`nats-sink run` does not start the console and does not import console web or
+authentication dependencies.
 
 The current commands are:
 
 ```bash
+pip install "nats-sinks[console]"
 nats-sink-console check-config --config console.json
+nats-sink-console user create-admin --config console.json --username admin
 nats-sink-console serve --config console.json
+```
+
+For local automation, the initial password can be supplied through an
+environment variable so it is not echoed to the terminal:
+
+```bash
+NATS_SINKS_CONSOLE_INITIAL_PASSWORD='replace-with-local-secret' \
+  nats-sink-console user create-admin \
+    --config console.json \
+    --username admin \
+    --password-env NATS_SINKS_CONSOLE_INITIAL_PASSWORD
 ```
 
 The initial local API is served under `/api/v1` and includes:
@@ -223,11 +237,23 @@ The initial local API is served under `/api/v1` and includes:
 | `GET /api/v1/bootstrap` | UI bootstrap metadata, classification banner details, and phase status. |
 | `GET /api/v1/classification` | Safe display banner metadata for pre-login and app-shell rendering. |
 | `GET /api/v1/config/public` | Bounded console configuration metadata for local diagnostics. |
+| `POST /api/v1/auth/login` | Local username/password login with HttpOnly session cookie and CSRF token. |
+| `POST /api/v1/auth/logout` | Local logout and session-cookie clearing. |
+| `POST /api/v1/auth/lock` | Lock the current local session. |
+| `POST /api/v1/auth/unlock` | Unlock the current session after password verification. |
+| `POST /api/v1/auth/change-password` | Change the current user's local password. |
+| `GET /api/v1/session` | Current authenticated user, role, lock state, and expiry. |
+| `GET /api/v1/audit` | Security/Admin audit review. |
+| `GET /api/v1/admin/users` | Security/Admin local user inventory. |
+| `POST /api/v1/admin/users` | Security/Admin local user creation. |
+| `POST /api/v1/admin/users/{user_id}/disable` | Security/Admin local user disable. |
 
-This skeleton uses the Python standard library plus existing project
-dependencies, so ordinary `nats-sink run` and existing unit tests do not gain a
-new mandatory web dependency. Later issues add local authentication, SQLite
-state, safe data adapters, the React/Blueprint frontend, reports, and the demo
+The authentication store uses a local SQLite database whose path is configured
+in the console configuration. Passwords are hashed with Argon2id through the
+optional `console` extra, sessions use HttpOnly SameSite cookies, state-changing
+endpoints require CSRF tokens, repeated failed logins are throttled, and
+security-relevant activity is recorded in the local audit table. Later issues
+add safe data adapters, the React/Blueprint frontend, reports, and the demo
 container.
 
 ## Security Model
@@ -478,6 +504,33 @@ Frontend tests:
 - unauthorized API handling,
 - no sentinel secret in rendered DOM.
 
+The project standard for browser-level UI tests is Playwright. The frontend
+scaffold issue should add a `web/console` test command that starts the bundled
+local console API against temporary fixture files, drives the app through a real
+browser context, and verifies the user-visible behavior. These tests should be
+opt-in or isolated from ordinary Python unit tests so Node.js remains
+unnecessary for the core runtime checks.
+
+Browser tests should cover:
+
+- first-run or seeded local admin login,
+- top and bottom classification banners on every route,
+- navigation between Overview, Flows, Sinks, Metrics, Active Config, Alerts,
+  DLQ, Observability Policy, Audit Log, Admin, Reports, and Help,
+- role-based page visibility and forbidden states,
+- alert acknowledgement and audit evidence once alert APIs exist,
+- report export actions with classification labels,
+- stale, missing, and unavailable data states,
+- keyboard focus on primary navigation and dialogs,
+- no raw payload or sentinel secret strings in the rendered DOM.
+
+Component-level frontend tests may use the React testing tooling selected by
+the frontend scaffold, but browser/user-flow coverage should be treated as the
+release evidence for the UI experience. Accessibility checks should include
+keyboard navigation, visible focus, sufficient contrast in the dark Blueprint
+theme, headings on data tables, and status text that does not rely only on
+color.
+
 Integration and demo tests:
 
 - start the local API with a temporary database and fixture files,
@@ -516,10 +569,10 @@ The research split the implementation into these issues:
 
 | Issue | Scope |
 | --- | --- |
-| [#437](https://github.com/ProjectCuillin/nats-sinks/issues/437) | Backend skeleton, console config, CLI, health/bootstrap/classification endpoints. |
+| [#437](https://github.com/ProjectCuillin/nats-sinks/issues/437) | Completed backend skeleton, console config, CLI, health/bootstrap/classification endpoints. |
 | [#436](https://github.com/ProjectCuillin/nats-sinks/issues/436) | Local auth, sessions, roles, password handling, SQLite state, audit logging. |
 | [#438](https://github.com/ProjectCuillin/nats-sinks/issues/438) | Safe adapters for metrics, history, redacted config, graph, sinks, alerts, DLQ, observability, reports. |
-| [#439](https://github.com/ProjectCuillin/nats-sinks/issues/439) | React/TypeScript/Blueprint frontend scaffold and app shell. |
+| [#439](https://github.com/ProjectCuillin/nats-sinks/issues/439) | React/TypeScript/Blueprint frontend scaffold, app shell, and Playwright browser-test foundation. |
 | [#440](https://github.com/ProjectCuillin/nats-sinks/issues/440) | Phase-1 pages, graph, reports, alerts, audit, admin views. |
 | [#441](https://github.com/ProjectCuillin/nats-sinks/issues/441) | Local demo container and operator runbook. |
 

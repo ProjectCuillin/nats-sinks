@@ -50,6 +50,45 @@ Unit tests cover:
 - no ACK on sink failure,
 - no payload logging by default.
 
+## Local Admin Console UI Tests
+
+The optional Local Admin Console introduces frontend behavior in addition to
+the existing Python runtime checks. Ordinary Python unit tests must remain
+deterministic, offline, and independent of Node.js. UI/browser tests should
+therefore live with the frontend scaffold and run through an explicit frontend
+test command rather than becoming an implicit dependency of every Python test.
+
+The project standard for browser-level UI coverage is Playwright once the
+React/TypeScript/Blueprint scaffold exists. The browser tests should start a
+local fixture-backed console API with a temporary SQLite database, create or
+seed a local Security/Admin user, open the bundled app, and verify what an
+operator can actually see and do.
+
+Required browser-level coverage for phase 1:
+
+- login and logout with local credentials,
+- fixed top and bottom classification banners on login and authenticated
+  pages,
+- navigation through Overview, Flows, Sinks, Metrics, Active Config, Alerts,
+  DLQ, Observability Policy, Audit Log, Admin, Reports, and Help,
+- role-specific access for Viewer, Operator, and Security/Admin,
+- redacted active config rendering,
+- stale, unavailable, and healthy data states,
+- graph canvas presence and non-empty node/edge rendering once graph APIs
+  exist,
+- alert acknowledgement and audit evidence once alert APIs exist,
+- report export views with classification labels,
+- keyboard focus on navigation and dialogs,
+- no raw payloads or sentinel strings such as `SECRET_SENTINEL_PASSWORD`,
+  `SECRET_SENTINEL_TOKEN`, `SECRET_SENTINEL_PRIVATE_KEY`,
+  `SECRET_SENTINEL_PAYLOAD`, or `SECRET_SENTINEL_DSN` in the rendered DOM.
+
+Component tests may use the React testing stack selected by the frontend
+implementation, but Playwright is the release-evidence layer for browser
+behavior. Accessibility checks should cover visible focus, keyboard operation,
+table headings, status text that does not rely only on color, and sufficient
+contrast in the Blueprint dark theme.
+
 ## Routing And Fan-Out Certification
 
 Routing and fan-out tests remain deterministic and local. They do not connect

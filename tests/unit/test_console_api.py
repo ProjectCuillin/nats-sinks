@@ -46,7 +46,6 @@ def test_bootstrap_endpoint_reports_local_loopback_and_pending_auth_slice() -> N
     assert payload["authentication"] == {
         "required": True,
         "implemented": False,
-        "implementation_issue": 436,
     }
     assert payload["delivery_controls_enabled"] is False
 

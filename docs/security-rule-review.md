@@ -63,7 +63,8 @@ matching controls must be reopened before the feature is merged.
 | `CI` | `.github/workflows/*`, `scripts/check.sh`, `scripts/security.sh`, `scripts/secret-scan.sh` |
 | `Observability` | `src/nats_sinks/observability/*`, `src/nats_sinks/cli/observability.py`, `docs/observability.md`, `docs/prometheus.md`, `docs/otlp.md`, `docs/oci-monitoring.md`, `docs/datadog.md`, `docs/cloudwatch.md`, `docs/azure-monitor.md` |
 | `Docs` | `README.md`, `docs/*.md`, `ROBOTS.md`, `AGENTS.md`, `CHANGELOG.md` |
-| `N/A` | No current web, session, upload, native-extension, SSRF, or password-authentication surface. |
+| `Console` | `src/nats_sinks/console/*`, `tests/unit/test_console_*.py`, `docs/local-admin-console.md`, `docs/cli.md` |
+| `N/A` | No current upload, native-extension, or SSRF surface. The optional local console introduces a loopback API, local sessions, and password authentication only when explicitly started. |
 
 ## Control Register
 
@@ -71,11 +72,11 @@ matching controls must be reopened before the feature is merged.
 | --- | --- | --- | --- |
 | SD-001 | Treat all external input as hostile until validated, normalized, authorized, and safely handled. | Applied | Config, Envelope, Oracle, Oracle NoSQL, Coherence, S3, File, Docs |
 | SD-002 | Apply least privilege for users, services, database accounts, containers, CI jobs, and cloud identities. | Already covered | Oracle least-privilege docs, CI permissions, Docs |
-| SD-003 | Fail closed by default for authentication, authorization, validation, configuration, dependency loading, and policy failures. | Applied | Config, Logging, Runner, tests |
-| SD-004 | Use defense in depth across validation, authorization, rate limiting, logging, monitoring, isolation, dependency scanning, and runtime controls. | Partially covered | CI, Config, Logging, Observability, Docs; rate limiting remains roadmap |
+| SD-003 | Fail closed by default for authentication, authorization, validation, configuration, dependency loading, and policy failures. | Applied | Config, Logging, Runner, Console auth, tests |
+| SD-004 | Use defense in depth across validation, authorization, rate limiting, logging, monitoring, isolation, dependency scanning, and runtime controls. | Partially covered | CI, Config, Console auth throttling, Logging, Observability, Docs; wider runtime rate limiting remains roadmap |
 | SD-005 | Threat-model important features before implementation. | Applied | ROBOTS, AGENTS, Docs |
 | SD-006 | Keep security designs simple, explicit, and reviewable. | Already covered | Small modules, typed config, registry, Docs |
-| SD-007 | Centralize security-sensitive logic such as auth, validation, encryption, token handling, and audit logging. | Applied | Config, CLI NATS options, Encryption, Logging |
+| SD-007 | Centralize security-sensitive logic such as auth, validation, encryption, token handling, and audit logging. | Applied | Config, CLI NATS options, Console auth/audit store, Encryption, Logging |
 | SD-008 | Make secure behavior the default and risky behavior explicit opt-in. | Already covered | payload logging false, TLS verify true, idempotent modes, File skip_existing |
 | SD-009 | Treat internal systems as potentially hostile. | Applied | Docs, Envelope normalization, DLQ safety |
 | SD-010 | Document security invariants in code, tests, and architecture notes. | Applied | ROBOTS, AGENTS, commit-then-ACK docs, tests |

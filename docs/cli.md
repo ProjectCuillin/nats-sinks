@@ -25,8 +25,9 @@ to syslog pipelines.
 
 The optional local admin console backend is started with `nats-sink-console`.
 That command validates a separate console configuration file and can serve the
-initial read-only local API skeleton. It does not run a sink, ACK messages,
-replay DLQ records, or mutate destinations.
+initial read-only local API skeleton. It also manages the local first
+Security/Admin account used by the console. It does not run a sink, ACK
+messages, replay DLQ records, or mutate destinations.
 
 For readers new to this project, the CLI does not implement a separate
 delivery engine. It validates configuration, creates the selected sink, builds
@@ -50,6 +51,7 @@ nats-sink stream-plan config.json
 nats-sink query-lineage config.json --field mission_id --value MISSION-ALPHA --dry-run
 nats-sink replay-spool spool-config.json target-config.json --dry-run
 nats-sink-console check-config --config console.json
+nats-sink-console user create-admin --config console.json --username admin
 nats-sink-console serve --config console.json
 nats-sink-metrics show .local/nats-sinks/metrics.json
 nats-sink-observe init-prometheus-policy config.json observability.prometheus.json
@@ -138,6 +140,51 @@ Kubernetes, NATS, Oracle Database, or any sink destination.
 
 See [Service Registration And Discovery](service-discovery.md) for the
 metadata sidecar shape and review boundary.
+
+### `nats-sink-console check-config`
+
+Validates the optional Local Admin Console configuration file. This command
+does not start the console, does not connect to NATS, and does not touch sink
+delivery state.
+
+```bash
+nats-sink-console check-config --config console.json
+```
+
+### `nats-sink-console user create-admin`
+
+Creates the first local Security/Admin account for the optional Local Admin
+Console. The command refuses to create a second first-admin account and does
+not print the password or password hash.
+
+```bash
+nats-sink-console user create-admin --config console.json --username admin
+```
+
+For local automation, provide the password through an environment variable:
+
+```bash
+NATS_SINKS_CONSOLE_INITIAL_PASSWORD='replace-with-local-secret' \
+  nats-sink-console user create-admin \
+    --config console.json \
+    --username admin \
+    --password-env NATS_SINKS_CONSOLE_INITIAL_PASSWORD
+```
+
+### `nats-sink-console serve`
+
+Starts the optional Local Admin Console API on the configured local bind
+address. The console is not started by `nats-sink run`; it only runs when this
+command is executed explicitly.
+
+```bash
+nats-sink-console serve --config console.json
+```
+
+Phase 1 is read-only with respect to nats-sinks delivery. The console API can
+authenticate local users, manage console-local sessions and audit entries, and
+return safe local status data, but it must not ACK, NAK, replay, pause,
+resume, or write sink data.
 
 ### `nats-sink show-effective-config`
 
