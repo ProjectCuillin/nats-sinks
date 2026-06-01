@@ -12,6 +12,10 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added simple first setup and simple service setup documentation for issue
+  #433 across every sink page, including CLI-based demo configuration, two
+  manual publish commands, and Oracle Linux and Debian systemd service
+  patterns.
 - Added offline rendered service-discovery configuration validation for issue
   #341. The new `nats-sink validate-rendered-config` command validates the
   normal runtime JSON plus an optional public-safe review metadata sidecar

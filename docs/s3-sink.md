@@ -16,6 +16,86 @@ The sink itself never ACKs NATS messages. A batch succeeds only after every
 selected object write has completed according to the configured duplicate
 policy. The core runner ACKs after `S3Sink.write_batch(...)` returns success.
 
+## Simple First Setup
+
+Use this path with a reviewed S3-compatible endpoint and a temporary demo
+prefix. Keep access keys in the environment or approved platform identity
+mechanisms, not in JSON configuration.
+
+```bash
+python -m pip install "nats-sinks[s3]"
+export AWS_ACCESS_KEY_ID='<local-test-access-key>'
+export AWS_SECRET_ACCESS_KEY='<local-test-secret-key>'
+```
+
+Save a minimal configuration as `s3-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "s3-events-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "s3",
+    "bucket": "nats-sinks-events",
+    "prefix": "demo/events"
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add EVENTS --subjects "events.>" --storage file --retention limits --defaults
+nats-sink validate s3-demo.json
+nats-sink run s3-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub events.created '{"event_id":"S3-DEMO-001","status":"created"}'
+nats pub events.created '{"event_id":"S3-DEMO-002","status":"created"}'
+```
+
+Verify the two objects under the configured prefix with approved
+object-storage tooling and remove the demo prefix after review.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for systemd
+hardening. The quick pattern is to install the S3 extra, place `s3-demo.json`
+at `/etc/nats-sinks/config.json`, and store required SDK environment variables
+in `/etc/nats-sinks/nats-sink.env`.
+
+### Oracle Linux
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[s3]' sh
+sudo install -o root -g nats-sink -m 0640 s3-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[s3]' sh
+sudo install -o root -g nats-sink -m 0640 s3-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two manual messages from the simple
+first setup and verify the object keys.
+
 ## Install
 
 The base package does not install the AWS SDK dependency used for

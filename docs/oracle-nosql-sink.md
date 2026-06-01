@@ -17,6 +17,88 @@ idempotency metadata, writes complete JSON-compatible event values, and returns
 success only after the Oracle NoSQL Python SDK reports an unambiguous put
 success or a configured duplicate-safe conditional put result.
 
+## Simple First Setup
+
+Use this path for a local Oracle NoSQL Database KVLite or reviewed test
+backend. Keep OCI identity material outside JSON configuration.
+
+```bash
+python -m pip install "nats-sinks[oracle-nosql]"
+```
+
+Save a minimal configuration as `oracle-nosql-demo.json`:
+
+```json
+{
+  "nats": {
+    "url": "nats://localhost:4222",
+    "stream": "EVENTS",
+    "consumer": "oracle-nosql-events-sink",
+    "subject": "events.>"
+  },
+  "sink": {
+    "type": "oracle_nosql",
+    "deployment_mode": "kvstore",
+    "auth_mode": "store_access_token",
+    "endpoint": "127.0.0.1:8080",
+    "table_name": "NatsSinkEvents",
+    "auto_create": true
+  }
+}
+```
+
+Create the stream, validate the configuration, and run the sink:
+
+```bash
+nats stream add EVENTS --subjects "events.>" --storage file --retention limits --defaults
+nats-sink validate oracle-nosql-demo.json
+nats-sink run oracle-nosql-demo.json
+```
+
+In a second terminal, publish two manual test messages:
+
+```bash
+nats pub events.created '{"event_id":"NOSQL-DEMO-001","status":"created"}'
+nats pub events.created '{"event_id":"NOSQL-DEMO-002","status":"created"}'
+```
+
+Verify the two rows through the approved Oracle NoSQL Database tool for the
+selected deployment mode. Duplicate redelivery should resolve to the same
+deterministic key rather than creating duplicate records.
+
+## Simple Service Setup
+
+Use the full [Service Deployment](service-deployment.md) guide for file
+permissions and systemd hardening. The quick pattern is to install the Oracle
+NoSQL Database extra, place `oracle-nosql-demo.json` at
+`/etc/nats-sinks/config.json`, and store any environment values required by the
+selected deployment mode in `/etc/nats-sinks/nats-sink.env`.
+
+### Oracle Linux
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle-nosql]' sh
+sudo install -o root -g nats-sink -m 0640 oracle-nosql-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo systemctl status nats-sink --no-pager
+```
+
+### Debian
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProjectCuillin/nats-sinks/main/scripts/install-systemd.sh | sudo env NATS_SINKS_INSTALL_REF=main NATS_SINKS_PACKAGE_SPEC='nats-sinks[oracle-nosql]' sh
+sudo install -o root -g nats-sink -m 0640 oracle-nosql-demo.json /etc/nats-sinks/config.json
+sudo install -o root -g nats-sink -m 0640 /dev/null /etc/nats-sinks/nats-sink.env
+sudoedit /etc/nats-sinks/nats-sink.env
+sudo systemctl restart nats-sink
+sudo journalctl -u nats-sink -n 50 --no-pager
+```
+
+After the service is active, publish the two `nats pub` messages shown above
+and verify the table contents.
+
 ## Status
 
 The connector is built in, available as `sink.type: "oracle_nosql"`, and marked
