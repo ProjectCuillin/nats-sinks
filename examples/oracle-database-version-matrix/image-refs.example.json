@@ -1,0 +1,13 @@
+{
+  "schema": "nats_sinks.oracle_db_version_matrix.image_refs.v1",
+  "image_refs": {
+    "oracle-free-23ai": "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64",
+    "oracle-free-26ai": "container-registry.oracle.com/database/free:EXPLICIT_26AI_TAG",
+    "oracle-21c-xe": "internal.example.invalid/oracle/database:21.3.0-xe",
+    "oracle-19c": "internal.example.invalid/oracle/database:19.3.0-ee",
+    "oracle-18c-xe": "internal.example.invalid/oracle/database:18.4.0-xe",
+    "oracle-12c-r2": "internal.example.invalid/oracle/database:12.2.0.1-ee",
+    "oracle-12c-r1": "internal.example.invalid/oracle/database:12.1.0.2-ee",
+    "oracle-xe-11g-r2": "internal.example.invalid/oracle/database:11.2.0.2-xe"
+  }
+}

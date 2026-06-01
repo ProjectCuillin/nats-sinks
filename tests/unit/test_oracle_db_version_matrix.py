@@ -17,6 +17,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "run-oracle-db-version-matrix.py"
 MATRIX_FILE = REPO_ROOT / "examples" / "oracle-database-version-matrix" / "matrix.json"
+IMAGE_REFS_EXAMPLE = (
+    REPO_ROOT / "examples" / "oracle-database-version-matrix" / "image-refs.example.json"
+)
 MATRIX_DOC = REPO_ROOT / "docs" / "oracle-database-version-matrix.md"
 VERSION_DOC_DIR = REPO_ROOT / "docs" / "oracle-database-versions"
 
@@ -78,6 +81,10 @@ def test_matrix_documentation_uses_evidence_first_table_and_subpages() -> None:
     assert "| Matrix entry | local / OCI cloud tested | status | documentation |" in docs
     assert "`adb-free-26ai` - Autonomous Database Free 26ai | OCI cloud target | Passed" in docs
     assert "`adb-free-23ai` - Autonomous Database Free 23ai | Not tested | Untested" in docs
+    assert "--include available" in docs
+    assert "--image-ref-file .local/oracle-db-version-matrix/image-refs.json" in docs
+    assert "--fresh-pull" in docs
+    assert "--require-tested" in docs
 
     for entry_id, page in expected_doc_pages.items():
         assert f"`{entry_id}`" in docs
@@ -127,6 +134,97 @@ def test_matrix_requires_explicit_include_or_list() -> None:
 
     with pytest.raises(module.OracleDatabaseMatrixError, match="Select at least one"):
         module.select_entries(entries, [])
+
+
+def test_image_ref_file_supplies_local_ignored_image_refs(tmp_path: Path) -> None:
+    module = _load_script()
+    path = tmp_path / "image-refs.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema": module.IMAGE_REFS_SCHEMA,
+                "image_refs": {
+                    "oracle-19c": "registry.example.invalid/oracle/database:19.3.0-ee",
+                    "oracle-free-26ai": "registry.example.invalid/oracle/free:26.1.0",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert module.load_image_ref_file(path) == {
+        "oracle-19c": "registry.example.invalid/oracle/database:19.3.0-ee",
+        "oracle-free-26ai": "registry.example.invalid/oracle/free:26.1.0",
+    }
+
+
+def test_image_ref_example_file_is_valid_and_public_safe() -> None:
+    module = _load_script()
+
+    refs = module.load_image_ref_file(IMAGE_REFS_EXAMPLE)
+
+    assert "oracle-free-23ai" in refs
+    serialized = json.dumps(refs)
+    assert "latest" not in serialized
+    assert "password" not in serialized.lower()
+
+
+def test_image_ref_file_rejects_latest_tags(tmp_path: Path) -> None:
+    module = _load_script()
+    path = tmp_path / "image-refs.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema": module.IMAGE_REFS_SCHEMA,
+                "image_refs": {"oracle-19c": "registry.example.invalid/oracle/database:latest"},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(module.OracleDatabaseMatrixError, match="explicit non-latest"):
+        module.load_image_ref_file(path)
+
+
+def test_available_selector_uses_matrix_and_local_image_refs(tmp_path: Path) -> None:
+    module = _load_script()
+    entries = module.load_matrix(MATRIX_FILE)
+    refs = {
+        "oracle-19c": "registry.example.invalid/oracle/database:19.3.0-ee",
+        "adb-free-26ai": "registry.example.invalid/oracle/adb-free:26.1.0",
+    }
+
+    selected = module.select_entries(entries, ["available"], image_refs=refs)
+    selected_ids = {entry.entry_id for entry in selected}
+
+    assert "oracle-free-23ai" in selected_ids
+    assert "oracle-19c" in selected_ids
+    assert "adb-free-26ai" not in selected_ids
+
+
+def test_configured_selector_keeps_manual_adb_entries_visible() -> None:
+    module = _load_script()
+    entries = module.load_matrix(MATRIX_FILE)
+    refs = {"adb-free-26ai": "registry.example.invalid/oracle/adb-free:26.1.0"}
+
+    selected = module.select_entries(entries, ["configured"], image_refs=refs)
+    selected_ids = {entry.entry_id for entry in selected}
+
+    assert "oracle-free-23ai" in selected_ids
+    assert "adb-free-26ai" in selected_ids
+
+
+def test_cli_image_refs_override_image_ref_file(tmp_path: Path) -> None:
+    module = _load_script()
+    entries = module.load_matrix(MATRIX_FILE)
+
+    combined = module.combine_image_refs(
+        entries,
+        {"oracle-19c": "registry.example.invalid/oracle/database:19.3.0-ee"},
+        {"oracle-19c": "registry.example.invalid/oracle/database:19.19.0-ee"},
+    )
+
+    assert combined["oracle-19c"] == "registry.example.invalid/oracle/database:19.19.0-ee"
 
 
 def test_docker_command_uses_fixed_argv_and_loopback_binding() -> None:
@@ -472,6 +570,55 @@ def test_existing_local_image_is_not_removed_after_certification_run(
     assert cleaned_images == []
 
 
+def test_fresh_pull_removes_existing_local_image_after_release_certification(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Release validation can trade bandwidth for disk by refreshing and removing images."""
+
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-23ai"
+    )
+    image_ref = "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64"
+    calls: list[list[str]] = []
+    cleaned_images: list[str] = []
+    monkeypatch.setattr(module, "choose_loopback_port", lambda: 41521)
+    monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
+    monkeypatch.setattr(module, "runtime_user_name", lambda: "NATS_MATRIX_ABC123DEF456")
+    monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: True)
+    monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: module.READINESS_READY)
+    monkeypatch.setattr(module, "cleanup_container", lambda name: None)
+    monkeypatch.setattr(module, "cleanup_image", cleaned_images.append)
+
+    def fake_run(
+        command: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(module, "run_command", fake_run)
+
+    result = module.run_entry(
+        entry,
+        image_ref=image_ref,
+        options=module.MatrixRunOptions(
+            timeout_seconds=120.0,
+            preserve_containers=False,
+            preserve_pulled_images=False,
+            allow_pull=False,
+            fresh_pull=True,
+            dry_run=False,
+            with_disconnected_replay=False,
+        ),
+    )
+
+    assert result["status"] == "tested"
+    assert calls[0] == module.docker_pull_command(entry, image_ref=image_ref)
+    assert cleaned_images == [image_ref]
+
+
 def test_pulled_image_cleanup_can_be_disabled_for_debugging(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -515,6 +662,29 @@ def test_pulled_image_cleanup_can_be_disabled_for_debugging(
 
     assert result["status"] == "tested"
     assert cleaned_images == []
+
+
+def test_require_tested_fails_when_selected_entries_are_only_blocked(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_script()
+    evidence = tmp_path / "report.json"
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: False)
+
+    result = module.main(
+        [
+            "--include",
+            "oracle-free-26ai",
+            "--require-tested",
+            "--evidence-file",
+            str(evidence),
+        ]
+    )
+
+    assert result == 1
+    report = json.loads(evidence.read_text(encoding="utf-8"))
+    assert report["results"][0]["status"] == "requires_image_ref"
 
 
 def test_pulled_image_is_removed_after_container_start_failure(
@@ -562,6 +732,49 @@ def test_pulled_image_is_removed_after_container_start_failure(
     assert result["status"] == "container_start_failed"
     assert calls[0] == module.docker_pull_command(entry, image_ref=image_ref)
     assert cleaned_images == [image_ref]
+
+
+def test_image_cleanup_timeout_does_not_mask_matrix_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_script()
+    entry = next(
+        entry for entry in module.load_matrix(MATRIX_FILE) if entry.entry_id == "oracle-free-23ai"
+    )
+    image_ref = "container-registry.oracle.com/database/free:23.26.1.0-lite-amd64"
+    monkeypatch.setattr(module, "choose_loopback_port", lambda: 41521)
+    monkeypatch.setattr(module, "generate_password", lambda: "Generated_Secret_123")
+    monkeypatch.setattr(module, "runtime_user_name", lambda: "NATS_MATRIX_ABC123DEF456")
+    monkeypatch.setattr(module, "container_name", lambda entry_id: f"container-{entry_id}")
+    monkeypatch.setattr(module, "docker_image_present", lambda image_ref: True)
+    monkeypatch.setattr(module, "wait_for_readiness", lambda **kwargs: module.READINESS_READY)
+    monkeypatch.setattr(module, "cleanup_container", lambda name: None)
+
+    def fake_run(
+        command: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        if command[:3] == ["docker", "image", "rm"]:
+            raise subprocess.TimeoutExpired(command, timeout=120)
+        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(module, "run_command", fake_run)
+
+    result = module.run_entry(
+        entry,
+        image_ref=image_ref,
+        options=module.MatrixRunOptions(
+            timeout_seconds=120.0,
+            preserve_containers=False,
+            preserve_pulled_images=False,
+            allow_pull=False,
+            fresh_pull=True,
+            dry_run=False,
+            with_disconnected_replay=False,
+        ),
+    )
+
+    assert result["status"] == "tested"
 
 
 def test_container_setup_failure_is_reported_without_waiting_for_timeout(

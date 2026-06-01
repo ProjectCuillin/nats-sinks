@@ -93,6 +93,25 @@ python scripts/run-oracle-db-version-matrix.py \
   --dry-run
 ```
 
+For release preparation, keep local image references in an ignored file instead
+of editing the tracked matrix:
+
+```bash
+mkdir -p .local/oracle-db-version-matrix
+cp examples/oracle-database-version-matrix/image-refs.example.json \
+  .local/oracle-db-version-matrix/image-refs.json
+$EDITOR .local/oracle-db-version-matrix/image-refs.json
+```
+
+Only use explicit tags or digests that you are licensed and approved to use.
+Oracle Database Free and Autonomous Database Free container images are
+published through Oracle Container Registry, while older SingleInstance
+targets normally require operator-built images from Oracle-provided media or an
+approved internal mirror. The public Oracle `docker-images` SingleInstance
+build scripts can be used as the starting point for those local builds; do not
+commit Oracle installation media, generated images, wallets, private registry
+names, credentials, or generated database files.
+
 Run a live single-instance entry when the image is already present locally:
 
 ```bash
@@ -115,6 +134,24 @@ workstations from retaining large Oracle Database images between deliberate
 certification runs. Images that were already present before the run are left in
 place. Use `--preserve-pulled-images` when you intentionally want to keep a
 freshly pulled image for debugging or repeated local investigation.
+
+For final local release certification, prefer a fresh pull and cleanup for all
+runnable entries configured in the ignored image-reference file:
+
+```bash
+python scripts/run-oracle-db-version-matrix.py \
+  --include available \
+  --image-ref-file .local/oracle-db-version-matrix/image-refs.json \
+  --fresh-pull \
+  --require-tested
+```
+
+`--include available` selects every single-instance entry that has a concrete
+image reference from the tracked matrix, the ignored image-reference file, or
+the command line. `--fresh-pull` pulls the selected images even if they already
+exist locally, then removes those refreshed images after the short-lived
+containers are removed. `--require-tested` makes the command fail unless every
+selected entry reaches `tested`.
 
 Run disconnected replay as part of the selected version check:
 
@@ -142,10 +179,22 @@ When an entry is still blocked, the report includes only the public matrix ID,
 container mode, declared source type, support status, and safe blocked reason.
 
 The broader sink check script includes an explicit opt-in matrix gate. It runs
-`oracle-free-23ai` by default when enabled:
+all available single-instance entries by default when enabled:
 
 ```bash
 NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 scripts/check-sinks.sh
+```
+
+Use the release-time form when you want the check script to load local image
+references, refresh images, remove them afterward, and fail if any selected
+entry does not complete:
+
+```bash
+NATS_SINKS_RUN_ORACLE_DB_VERSION_MATRIX=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_IMAGE_REF_FILE=.local/oracle-db-version-matrix/image-refs.json \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_FRESH_PULL=1 \
+NATS_SINKS_ORACLE_DB_VERSION_MATRIX_REQUIRE_TESTED=1 \
+scripts/check-sinks.sh
 ```
 
 Use `NATS_SINKS_ORACLE_DB_VERSION_MATRIX_INCLUDE=all` or another matrix ID when

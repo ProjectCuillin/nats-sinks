@@ -12,6 +12,12 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added release-time Oracle Database version matrix certification controls for
+  issue #469. Maintainers can now load ignored local image-reference files,
+  select all runnable configured Oracle Database versions with `--include
+  available`, force fresh image pulls for final release validation, require all
+  selected entries to reach `tested`, and remove refreshed images after the run
+  unless explicitly preserved for debugging.
 - Packaged the optional Local Admin Console static browser assets for issue
   #467. Production installs of `nats-sinks[console]` can now serve the React
   console from the local API without requiring Node.js on the target host,
@@ -105,6 +111,9 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Fixed bug #470 by making Oracle Database version matrix image cleanup
+  best-effort as documented, so Docker cleanup timeouts no longer mask the
+  underlying sanitized matrix result during release validation.
 - Changed the Oracle Database version matrix runner for issue #453 so images
   pulled during a local certification run are removed by default after the
   short-lived container is cleaned up. Images that were already present remain
