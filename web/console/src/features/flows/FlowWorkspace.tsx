@@ -527,34 +527,46 @@ function OperationalNode({ data, selected }: NodeProps<OperationalFlowNode>): JS
     <Tooltip content={`${data.label}: ${data.subtitle ?? data.type ?? "flow node"} (${status})`}>
       <div
         className={[
-          "flow-object-node",
+          "flow-node-hitbox",
           "flow-node-drag-handle",
-          `flow-object-node-${status}`,
-          selected || data.highlighted ? "flow-object-node-selected" : "",
-          data.dimmed ? "flow-object-node-dimmed" : "",
-          data.compact ? "flow-object-node-compact" : ""
+          selected || data.highlighted ? "flow-node-hitbox-selected" : "",
+          data.dimmed ? "flow-node-hitbox-dimmed" : "",
+          data.compact ? "flow-node-hitbox-compact" : ""
         ].join(" ")}
-        data-testid={`flow-node-${data.id}`}
+        data-node-id={data.id}
+        data-testid="flow-node-hitbox"
       >
-        <Handle type="target" position={Position.Left} className="flow-handle" />
-        <div className="flow-node-status-ring" aria-hidden="true">
-          <Icon icon={iconForNode(data)} size={data.compact ? 18 : 22} />
-        </div>
-        <div className="flow-node-copy">
-          <strong>{data.label}</strong>
-          <span>{data.subtitle ?? data.type ?? data.layer ?? "stage"}</span>
-        </div>
-        <div className="flow-node-badges">
-          <Tag minimal intent={intentForStatus(status)}>
-            {status.toUpperCase()}
-          </Tag>
-          {badges.slice(0, data.compact ? 1 : 2).map((badge) => (
-            <Tag key={badge.label} minimal intent={badge.intent ?? "none"}>
-              {badge.label}
+        <div
+          className={[
+            "flow-object-node",
+            "flow-node-drag-handle",
+            `flow-object-node-${status}`,
+            selected || data.highlighted ? "flow-object-node-selected" : "",
+            data.dimmed ? "flow-object-node-dimmed" : "",
+            data.compact ? "flow-object-node-compact" : ""
+          ].join(" ")}
+          data-testid={`flow-node-${data.id}`}
+        >
+          <Handle type="target" position={Position.Left} className="flow-handle" />
+          <div className="flow-node-status-ring" aria-hidden="true">
+            <Icon icon={iconForNode(data)} size={data.compact ? 18 : 22} />
+          </div>
+          <div className="flow-node-copy">
+            <strong>{data.label}</strong>
+            <span>{data.subtitle ?? data.type ?? data.layer ?? "stage"}</span>
+          </div>
+          <div className="flow-node-badges">
+            <Tag minimal intent={intentForStatus(status)}>
+              {status.toUpperCase()}
             </Tag>
-          ))}
+            {badges.slice(0, data.compact ? 1 : 2).map((badge) => (
+              <Tag key={badge.label} minimal intent={badge.intent ?? "none"}>
+                {badge.label}
+              </Tag>
+            ))}
+          </div>
+          <Handle type="source" position={Position.Right} className="flow-handle" />
         </div>
-        <Handle type="source" position={Position.Right} className="flow-handle" />
       </div>
     </Tooltip>
   );
@@ -565,7 +577,9 @@ function TrafficEdge(props: EdgeProps<OperationalFlowEdge>): JSX.Element {
   const status = normalizeStatus(props.data?.status);
   const width = Math.max(1.2, Math.min(Number(props.data?.width_hint ?? 2), 7));
   const label = props.data?.showLabel ? props.label ?? props.data?.label : null;
-  const animated = Boolean(props.data?.animateTraffic && status !== "disabled" && status !== "unknown");
+  const animated = Boolean(
+    props.data?.animateTraffic && status !== "disabled" && status !== "unknown" && status !== "stale"
+  );
   return (
     <>
       <BaseEdge
@@ -588,14 +602,13 @@ function TrafficEdge(props: EdgeProps<OperationalFlowEdge>): JSX.Element {
       ) : null}
       {label ? (
         <EdgeLabelRenderer>
-          <button
+          <span
             className={`flow-edge-label flow-edge-label-${status}`}
             data-testid={`flow-edge-label-${props.id}`}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY - 18}px)` }}
-            type="button"
           >
             {String(label)}
-          </button>
+          </span>
         </EdgeLabelRenderer>
       ) : null}
     </>
@@ -989,12 +1002,21 @@ function buildEdges(
         data: {
           ...edge,
           id,
-          animateTraffic: options.animateTraffic && Boolean(edge.animated) && !dimmed,
+          animateTraffic: options.animateTraffic && Boolean(edge.animated) && edgeHasActiveTraffic(edge),
           dimmed,
           showLabel: selected || dlqHighSignal || (options.showEdgeLabels && !dimmed)
         }
       };
     });
+}
+
+function edgeHasActiveTraffic(edge: FlowEdgePayload): boolean {
+  const rate = Number(edge.metrics?.rate_per_sec ?? 0);
+  if (Number.isFinite(rate) && rate > 0) {
+    return true;
+  }
+  const total = Number(edge.metrics?.total ?? 0);
+  return Number.isFinite(total) && total > 0 && Boolean(edge.animated);
 }
 
 async function layoutWithElk(nodes: OperationalFlowNode[], edges: OperationalFlowEdge[]): Promise<OperationalFlowNode[]> {
