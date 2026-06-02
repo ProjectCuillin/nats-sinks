@@ -98,14 +98,20 @@ test("renders phase-1 operational pages and records local alert actions", async 
   await expect(page.getByTestId("flow-node-nats")).toContainText("NATS inflow");
   await expect(page.getByTestId("flow-node-sink:oracle_orders")).toContainText("oracle_orders");
   await expect(page.getByTestId("flow-node-dlq")).toContainText("dead-letter");
-  await page.getByRole("button", { name: "NATS inflow" }).click();
-  await expect(page.getByRole("heading", { name: "NATS inflow" })).toBeVisible();
+  await expect(page.getByTestId("flow-tools-panel")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tools" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("flow-node-pre-sink-policy")).toHaveClass(/flow-object-node-dimmed/);
+  await page.getByTestId("flow-node-runner").click();
+  await expect(page.getByRole("heading", { name: "nats-sinks runner" })).toBeVisible();
+  await page.waitForTimeout(5200);
+  await expect(page.getByRole("heading", { name: "nats-sinks runner" })).toBeVisible();
   await page.getByLabel("Locate node, sink, route").fill("oracle_orders");
   await page.getByRole("button", { name: "Find" }).click();
   await expect(page.getByRole("heading", { name: "oracle_orders" })).toBeVisible();
-  await page.getByRole("button", { name: "orders route" }).last().click({ force: true });
-  await expect(page.getByRole("heading", { name: /fanout to oracle_orders/i })).toBeVisible();
-  await expect(page.getByText("Steering Config")).toBeVisible();
+  await page.getByLabel("Status focus").selectOption("warning");
+  await expect(page.getByTestId("flow-node-nats")).toHaveClass(/flow-object-node-dimmed/);
+  await expect(page.getByTestId("flow-node-dlq")).not.toHaveClass(/flow-object-node-dimmed/);
+  await page.getByLabel("Status focus").selectOption("all");
   await page.getByLabel("Locate node, sink, route").fill("dead-letter");
   await page.getByRole("button", { name: "Find" }).click();
   await expect(page.getByRole("heading", { name: "dead-letter" })).toBeVisible();
@@ -127,6 +133,84 @@ test("renders phase-1 operational pages and records local alert actions", async 
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByRole("button", { name: "Metrics Summary" }).click();
   await expect(page.locator("pre")).toContainText("metrics");
+});
+
+test("flow tools panel tabs are functional and closed by default", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.goto("/");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("local-only-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Flows" }).click();
+
+  await expect(page.getByTestId("flow-tools-panel")).toHaveCount(0);
+  await page.getByRole("button", { name: "Tools" }).click();
+  await expect(page.getByTestId("flow-tools-panel")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Layers" })).toBeVisible();
+  const toolsPanel = page.getByTestId("flow-tools-panel");
+  await expect(toolsPanel.getByRole("checkbox", { name: "Policy" })).not.toBeChecked();
+  await toolsPanel.getByRole("checkbox", { name: "Policy" }).setChecked(true, { force: true });
+  await expect(page.getByTestId("flow-node-pre-sink-policy")).not.toHaveClass(/flow-object-node-dimmed/);
+
+  await page.getByRole("tab", { name: "Selection" }).click();
+  await expect(page.getByText("No node or edge selected.")).toBeVisible();
+  await page.getByTestId("flow-node-dlq").click();
+  await expect(page.getByTestId("flow-node-dlq").getByText("DLQ 12")).toBeVisible();
+  await expect(page.getByTestId("flow-warning-details")).toContainText("DLQ count is non-zero");
+
+  await page.getByRole("tab", { name: "Search" }).click();
+  await page.getByLabel("Search graph tools").fill("oracle");
+  await page.getByRole("button", { name: "oracle_orders" }).first().click();
+  await expect(page.getByRole("heading", { name: "oracle_orders" })).toBeVisible();
+  await page.getByLabel("Search graph tools").fill("fanout");
+  await toolsPanel.getByRole("button", { name: /orders route \(fanout -> sink:oracle_orders\)/ }).click();
+  await expect(page.getByRole("heading", { name: /fanout to oracle_orders/i })).toBeVisible();
+  await expect(page.getByText("Steering Config")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Histogram" }).click();
+  await expect(toolsPanel.getByText("Status")).toBeVisible();
+  await expect(toolsPanel.getByText("WARNING")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Info" }).click();
+  await expect(page.getByText("This UI does not ACK, NAK, replay, restart, mutate configuration, or mutate destinations.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Tools" }).click();
+  await expect(page.getByTestId("flow-tools-panel")).toHaveCount(0);
+  await page.waitForTimeout(5200);
+  await expect(page.getByTestId("flow-tools-panel")).toHaveCount(0);
+});
+
+test("flow nodes are draggable and auto layout restores generated positions", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.goto("/");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("local-only-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Flows" }).click();
+
+  const node = page.getByTestId("flow-node-runner");
+  await expect(node).toBeVisible();
+  await page.waitForTimeout(1500);
+  const before = await node.boundingBox();
+  expect(before).not.toBeNull();
+  if (!before) return;
+
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 90, before.y + before.height / 2 + 45, { steps: 6 });
+  await page.mouse.up();
+
+  const dragged = await node.boundingBox();
+  expect(dragged).not.toBeNull();
+  expect(Math.abs((dragged?.x ?? before.x) - before.x)).toBeGreaterThan(20);
+  await page.waitForTimeout(5200);
+  const afterRefresh = await node.boundingBox();
+  expect(Math.abs((afterRefresh?.x ?? before.x) - before.x)).toBeGreaterThan(20);
+
+  await page.getByRole("button", { name: "Auto layout" }).click();
+  await page.waitForTimeout(500);
+  const reset = await node.boundingBox();
+  expect(Math.abs((reset?.x ?? before.x) - before.x)).toBeLessThan(20);
 });
 
 test("reduced-motion users get static flow edges", async ({ page }) => {
@@ -378,6 +462,23 @@ function flowNode(
         intent: dlq > 0 ? "warning" : "success"
       }
     ],
+    warnings:
+      dlq > 0
+        ? [
+            {
+              id: `warning-${id}`,
+              severity: "warning",
+              title: "DLQ count is non-zero",
+              reason: "Safe aggregate DLQ metric is above zero for this graph object.",
+              source_type: "node",
+              source_id: id,
+              first_seen: "2026-01-01T00:00:00Z",
+              last_seen: "2026-01-01T00:05:00Z",
+              metric: "messages_dlq_total",
+              safe_next_step: "Review the Failure / DLQ Path mode and Alerts page."
+            }
+          ]
+        : [],
     redacted_config: {
       subject: "[SUBJECT_REDACTED]"
     }

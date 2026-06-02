@@ -75,6 +75,19 @@ export type FlowBadge = {
   intent?: "none" | "primary" | "success" | "warning" | "danger";
 };
 
+export type FlowAlertSummary = {
+  id: string;
+  severity: FlowStatus | "info";
+  title: string;
+  reason: string;
+  source_type?: "node" | "edge";
+  source_id?: string;
+  first_seen?: string | null;
+  last_seen?: string | null;
+  metric?: string | null;
+  safe_next_step?: string | null;
+};
+
 export type FlowNodePayload = {
   id: string;
   type?: string;
@@ -88,6 +101,8 @@ export type FlowNodePayload = {
   badges?: FlowBadge[];
   redacted_config?: Record<string, unknown>;
   details?: Record<string, unknown>;
+  alerts?: FlowAlertSummary[];
+  warnings?: FlowAlertSummary[];
 };
 
 export type FlowEdgeSteering = {
@@ -110,6 +125,8 @@ export type FlowEdgePayload = {
   width_hint?: number;
   metrics?: FlowMetricSummary;
   steering?: FlowEdgeSteering;
+  alerts?: FlowAlertSummary[];
+  warnings?: FlowAlertSummary[];
 };
 
 export type FlowGraphPayload = {
@@ -141,6 +158,15 @@ export type FlowInspectorPayload =
     }
   | {
       inspector_type: "flow-summary";
+      graph: FlowGraphPayload;
+      mode: string;
+    }
+  | {
+      inspector_type: "flow-missing-selection";
+      selected: {
+        kind: "node" | "edge";
+        id: string;
+      };
       graph: FlowGraphPayload;
       mode: string;
     };

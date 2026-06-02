@@ -128,6 +128,13 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Fixed local admin console flow graph incident #479. The Flows page now starts
+  with a clean canvas and closed Tools panel, de-emphasizes policy nodes by
+  default in Runtime Health, treats status selection as visual focus instead
+  of destructive filtering, keeps selected node/edge inspectors stable across
+  polling refreshes, supports draggable manual node positions with auto-layout
+  reset, makes warning details actionable, and improves graph spacing and
+  edge-label readability without adding delivery controls.
 - Documented the v0.4.4 Oracle Label Security row-label mapping decision for
   issue #398. First-party runtime row-label binding remains deferred until a
   prepared OLS target has passed the synthetic gated probe, while

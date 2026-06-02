@@ -147,8 +147,8 @@ export function App(): JSX.Element {
     }
     if (showLoading) {
       setPageState({ loading: true, error: null, payload: null });
+      setInspectorPayload(null);
     }
-    setInspectorPayload(null);
     try {
       const payload = await fetchEndpoint<unknown>(item.endpoint);
       setPageState({ loading: false, error: null, payload: redactForDisplay(payload) });
@@ -686,12 +686,33 @@ function Inspector({ payload }: { payload: unknown }): JSX.Element {
   if (rendered.inspector_type === "flow-summary") {
     return <FlowSummaryInspector payload={rendered as FlowInspectorPayload} />;
   }
+  if (rendered.inspector_type === "flow-missing-selection") {
+    return <FlowMissingSelectionInspector payload={rendered as FlowInspectorPayload} />;
+  }
   const status = recordValue(payload, "status") ?? "unknown";
   return (
     <aside className="inspector-drawer">
       <h2>Inspector</h2>
       <p>Status: {String(status).toUpperCase()}</p>
       <p className="muted">Select graph nodes and report sections for more detail.</p>
+    </aside>
+  );
+}
+
+function FlowMissingSelectionInspector({ payload }: { payload: FlowInspectorPayload }): JSX.Element {
+  if (payload.inspector_type !== "flow-missing-selection") {
+    return <Inspector payload={payload} />;
+  }
+  return (
+    <aside className="inspector-drawer flow-rich-inspector">
+      <h2>Flow Inspector</h2>
+      <Tag intent="warning">STALE SELECTION</Tag>
+      <Card className="inspector-card">
+        <strong>Selected item is no longer present in the latest graph data</strong>
+        <p className="muted">
+          The selected {payload.selected.kind} <code>{payload.selected.id}</code> was preserved across refresh, but it is not in the current graph response.
+        </p>
+      </Card>
     </aside>
   );
 }
@@ -729,6 +750,12 @@ function FlowNodeInspector({ payload }: { payload: FlowInspectorPayload }): JSX.
       <Tag intent="primary">{node.subtitle ?? node.type ?? "node"}</Tag>
       <Tag>{String(node.status ?? "unknown").toUpperCase()}</Tag>
       <MetricBlock metrics={node.metrics} />
+      <WarningDetails
+        sourceId={node.id}
+        sourceType="node"
+        status={String(node.status ?? "unknown")}
+        warnings={node.warnings ?? node.alerts}
+      />
       <Card className="inspector-card">
         <h3>Links</h3>
         <MetricLine label="Upstream" value={String(payload.upstream.length)} />
@@ -758,6 +785,12 @@ function FlowEdgeInspector({ payload }: { payload: FlowInspectorPayload }): JSX.
       <Tag intent="primary">{edge.type ?? "traffic"}</Tag>
       <Tag>{String(edge.status ?? "unknown").toUpperCase()}</Tag>
       <MetricBlock metrics={edge.metrics} />
+      <WarningDetails
+        sourceId={edge.id ?? `${edge.source}->${edge.target}`}
+        sourceType="edge"
+        status={String(edge.status ?? "unknown")}
+        warnings={edge.warnings ?? edge.alerts}
+      />
       <Card className="inspector-card">
         <h3>Steering Config</h3>
         <MetricLine label="Summary" value={edge.steering?.summary ?? "Unavailable"} />
@@ -771,6 +804,80 @@ function FlowEdgeInspector({ payload }: { payload: FlowInspectorPayload }): JSX.
         <Button small icon={IconNames.CLIPBOARD}>Copy redacted steering summary</Button>
       </div>
     </aside>
+  );
+}
+
+function WarningDetails({
+  sourceId,
+  sourceType,
+  status,
+  warnings
+}: {
+  sourceId: string;
+  sourceType: "node" | "edge";
+  status: string;
+  warnings?: Array<{
+    id: string;
+    severity: string;
+    title: string;
+    reason: string;
+    first_seen?: string | null;
+    last_seen?: string | null;
+    metric?: string | null;
+    safe_next_step?: string | null;
+  }>;
+}): JSX.Element | null {
+  const normalizedStatus = status.toLowerCase();
+  const derivedWarnings =
+    warnings && warnings.length
+      ? warnings
+      : normalizedStatus === "warning" || normalizedStatus === "stale" || normalizedStatus === "failing"
+        ? [
+            {
+              id: `derived-${sourceType}-${sourceId}`,
+              severity: normalizedStatus,
+              title: `${status.toUpperCase()} status`,
+              reason: "No detailed warning records are available for this status. Status was derived from safe metrics or graph freshness.",
+              first_seen: null,
+              last_seen: null,
+              metric: null,
+              safe_next_step: "Review related metrics, alerts, and graph mode context."
+            }
+          ]
+        : [];
+  if (!derivedWarnings.length) {
+    return null;
+  }
+  return (
+    <Card className="inspector-card" data-testid="flow-warning-details">
+      <h3>Warnings</h3>
+      {derivedWarnings.map((warning) => (
+        <div className="warning-detail" key={warning.id}>
+          <div className="inspector-metric-line">
+            <span>{warning.severity.toUpperCase()}</span>
+            <strong>{warning.title}</strong>
+          </div>
+          <p className="muted">{warning.reason}</p>
+          <MetricLine label="Source" value={`${sourceType}:${sourceId}`} />
+          <MetricLine label="Last seen" value={formatValue(warning.last_seen)} />
+          <MetricLine label="Metric" value={formatValue(warning.metric)} />
+          <MetricLine label="Next" value={formatValue(warning.safe_next_step)} />
+        </div>
+      ))}
+      <Button
+        small
+        icon={IconNames.FILTER}
+        onClick={() => {
+          window.history.replaceState(
+            null,
+            "",
+            `/alerts?source=${encodeURIComponent(sourceId)}&source_type=${sourceType}&severity=warning`
+          );
+        }}
+      >
+        Open Alerts filtered to this {sourceType}
+      </Button>
+    </Card>
   );
 }
 

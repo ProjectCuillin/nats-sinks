@@ -9,10 +9,12 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
+  applyNodeChanges,
   getBezierPath,
   useReactFlow,
   type Edge,
   type EdgeProps,
+  type NodeChange,
   type Node,
   type NodeProps
 } from "@xyflow/react";
@@ -31,7 +33,7 @@ import {
   Tooltip
 } from "@blueprintjs/core";
 import { IconNames, type IconName } from "@blueprintjs/icons";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   FlowEdgePayload,
   FlowBadge,
@@ -81,6 +83,9 @@ type OperationalEdgeData = FlowEdgePayload & {
 
 type OperationalFlowNode = Node<OperationalNodeData, "operational">;
 type OperationalFlowEdge = Edge<OperationalEdgeData, "traffic" | "steering" | "dlq" | "policy" | "observability">;
+type SelectedElement = { kind: "node" | "edge"; id: string };
+type NodePosition = { x: number; y: number };
+type ToolTab = "layers" | "selection" | "search" | "histogram" | "info";
 
 export function FlowsPage({
   payload,
@@ -109,90 +114,125 @@ function FlowWorkspace({
   const [showEdgeLabels, setShowEdgeLabels] = useState(true);
   const [trafficAnimation, setTrafficAnimation] = useState(true);
   const [compactNodes, setCompactNodes] = useState(false);
-  const [showUtilities, setShowUtilities] = useState(true);
+  const [showUtilities, setShowUtilities] = useLocalStorageBoolean(
+    "nats-sinks-console.flows.toolsOpen",
+    false
+  );
   const [selectedStatus, setSelectedStatus] = useState("all");
-  const [hiddenLayers, setHiddenLayers] = useState<Set<string>>(new Set());
+  const [hiddenLayers, setHiddenLayers] = useState<Set<string>>(new Set(["policy"]));
   const [focusedIds, setFocusedIds] = useState<Set<string>>(new Set());
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedElement, setSelectedElement] = useState<SelectedElement | null>(null);
   const [layoutNodes, setLayoutNodes] = useState<OperationalFlowNode[]>([]);
+  const [manualPositions, setManualPositions] = useState<Record<string, NodePosition>>({});
+  const [layoutRun, setLayoutRun] = useState(0);
+  const didFitInitialLayout = useRef(false);
   const reactFlow = useReactFlow();
   const reducedMotion = usePrefersReducedMotion();
+  const selectedId = selectedElement?.id ?? null;
+  const effectiveHiddenLayers = useMemo(() => {
+    const next = new Set(hiddenLayers);
+    if (mode === "Security / Custody Path") {
+      next.delete("policy");
+    }
+    return next;
+  }, [hiddenLayers, mode]);
 
   const baseNodes = useMemo(
     () =>
       buildNodes(graph, {
         compactNodes,
         focusedIds,
-        hiddenLayers,
+        hiddenLayers: effectiveHiddenLayers,
         mode,
         search,
         selectedId,
         selectedStatus
       }),
-    [compactNodes, focusedIds, graph, hiddenLayers, mode, search, selectedId, selectedStatus]
+    [compactNodes, effectiveHiddenLayers, focusedIds, graph, mode, search, selectedId, selectedStatus]
   );
 
   const baseEdges = useMemo(
     () =>
       buildEdges(graph, {
         animateTraffic: live && trafficAnimation && !reducedMotion,
+        hiddenLayers: effectiveHiddenLayers,
         focusedIds,
         mode,
+        selectedId,
+        selectedStatus,
         showEdgeLabels
       }),
-    [focusedIds, graph, live, mode, reducedMotion, showEdgeLabels, trafficAnimation]
+    [effectiveHiddenLayers, focusedIds, graph, live, mode, reducedMotion, selectedId, selectedStatus, showEdgeLabels, trafficAnimation]
   );
 
   useEffect(() => {
     let alive = true;
-    setLayoutNodes(baseNodes);
+    setLayoutNodes(applyManualPositions(baseNodes, manualPositions));
     void layoutWithElk(baseNodes, baseEdges).then((nextNodes) => {
       if (alive) {
-        setLayoutNodes(nextNodes);
-        window.requestAnimationFrame(() => {
-          void reactFlow.fitView({ padding: 0.18, duration: 0 });
-        });
+        setLayoutNodes(applyManualPositions(nextNodes, manualPositions));
+        if (!didFitInitialLayout.current || layoutRun > 0) {
+          didFitInitialLayout.current = true;
+          window.requestAnimationFrame(() => {
+            void reactFlow.fitView({ padding: 0.3, duration: 0 }).then(() => {
+              const viewport = reactFlow.getViewport();
+              if (viewport.x < 72) {
+                void reactFlow.setViewport({ ...viewport, x: 72 }, { duration: 0 });
+              }
+            });
+          });
+        }
       }
     });
     return () => {
       alive = false;
     };
-  }, [baseEdges, baseNodes, reactFlow]);
+  }, [baseEdges, baseNodes, layoutRun, manualPositions, reactFlow]);
 
   useEffect(() => {
-    if (!selectedId) {
+    if (!selectedElement) {
       onInspect({ inspector_type: "flow-summary", graph, mode });
+      return;
     }
-  }, [graph, mode, onInspect, selectedId]);
+    if (selectedElement.kind === "node") {
+      const node = (graph.nodes ?? []).find((candidate) => candidate.id === selectedElement.id);
+      if (node) {
+        onInspect(nodeInspectorPayload(node, graph));
+        return;
+      }
+    } else {
+      const edge = findEdge(graph, selectedElement.id);
+      if (edge) {
+        onInspect(edgeInspectorPayload(edge, graph));
+        return;
+      }
+    }
+    onInspect({
+      inspector_type: "flow-missing-selection",
+      selected: selectedElement,
+      graph,
+      mode
+    });
+  }, [graph, mode, onInspect, selectedElement]);
 
   function inspectNode(node: FlowNodePayload): void {
-    setSelectedId(node.id);
+    setSelectedElement({ kind: "node", id: node.id });
     setFocusedIds(pathAroundNode(node.id, graph));
-    onInspect({
-      inspector_type: "flow-node",
-      node,
-      upstream: (graph.edges ?? []).filter((edge) => edge.target === node.id),
-      downstream: (graph.edges ?? []).filter((edge) => edge.source === node.id)
-    });
+    onInspect(nodeInspectorPayload(node, graph));
   }
 
   function inspectEdge(edge: FlowEdgePayload): void {
     const edgeId = edge.id ?? `${edge.source}->${edge.target}`;
-    setSelectedId(edgeId);
+    setSelectedElement({ kind: "edge", id: edgeId });
     setFocusedIds(new Set([edge.source, edge.target, edgeId]));
-    onInspect({
-      inspector_type: "flow-edge",
-      edge,
-      source: (graph.nodes ?? []).find((node) => node.id === edge.source),
-      target: (graph.nodes ?? []).find((node) => node.id === edge.target)
-    });
+    onInspect(edgeInspectorPayload(edge, graph));
   }
 
   function focusSearchResult(): void {
     const needle = search.trim().toLowerCase();
     if (!needle) {
       setFocusedIds(new Set());
-      setSelectedId(null);
+      setSelectedElement(null);
       return;
     }
     const match = (graph.nodes ?? []).find((node) =>
@@ -214,8 +254,24 @@ function FlowWorkspace({
 
   function clearFocus(): void {
     setFocusedIds(new Set());
-    setSelectedId(null);
+    setSelectedElement(null);
     onInspect({ inspector_type: "flow-summary", graph, mode });
+  }
+
+  function resetLayout(): void {
+    setManualPositions({});
+    setLayoutRun((value) => value + 1);
+  }
+
+  const onNodesChange = useCallback((changes: NodeChange<OperationalFlowNode>[]) => {
+    setLayoutNodes((nodes) => applyNodeChanges(changes, nodes) as OperationalFlowNode[]);
+  }, []);
+
+  function onNodeDragStop(_: MouseEvent | TouchEvent, node: OperationalFlowNode): void {
+    setManualPositions((positions) => ({
+      ...positions,
+      [node.id]: node.position
+    }));
   }
 
   return (
@@ -227,6 +283,7 @@ function FlowWorkspace({
         mode={mode}
         search={search}
         selectedStatus={selectedStatus}
+        showUtilities={showUtilities}
         trafficAnimation={trafficAnimation && !reducedMotion}
         onClearFocus={clearFocus}
         onCompactNodes={setCompactNodes}
@@ -234,6 +291,7 @@ function FlowWorkspace({
         onFocusDlq={focusDlqPath}
         onLive={setLive}
         onMode={setMode}
+        onResetLayout={resetLayout}
         onSearch={setSearch}
         onSearchSubmit={focusSearchResult}
         onSelectedStatus={setSelectedStatus}
@@ -249,11 +307,15 @@ function FlowWorkspace({
           minZoom={0.25}
           maxZoom={1.8}
           fitView
-          fitViewOptions={{ padding: 0.18 }}
-          nodesDraggable={false}
+          fitViewOptions={{ padding: 0.3 }}
+          nodeDragThreshold={1}
+          nodesDraggable
           nodesConnectable={false}
           elementsSelectable
+          panOnDrag={[2]}
           proOptions={{ hideAttribution: true }}
+          onNodesChange={onNodesChange}
+          onNodeDragStop={onNodeDragStop}
           onNodeClick={(_, node) => inspectNode(node.data)}
           onEdgeClick={(_, edge) => {
             if (edge.data) {
@@ -276,8 +338,11 @@ function FlowWorkspace({
             graph={graph}
             hiddenLayers={hiddenLayers}
             mode={mode}
-            selectedId={selectedId}
+            selectedElement={selectedElement}
             onHiddenLayers={setHiddenLayers}
+            onClearSelection={clearFocus}
+            onFocusIds={setFocusedIds}
+            onInspectEdge={inspectEdge}
             onInspectNode={inspectNode}
           />
         ) : null}
@@ -294,6 +359,7 @@ function FlowToolbar({
   mode,
   search,
   selectedStatus,
+  showUtilities,
   trafficAnimation,
   onClearFocus,
   onCompactNodes,
@@ -301,6 +367,7 @@ function FlowToolbar({
   onFocusDlq,
   onLive,
   onMode,
+  onResetLayout,
   onSearch,
   onSearchSubmit,
   onSelectedStatus,
@@ -313,6 +380,7 @@ function FlowToolbar({
   mode: string;
   search: string;
   selectedStatus: string;
+  showUtilities: boolean;
   trafficAnimation: boolean;
   onClearFocus: () => void;
   onCompactNodes: (value: boolean) => void;
@@ -320,6 +388,7 @@ function FlowToolbar({
   onFocusDlq: () => void;
   onLive: (value: boolean) => void;
   onMode: (value: string) => void;
+  onResetLayout: () => void;
   onSearch: (value: string) => void;
   onSearchSubmit: () => void;
   onSelectedStatus: (value: string) => void;
@@ -353,7 +422,7 @@ function FlowToolbar({
         }
       />
       <HTMLSelect
-        aria-label="Status filter"
+        aria-label="Status focus"
         value={selectedStatus}
         onChange={(event) => onSelectedStatus(event.currentTarget.value)}
         options={["all", ...STATUS_ORDER].map((status) => ({
@@ -361,6 +430,9 @@ function FlowToolbar({
           label: status === "all" ? "All statuses" : status.toUpperCase()
         }))}
       />
+      {selectedStatus !== "all" ? (
+        <Tag intent="warning">Status focus: {selectedStatus.toUpperCase()}</Tag>
+      ) : null}
       <ButtonGroup>
         <Tooltip content="Fit graph to view">
           <Button icon={IconNames.FULLSCREEN} onClick={() => reactFlow.fitView({ padding: 0.18 })}>
@@ -373,9 +445,14 @@ function FlowToolbar({
         <Tooltip content="Zoom out">
           <Button icon={IconNames.ZOOM_OUT} onClick={() => reactFlow.zoomOut()} aria-label="Zoom out" />
         </Tooltip>
+        <Tooltip content="Restore automatic graph layout">
+          <Button icon={IconNames.LAYOUT} onClick={onResetLayout}>
+            Auto layout
+          </Button>
+        </Tooltip>
         <Tooltip content="Clear focus and selection">
-          <Button icon={IconNames.RESET} onClick={onClearFocus}>
-            Reset
+          <Button icon={IconNames.CROSS} onClick={onClearFocus}>
+            Clear
           </Button>
         </Tooltip>
       </ButtonGroup>
@@ -383,7 +460,12 @@ function FlowToolbar({
         <Button icon={IconNames.WARNING_SIGN} onClick={onFocusDlq}>
           DLQ path
         </Button>
-        <Button icon={IconNames.LAYERS} onClick={onShowUtilities}>
+        <Button
+          active={showUtilities}
+          aria-expanded={showUtilities}
+          icon={IconNames.LAYERS}
+          onClick={onShowUtilities}
+        >
           Tools
         </Button>
       </ButtonGroup>
@@ -413,6 +495,7 @@ function OperationalNode({ data, selected }: NodeProps<OperationalFlowNode>): JS
       <div
         className={[
           "flow-object-node",
+          "flow-node-drag-handle",
           `flow-object-node-${status}`,
           selected || data.highlighted ? "flow-object-node-selected" : "",
           data.dimmed ? "flow-object-node-dimmed" : "",
@@ -474,7 +557,8 @@ function TrafficEdge(props: EdgeProps<OperationalFlowEdge>): JSX.Element {
         <EdgeLabelRenderer>
           <button
             className={`flow-edge-label flow-edge-label-${status}`}
-            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+            data-testid={`flow-edge-label-${props.id}`}
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY - 18}px)` }}
             type="button"
           >
             {String(label)}
@@ -489,57 +573,241 @@ function FlowUtilityPanel({
   graph,
   hiddenLayers,
   mode,
-  selectedId,
+  selectedElement,
+  onClearSelection,
+  onFocusIds,
   onHiddenLayers,
+  onInspectEdge,
   onInspectNode
 }: {
   graph: FlowGraphPayload;
   hiddenLayers: Set<string>;
   mode: string;
-  selectedId: string | null;
+  selectedElement: SelectedElement | null;
+  onClearSelection: () => void;
+  onFocusIds: (ids: Set<string>) => void;
   onHiddenLayers: (layers: Set<string>) => void;
+  onInspectEdge: (edge: FlowEdgePayload) => void;
   onInspectNode: (node: FlowNodePayload) => void;
 }): JSX.Element {
+  const [activeTab, setActiveTab] = useState<ToolTab>("layers");
+  const [panelSearch, setPanelSearch] = useState("");
   const layers = LAYER_ORDER.filter((layer) => (graph.nodes ?? []).some((node) => node.layer === layer));
+  const selectedNode =
+    selectedElement?.kind === "node"
+      ? (graph.nodes ?? []).find((node) => node.id === selectedElement.id)
+      : undefined;
+  const selectedEdge =
+    selectedElement?.kind === "edge" ? findEdge(graph, selectedElement.id) : undefined;
+  const searchResults = searchGraph(graph, panelSearch);
   return (
-    <Card className="flow-utility-panel" elevation={2}>
-      <div className="flow-panel-tabs">
-        <Tag intent="primary">Layers</Tag>
-        <Tag>Selection</Tag>
-        <Tag>Search</Tag>
-        <Tag>Histogram</Tag>
-        <Tag>Info</Tag>
-      </div>
-      <Divider />
-      <div className="flow-layer-list">
-        {layers.map((layer) => (
-          <Switch
-            key={layer}
-            checked={!hiddenLayers.has(layer)}
-            label={layer}
-            onChange={() => {
-              const next = new Set(hiddenLayers);
-              if (next.has(layer)) {
-                next.delete(layer);
-              } else {
-                next.add(layer);
-              }
-              onHiddenLayers(next);
-            }}
-          />
-        ))}
-      </div>
-      <Divider />
-      <p className="muted">Mode: {mode}. Read-only view. Metrics are observational only.</p>
-      <p className="muted">Selected: {selectedId ?? "none"}</p>
-      <div className="flow-search-results">
-        {(graph.nodes ?? []).slice(0, 8).map((node) => (
-          <Button key={node.id} small minimal icon={iconForNode(node)} onClick={() => onInspectNode(node)}>
-            {node.label}
+    <Card className="flow-utility-panel" elevation={2} data-testid="flow-tools-panel">
+      <div className="flow-panel-tabs" role="tablist" aria-label="Flow tools">
+        {(["layers", "selection", "search", "histogram", "info"] as ToolTab[]).map((tab) => (
+          <Button
+            key={tab}
+            small
+            minimal
+            active={activeTab === tab}
+            role="tab"
+            onClick={() => setActiveTab(tab)}
+          >
+            {titleCase(tab)}
           </Button>
         ))}
       </div>
+      <Divider />
+      {activeTab === "layers" ? (
+        <>
+          <div className="flow-layer-list">
+            {layers.map((layer) => (
+              <Switch
+                key={layer}
+                checked={!hiddenLayers.has(layer)}
+                label={titleCase(layer)}
+                onChange={() => {
+                  const next = new Set(hiddenLayers);
+                  if (next.has(layer)) {
+                    next.delete(layer);
+                  } else {
+                    next.add(layer);
+                  }
+                  onHiddenLayers(next);
+                }}
+              />
+            ))}
+          </div>
+          <p className="muted">Layer toggles de-emphasize graph sections. They do not change nats-sinks behavior.</p>
+        </>
+      ) : null}
+      {activeTab === "selection" ? (
+        <SelectionTool
+          edge={selectedEdge}
+          graph={graph}
+          node={selectedNode}
+          selectedElement={selectedElement}
+          onClearSelection={onClearSelection}
+          onFocusIds={onFocusIds}
+        />
+      ) : null}
+      {activeTab === "search" ? (
+        <>
+          <InputGroup
+            aria-label="Search graph tools"
+            leftIcon={IconNames.SEARCH}
+            placeholder="Search labels, routes, statuses..."
+            value={panelSearch}
+            onChange={(event) => setPanelSearch(event.target.value)}
+          />
+          <div className="flow-search-results">
+            {searchResults.length ? (
+              searchResults.slice(0, 10).map((result) => (
+                <Button
+                  key={`${result.kind}:${result.id}`}
+                  small
+                  minimal
+                  icon={result.kind === "node" ? iconForNode(result.node) : IconNames.FLOW_LINEAR}
+                  onClick={() => {
+                    if (result.kind === "node") {
+                      onInspectNode(result.node);
+                    } else {
+                      onInspectEdge(result.edge);
+                    }
+                  }}
+                >
+                  {result.label}
+                </Button>
+              ))
+            ) : (
+              <p className="muted">No matching graph objects.</p>
+            )}
+          </div>
+        </>
+      ) : null}
+      {activeTab === "histogram" ? <HistogramTool graph={graph} /> : null}
+      {activeTab === "info" ? <InfoTool mode={mode} /> : null}
     </Card>
+  );
+}
+
+function MetricLine({ label, value }: { label: string; value: string }): JSX.Element {
+  return (
+    <div className="inspector-metric-line">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function SelectionTool({
+  edge,
+  graph,
+  node,
+  selectedElement,
+  onClearSelection,
+  onFocusIds
+}: {
+  edge?: FlowEdgePayload;
+  graph: FlowGraphPayload;
+  node?: FlowNodePayload;
+  selectedElement: SelectedElement | null;
+  onClearSelection: () => void;
+  onFocusIds: (ids: Set<string>) => void;
+}): JSX.Element {
+  if (!selectedElement) {
+    return <p className="muted">No node or edge selected.</p>;
+  }
+  if (node) {
+    const upstream = (graph.edges ?? []).filter((edgeCandidate) => edgeCandidate.target === node.id);
+    const downstream = (graph.edges ?? []).filter((edgeCandidate) => edgeCandidate.source === node.id);
+    return (
+      <div className="flow-tool-stack">
+        <MetricLine label="Label" value={node.label} />
+        <MetricLine label="Type" value={node.subtitle ?? node.type ?? "node"} />
+        <MetricLine label="Status" value={String(node.status).toUpperCase()} />
+        <MetricLine label="Rate" value={formatMetric(node.metrics?.rate_out_per_sec ?? node.metrics?.rate_per_sec)} />
+        <MetricLine label="Upstream" value={String(upstream.length)} />
+        <MetricLine label="Downstream" value={String(downstream.length)} />
+        <div className="flow-tool-actions">
+          <Button small icon={IconNames.ARROW_LEFT} onClick={() => onFocusIds(new Set(upstream.flatMap(edge => [edge.id ?? `${edge.source}->${edge.target}`, edge.source, edge.target])))}>Focus upstream</Button>
+          <Button small icon={IconNames.ARROW_RIGHT} onClick={() => onFocusIds(new Set(downstream.flatMap(edge => [edge.id ?? `${edge.source}->${edge.target}`, edge.source, edge.target])))}>Focus downstream</Button>
+          <Button small icon={IconNames.CROSS} onClick={onClearSelection}>Clear selection</Button>
+        </div>
+      </div>
+    );
+  }
+  if (edge) {
+    const edgeId = edge.id ?? `${edge.source}->${edge.target}`;
+    return (
+      <div className="flow-tool-stack">
+        <MetricLine label="Edge" value={`${edge.source} -> ${edge.target}`} />
+        <MetricLine label="Status" value={String(edge.status ?? "unknown").toUpperCase()} />
+        <MetricLine label="Route" value={edge.steering?.route_name ?? edge.label ?? "Unavailable"} />
+        <MetricLine label="Rate" value={formatMetric(edge.metrics?.rate_per_sec)} />
+        <MetricLine label="Count" value={formatMetric(edge.metrics?.total)} />
+        <div className="flow-tool-actions">
+          <Button small icon={IconNames.FLOW_LINEAR} onClick={() => onFocusIds(new Set([edgeId, edge.source, edge.target]))}>Focus path</Button>
+          <Button small icon={IconNames.CROSS} onClick={onClearSelection}>Clear selection</Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flow-tool-stack">
+      <p className="muted">Selected item is no longer present in the latest graph data.</p>
+      <Button small icon={IconNames.CROSS} onClick={onClearSelection}>Clear selection</Button>
+    </div>
+  );
+}
+
+function HistogramTool({ graph }: { graph: FlowGraphPayload }): JSX.Element {
+  const statuses = countByStatus(graph);
+  const layers = countByLayer(graph);
+  const total = Math.max(1, (graph.nodes ?? []).length);
+  if ((graph.nodes ?? []).length === 0) {
+    return <p className="muted">No histogram data available.</p>;
+  }
+  return (
+    <div className="flow-tool-stack">
+      <strong>Status</strong>
+      {STATUS_ORDER.map((status) => (
+        <CompactBar key={status} label={status.toUpperCase()} value={statuses.get(status) ?? 0} max={total} />
+      ))}
+      <Divider />
+      <strong>Layers</strong>
+      {Array.from(layers.entries()).map(([layer, count]) => (
+        <CompactBar key={layer} label={titleCase(layer)} value={count} max={total} />
+      ))}
+    </div>
+  );
+}
+
+function InfoTool({ mode }: { mode: string }): JSX.Element {
+  return (
+    <div className="flow-tool-stack">
+      <strong>{mode}</strong>
+      <p className="muted">{modeDescription(mode)}</p>
+      <p className="muted">Read-only view. Metrics are observational only.</p>
+      <p className="muted">This UI does not ACK, NAK, replay, restart, mutate configuration, or mutate destinations.</p>
+      <div className="flow-mini-legend">
+        {STATUS_ORDER.map((status) => (
+          <Tag key={status} minimal intent={intentForStatus(status)}>{status.toUpperCase()}</Tag>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CompactBar({ label, value, max }: { label: string; value: number; max: number }): JSX.Element {
+  const width = `${Math.max(3, Math.min(100, (value / max) * 100))}%`;
+  return (
+    <div className="flow-compact-bar">
+      <span>{label}</span>
+      <div className="flow-compact-bar-track">
+        <div className="flow-compact-bar-value" style={{ width }} />
+      </div>
+      <strong>{value}</strong>
+    </div>
   );
 }
 
@@ -598,26 +866,32 @@ function buildNodes(
     selectedStatus: string;
   }
 ): OperationalFlowNode[] {
-  const visibleNodes = (graph.nodes ?? []).filter((node) => {
-    const status = normalizeStatus(node.status);
-    return !options.hiddenLayers.has(node.layer ?? "") && (options.selectedStatus === "all" || status === options.selectedStatus);
-  });
+  const allNodes = graph.nodes ?? [];
   const query = options.search.trim().toLowerCase();
   const hasFocus = options.focusedIds.size > 0;
-  return visibleNodes.map((node, index) => {
+  return allNodes.map((node, index) => {
     const layer = node.layer ?? layerForNode(node);
     const layerIndex = Math.max(0, LAYER_ORDER.indexOf(layer));
-    const layerOrdinal = visibleNodes.filter((candidate) => (candidate.layer ?? layerForNode(candidate)) === layer).indexOf(node);
+    const status = normalizeStatus(node.status);
+    const layerOrdinal = allNodes.filter((candidate) => (candidate.layer ?? layerForNode(candidate)) === layer).indexOf(node);
     const highlighted =
+      node.id === options.selectedId ||
       options.focusedIds.has(node.id) ||
-      Boolean(query && [node.id, node.label, node.subtitle, node.type].filter(Boolean).some((value) => String(value).toLowerCase().includes(query)));
+      (options.selectedStatus !== "all" && status === options.selectedStatus) ||
+      Boolean(query && nodeSearchText(node).includes(query));
     const dimmed =
-      (hasFocus && !options.focusedIds.has(node.id)) ||
-      (options.mode === "Failure / DLQ Path" && normalizeStatus(node.status) === "healthy" && !node.id.toLowerCase().includes("dlq"));
+      options.hiddenLayers.has(layer) ||
+      (options.selectedStatus !== "all" && status !== options.selectedStatus && !highlighted) ||
+      (hasFocus && !options.focusedIds.has(node.id) && !highlighted) ||
+      (options.mode === "Failure / DLQ Path" &&
+        normalizeStatus(node.status) === "healthy" &&
+        !node.id.toLowerCase().includes("dlq") &&
+        !highlighted);
     return {
       id: node.id,
       type: "operational",
-      position: { x: layerIndex * 260, y: layerOrdinal * 128 + (index % 2) * 12 },
+      position: { x: layerIndex * 340, y: layerOrdinal * 164 + (index % 2) * 18 },
+      dragHandle: ".flow-node-drag-handle",
       data: {
         ...node,
         compact: options.compactNodes,
@@ -632,12 +906,16 @@ function buildEdges(
   graph: FlowGraphPayload,
   options: {
     animateTraffic: boolean;
+    hiddenLayers: Set<string>;
     focusedIds: Set<string>;
     mode: string;
+    selectedId: string | null;
+    selectedStatus: string;
     showEdgeLabels: boolean;
   }
 ): OperationalFlowEdge[] {
-  const visibleNodeIds = new Set((graph.nodes ?? []).map((node) => node.id));
+  const nodeById = new Map((graph.nodes ?? []).map((node) => [node.id, node]));
+  const visibleNodeIds = new Set(nodeById.keys());
   const hasFocus = options.focusedIds.size > 0;
   return (graph.edges ?? [])
     .filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target))
@@ -645,7 +923,21 @@ function buildEdges(
       const id = edge.id ?? `${edge.source}->${edge.target}`;
       const type = edgeType(edge);
       const status = normalizeStatus(edge.status);
+      const sourceLayer = nodeById.get(edge.source)?.layer ?? "";
+      const targetLayer = nodeById.get(edge.target)?.layer ?? "";
+      const sourceStatus = normalizeStatus(nodeById.get(edge.source)?.status);
+      const targetStatus = normalizeStatus(nodeById.get(edge.target)?.status);
+      const statusMatches =
+        options.selectedStatus === "all" ||
+        status === options.selectedStatus ||
+        sourceStatus === options.selectedStatus ||
+        targetStatus === options.selectedStatus;
+      const selected = id === options.selectedId;
+      const dlqHighSignal = type === "dlq" || (edge.metrics?.dlq ?? 0) > 0;
       const dimmed =
+        options.hiddenLayers.has(sourceLayer) ||
+        options.hiddenLayers.has(targetLayer) ||
+        !statusMatches ||
         (hasFocus && !options.focusedIds.has(id) && !options.focusedIds.has(edge.source) && !options.focusedIds.has(edge.target)) ||
         (options.mode === "Failure / DLQ Path" && type !== "dlq" && status === "healthy");
       return {
@@ -664,7 +956,7 @@ function buildEdges(
           id,
           animateTraffic: options.animateTraffic && Boolean(edge.animated) && !dimmed,
           dimmed,
-          showLabel: options.showEdgeLabels
+          showLabel: selected || dlqHighSignal || (options.showEdgeLabels && !dimmed)
         }
       };
     });
@@ -679,8 +971,12 @@ async function layoutWithElk(nodes: OperationalFlowNode[], edges: OperationalFlo
     layoutOptions: {
       "elk.algorithm": "layered",
       "elk.direction": "RIGHT",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "92",
-      "elk.spacing.nodeNode": "34"
+      "elk.edgeRouting": "SPLINES",
+      "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "280",
+      "elk.layered.spacing.edgeEdgeBetweenLayers": "44",
+      "elk.layered.spacing.edgeNodeBetweenLayers": "84",
+      "elk.spacing.nodeNode": "120"
     },
     children: nodes.map((node) => ({
       id: node.id,
@@ -736,6 +1032,38 @@ function normalizeEdge(edge: FlowEdgePayload): FlowEdgePayload {
   };
 }
 
+function nodeInspectorPayload(node: FlowNodePayload, graph: FlowGraphPayload): FlowInspectorPayload {
+  return {
+    inspector_type: "flow-node",
+    node,
+    upstream: (graph.edges ?? []).filter((edge) => edge.target === node.id),
+    downstream: (graph.edges ?? []).filter((edge) => edge.source === node.id)
+  };
+}
+
+function edgeInspectorPayload(edge: FlowEdgePayload, graph: FlowGraphPayload): FlowInspectorPayload {
+  return {
+    inspector_type: "flow-edge",
+    edge,
+    source: (graph.nodes ?? []).find((node) => node.id === edge.source),
+    target: (graph.nodes ?? []).find((node) => node.id === edge.target)
+  };
+}
+
+function findEdge(graph: FlowGraphPayload, id: string): FlowEdgePayload | undefined {
+  return (graph.edges ?? []).find((edge) => (edge.id ?? `${edge.source}->${edge.target}`) === id);
+}
+
+function applyManualPositions(
+  nodes: OperationalFlowNode[],
+  manualPositions: Record<string, NodePosition>
+): OperationalFlowNode[] {
+  return nodes.map((node) => {
+    const manualPosition = manualPositions[node.id];
+    return manualPosition ? { ...node, position: manualPosition } : node;
+  });
+}
+
 function pathAroundNode(nodeId: string, graph: FlowGraphPayload): Set<string> {
   const ids = new Set([nodeId]);
   for (const edge of graph.edges ?? []) {
@@ -747,6 +1075,109 @@ function pathAroundNode(nodeId: string, graph: FlowGraphPayload): Set<string> {
     }
   }
   return ids;
+}
+
+function nodeSearchText(node: FlowNodePayload): string {
+  return [node.id, node.label, node.subtitle, node.type, node.kind, node.layer, node.status]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+function edgeSearchText(edge: FlowEdgePayload): string {
+  return [
+    edge.id,
+    edge.source,
+    edge.target,
+    edge.type,
+    edge.label,
+    edge.status,
+    edge.steering?.summary,
+    edge.steering?.route_name,
+    edge.steering?.sink_name
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+function searchGraph(
+  graph: FlowGraphPayload,
+  query: string
+): Array<
+  | { kind: "node"; id: string; label: string; node: FlowNodePayload }
+  | { kind: "edge"; id: string; label: string; edge: FlowEdgePayload }
+> {
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return [
+      ...(graph.nodes ?? []).slice(0, 6).map((node) => ({
+        kind: "node" as const,
+        id: node.id,
+        label: node.label,
+        node
+      })),
+      ...(graph.edges ?? []).slice(0, 4).map((edge) => ({
+        kind: "edge" as const,
+        id: edge.id ?? `${edge.source}->${edge.target}`,
+        label: edgeResultLabel(edge),
+        edge
+      }))
+    ];
+  }
+  return [
+    ...(graph.nodes ?? [])
+      .filter((node) => nodeSearchText(node).includes(needle))
+      .map((node) => ({ kind: "node" as const, id: node.id, label: node.label, node })),
+    ...(graph.edges ?? [])
+      .filter((edge) => edgeSearchText(edge).includes(needle))
+      .map((edge) => ({
+        kind: "edge" as const,
+        id: edge.id ?? `${edge.source}->${edge.target}`,
+        label: edgeResultLabel(edge),
+        edge
+      }))
+  ];
+}
+
+function edgeResultLabel(edge: FlowEdgePayload): string {
+  const label = edge.label ?? edge.steering?.summary ?? "edge";
+  return `${label} (${edge.source} -> ${edge.target})`;
+}
+
+function countByStatus(graph: FlowGraphPayload): Map<FlowStatus, number> {
+  const counts = new Map<FlowStatus, number>();
+  for (const node of graph.nodes ?? []) {
+    const status = normalizeStatus(node.status);
+    counts.set(status, (counts.get(status) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function countByLayer(graph: FlowGraphPayload): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const node of graph.nodes ?? []) {
+    const layer = node.layer ?? layerForNode(node);
+    counts.set(layer, (counts.get(layer) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function modeDescription(mode: string): string {
+  if (mode === "Runtime Health") return "Emphasizes health, stale data, and safe aggregate counters.";
+  if (mode === "Failure / DLQ Path") return "Highlights retries, failures, and dead-letter paths without replay controls.";
+  if (mode === "Security / Custody Path") return "Emphasizes authenticity, policy, labels, custody, and encryption stages.";
+  if (mode === "Fanout / Routing View") return "Emphasizes route selectors, fanout branches, sink branches, and steering metadata.";
+  if (mode === "Observability View") return "Shows metrics and observability paths. Observability success is not delivery success.";
+  return "Shows the full left-to-right logical pipeline.";
+}
+
+function titleCase(value: string): string {
+  return value
+    .split(/[-_ ]+/)
+    .filter(Boolean)
+    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+    .join(" ");
 }
 
 function layerForNode(node: FlowNodePayload): string {
@@ -838,6 +1269,35 @@ function usePrefersReducedMotion(): boolean {
     return () => media.removeEventListener("change", listener);
   }, []);
   return reduced;
+}
+
+function useLocalStorageBoolean(
+  key: string,
+  defaultValue: boolean
+): [boolean, (value: boolean | ((previous: boolean) => boolean)) => void] {
+  const [value, setValue] = useState(() => {
+    try {
+      const stored = window.localStorage.getItem(key);
+      return stored === null ? defaultValue : stored === "true";
+    } catch {
+      return defaultValue;
+    }
+  });
+  const updateValue = useCallback(
+    (nextValue: boolean | ((previous: boolean) => boolean)) => {
+      setValue((previous) => {
+        const resolved = typeof nextValue === "function" ? nextValue(previous) : nextValue;
+        try {
+          window.localStorage.setItem(key, String(resolved));
+        } catch {
+          // Local preference persistence is optional; the UI still works without it.
+        }
+        return resolved;
+      });
+    },
+    [key]
+  );
+  return [value, updateValue];
 }
 
 const NODE_TYPES = {
