@@ -128,6 +128,11 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Improved local admin console Flows page graph interaction for issue #483.
+  Nodes now expose larger transparent hit targets for selection and dragging,
+  decorative graph overlays avoid blocking pointer input, manual positions
+  remain preserved through refreshes, and active edge traffic animation no
+  longer depends on node selection or dragging.
 - Reduced local admin console Flows page memory pressure for issue #481. The
   graph now avoids expensive ELK relayout work during polling refreshes when
   topology has not changed, preserves manual node positions through cheaper

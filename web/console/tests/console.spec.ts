@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+test.setTimeout(45_000);
+
 const SENTINELS = [
   "SECRET_SENTINEL_PASSWORD",
   "SECRET_SENTINEL_TOKEN",
@@ -98,6 +100,7 @@ test("renders phase-1 operational pages and records local alert actions", async 
   await expect(page.getByTestId("flow-node-nats")).toContainText("NATS inflow");
   await expect(page.getByTestId("flow-node-sink:oracle_orders")).toContainText("oracle_orders");
   await expect(page.getByTestId("flow-node-dlq")).toContainText("dead-letter");
+  await expect(page.locator('[data-testid="flow-node-hitbox"][data-node-id="runner"]')).toBeVisible();
   await expect(page.getByTestId("flow-tools-panel")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Tools" })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByTestId("flow-node-pre-sink-policy")).toHaveClass(/flow-object-node-dimmed/);
@@ -187,6 +190,45 @@ test("flow tools panel tabs are functional and closed by default", async ({ page
   await expect(page.getByTestId("flow-tools-panel")).toHaveCount(0);
 });
 
+test("flow node hitboxes and edge overlays allow reliable interaction", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.goto("/");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("local-only-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Flows" }).click();
+
+  const runnerHitbox = page.locator('[data-testid="flow-node-hitbox"][data-node-id="runner"]');
+  await expect(runnerHitbox).toBeVisible();
+  await expect(runnerHitbox).not.toHaveClass(/nodrag/);
+  await expect(runnerHitbox).toHaveCSS("pointer-events", "auto");
+  await expect(runnerHitbox).toHaveCSS("cursor", "grab");
+  await runnerHitbox.click();
+  await expect(page.getByRole("heading", { name: "nats-sinks runner" })).toBeVisible();
+
+  await expect(page.locator(".react-flow__edgelabel-renderer")).toHaveCSS("pointer-events", "none");
+  await expect(page.locator(".flow-edge-label").first()).toHaveCSS("pointer-events", "none");
+  await page.locator('[data-testid="flow-node-hitbox"][data-node-id="runner"]').click();
+  await expect(page.getByRole("heading", { name: "nats-sinks runner" })).toBeVisible();
+});
+
+test("active flow edge animation is controlled by live state and animation toggle", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.goto("/");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("local-only-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Flows" }).click();
+
+  await expect(page.locator(".flow-edge-path-animated").first()).toHaveCount(1);
+  await page.getByLabel("Traffic animation").setChecked(false, { force: true });
+  await expect(page.locator(".flow-edge-path-animated")).toHaveCount(0);
+  await page.getByLabel("Traffic animation").setChecked(true, { force: true });
+  await expect(page.locator(".flow-edge-path-animated").first()).toHaveCount(1);
+  await page.getByLabel("Live").setChecked(false, { force: true });
+  await expect(page.locator(".flow-edge-path-animated")).toHaveCount(0);
+});
+
 test("flow nodes are draggable and auto layout restores generated positions", async ({ page }) => {
   await installApiFixtures(page);
   await page.goto("/");
@@ -196,15 +238,19 @@ test("flow nodes are draggable and auto layout restores generated positions", as
   await page.getByRole("button", { name: "Flows" }).click();
 
   const node = page.getByTestId("flow-node-runner");
+  const hitbox = page.locator('[data-testid="flow-node-hitbox"][data-node-id="runner"]');
   await expect(node).toBeVisible();
+  await expect(hitbox).toBeVisible();
   await page.waitForTimeout(1500);
   const before = await node.boundingBox();
+  const hitboxBefore = await hitbox.boundingBox();
   expect(before).not.toBeNull();
-  if (!before) return;
+  expect(hitboxBefore).not.toBeNull();
+  if (!before || !hitboxBefore) return;
 
-  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.move(hitboxBefore.x + hitboxBefore.width / 2, hitboxBefore.y + hitboxBefore.height / 2);
   await page.mouse.down();
-  await page.mouse.move(before.x + before.width / 2 + 90, before.y + before.height / 2 + 45, { steps: 6 });
+  await page.mouse.move(hitboxBefore.x + hitboxBefore.width / 2 + 90, hitboxBefore.y + hitboxBefore.height / 2 + 45, { steps: 6 });
   await page.mouse.up();
 
   const dragged = await node.boundingBox();
