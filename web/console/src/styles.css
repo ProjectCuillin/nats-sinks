@@ -117,6 +117,8 @@ textarea {
 
 .content-panel {
   overflow: auto;
+  overflow-x: hidden;
+  min-width: 0;
   padding: 24px;
   background:
     linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
@@ -255,6 +257,7 @@ textarea {
   display: grid;
   grid-template-rows: auto minmax(620px, calc(100vh - 260px)) auto;
   gap: 12px;
+  min-width: 0;
   min-height: calc(100vh - 178px);
 }
 
@@ -291,6 +294,7 @@ textarea {
 .flow-canvas-shell {
   position: relative;
   overflow: hidden;
+  min-width: 0;
   min-height: 620px;
   border: 1px solid rgba(138, 155, 168, 0.24);
   border-radius: 6px;
@@ -336,9 +340,14 @@ textarea {
     linear-gradient(145deg, rgba(255, 255, 255, 0.06), transparent 55%),
     var(--flow-node-bg);
   color: #f6f7f9;
+  cursor: grab;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.03),
     0 14px 26px rgba(0, 0, 0, 0.24);
+}
+
+.flow-object-node:active {
+  cursor: grabbing;
 }
 
 .flow-object-node-compact {
@@ -357,7 +366,16 @@ textarea {
 }
 
 .flow-object-node-dimmed {
-  opacity: 0.32;
+  opacity: 0.22;
+  filter: saturate(0.62);
+}
+
+.flow-object-node-selected.flow-object-node-dimmed {
+  opacity: 0.88;
+}
+
+.flow-object-node-selected {
+  outline: 1px solid rgba(143, 199, 255, 0.42);
 }
 
 .flow-node-status-ring {
@@ -457,6 +475,11 @@ textarea {
   stroke: var(--flow-edge-muted);
 }
 
+.flow-edge-path-dimmed {
+  opacity: 0.18;
+  filter: none;
+}
+
 .flow-edge-path-animated {
   stroke-dasharray: 10 8;
   animation: flowDash 1.8s linear infinite;
@@ -470,6 +493,8 @@ textarea {
 
 .flow-edge-label {
   position: absolute;
+  overflow: hidden;
+  max-width: 132px;
   padding: 3px 7px;
   border: 1px solid rgba(138, 155, 168, 0.28);
   border-radius: 999px;
@@ -478,7 +503,9 @@ textarea {
   font-size: 10px;
   line-height: 1.2;
   pointer-events: all;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
 }
 
 .flow-edge-label-warning,
@@ -505,6 +532,10 @@ textarea {
   gap: 6px;
 }
 
+.flow-panel-tabs .bp6-button {
+  text-transform: none;
+}
+
 .flow-layer-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -515,6 +546,39 @@ textarea {
 .flow-layer-list .bp6-control {
   margin-bottom: 0;
   text-transform: capitalize;
+}
+
+.flow-tool-stack {
+  display: grid;
+  gap: 8px;
+}
+
+.flow-tool-actions,
+.flow-mini-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flow-compact-bar {
+  display: grid;
+  grid-template-columns: 82px minmax(70px, 1fr) 24px;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+}
+
+.flow-compact-bar-track {
+  overflow: hidden;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(96, 113, 127, 0.36);
+}
+
+.flow-compact-bar-value {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #57a2e5, #90d7ff);
 }
 
 .flow-series-drawer {
@@ -603,6 +667,13 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.warning-detail {
+  display: grid;
+  gap: 5px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(138, 155, 168, 0.16);
 }
 
 @keyframes flowDash {

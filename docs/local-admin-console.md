@@ -533,8 +533,8 @@ The toolbar provides:
 
 - graph mode selection,
 - node/sink/route search,
-- status filtering,
-- fit, zoom, and reset controls,
+- status focus that dims non-matching graph objects instead of removing them,
+- fit, zoom, clear-focus, and auto-layout controls,
 - DLQ-path focus,
 - layer/tools panel toggle,
 - live or paused mode,
@@ -542,9 +542,36 @@ The toolbar provides:
 - traffic-animation toggle,
 - compact-node toggle.
 
-The in-canvas tools panel provides layer toggles, a compact selection/search
-list, a simple status/throughput context area, and a reminder that metrics are
-observational only. Selecting a node or edge updates the right inspector.
+The graph canvas starts clean. The in-canvas tools panel is closed by default
+and opens only when the operator selects `Tools`. Closing it keeps it closed
+during refreshes, polling updates, graph-mode changes, and re-layouts unless a
+local browser preference explicitly reopens it.
+
+The in-canvas tools panel provides functional tabs:
+
+- `Layers` de-emphasizes graph layers without changing nats-sinks behavior.
+  The `Policy` layer is de-emphasized by default in `Runtime Health` so the
+  main path stays readable. `Security / Custody Path` can emphasize policy and
+  custody stages because that mode is explicitly about those controls.
+- `Selection` summarizes the currently selected node or edge and provides
+  read-only focus actions.
+- `Search` locates nodes, sinks, routes, destinations, statuses, and edge
+  steering labels.
+- `Histogram` summarizes graph object counts by status and layer where data is
+  available.
+- `Info` explains the current mode and repeats that the console is read-only,
+  metrics are observational only, and the UI does not ACK, NAK, replay,
+  restart, mutate configuration, or mutate destinations.
+
+Selecting a node or edge updates the right inspector and remains selected
+across polling refreshes. If a selected object disappears from the latest graph
+data, the inspector reports that the selected item is no longer present rather
+than silently reverting to the overview.
+
+Nodes are draggable in the browser canvas. Manual positions are preserved
+across polling refreshes for the current graph, while `Auto layout` restores
+the generated left-to-right layout. Layer toggles and status focus use visual
+de-emphasis so the graph topology remains understandable.
 
 The node inspector shows redacted configuration, upstream and downstream link
 counts, safe metrics, recent status, and read-only focus/copy actions. The edge
@@ -553,6 +580,16 @@ known, route or fanout steering metadata, fallback/DLQ behavior, policy notes,
 and redacted steering configuration. Steering configuration explains why data
 flows across a link, for example a subject-family route, fanout branch, sink
 name, priority lane, policy gate, DLQ fallback, or safe destination family.
+Warning status and warning counters are actionable: when safe warning details
+are available, the inspector lists severity, title, reason, source, last-seen
+time, related metric, and a safe next step. If detailed warning records are not
+available, the inspector says so and identifies the safe derived reason, such
+as stale metrics or a non-zero DLQ aggregate. Warning details never expose raw
+payloads, secrets, raw unsafe subjects, or sensitive configuration values.
+
+Edge labels use compact dark pills and are intentionally reduced when the graph
+is dense or an object is de-emphasized. High-signal DLQ labels and selected
+edge labels remain visible where practical.
 
 The graph must not show raw payloads, secrets, full connection strings, private
 keys, raw unsafe subjects, or unsafe destination identifiers. Raw subjects are
