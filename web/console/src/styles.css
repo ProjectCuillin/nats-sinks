@@ -34,7 +34,11 @@ textarea {
   right: 0;
   left: 0;
   display: grid;
-  grid-template-columns: minmax(220px, 0.9fr) minmax(120px, 0.4fr) minmax(280px, 1fr);
+  grid-template-columns:
+    minmax(220px, 0.9fr)
+    minmax(120px, 0.35fr)
+    minmax(260px, 1fr)
+    minmax(160px, 0.55fr);
   gap: 12px;
   align-items: center;
   min-height: 28px;
@@ -44,6 +48,29 @@ textarea {
   font-size: 12px;
   letter-spacing: 0;
   text-transform: uppercase;
+}
+
+.classification-banner-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.classification-banner-pills {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.classification-banner-pill {
+  overflow: hidden;
+  max-width: 168px;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .classification-banner-bottom {

@@ -32,6 +32,22 @@ MAX_CONSOLE_PATH_LENGTH = 4096
 ASCII_CONTROL_MAX = 31
 ASCII_DELETE = 127
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+VALID_CLASSIFICATION_PLACEMENTS = frozenset({"top", "bottom"})
+VALID_CLASSIFICATION_FRAMEWORKS = frozenset({"country", "NATO", "EU", "CUSTOM"})
+VALID_GENERIC_CLASSIFICATION_LEVELS = frozenset(
+    {
+        "PUBLIC_OR_UNCLASSIFIED",
+        "CONTROLLED_UNCLASSIFIED",
+        "RESTRICTED",
+        "CONFIDENTIAL",
+        "SECRET",
+        "TOP_SECRET",
+        "TOP_SECRET_SPECIAL",
+        "NOMINAL_DATA",
+        "UNKNOWN",
+    }
+)
+VALID_TLP_LABELS = frozenset({"TLP:RED", "TLP:AMBER", "TLP:GREEN", "TLP:CLEAR"})
 
 
 def _has_control_character(value: str) -> bool:
@@ -86,14 +102,35 @@ def _is_loopback_host(host: str) -> bool:
 
 
 class ClassificationBannerConfig(BaseModel):
-    """Display classification banner configuration for the local console."""
+    """Display classification selection for the local console.
+
+    The legacy direct banner fields remain supported for existing local demo
+    configurations. New deployments should prefer the catalog-backed
+    ``framework``/``country_code``/``generic_level`` fields plus explicit
+    overrides where a deployment authority has approved local colors or text.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    label: str = Field(default=CLASSIFICATION_NOT_CONFIGURED_LABEL, max_length=128)
+    framework: str | None = Field(default=None, max_length=16)
+    country_code: str | None = Field(default=None, max_length=8)
+    generic_level: str | None = Field(default=None, max_length=64)
+    local_label: str | None = Field(default=None, max_length=128)
+    display_text_override: str | None = Field(default=None, max_length=128)
+    nominal_data: bool = False
+    tlp: str | None = Field(default=None, max_length=16)
+    handling: tuple[str, ...] = Field(default_factory=tuple)
+    placements: tuple[str, ...] = Field(default=("top", "bottom"))
+    foreground_color_override: str | None = None
+    background_color_override: str | None = None
+    border_color_override: str | None = None
+    catalog_path: Path | None = None
+    fail_closed_on_invalid: bool = True
+
+    label: str | None = Field(default=None, max_length=128)
     short_label: str | None = Field(default=None, max_length=64)
     caveat: str | None = Field(default=None, max_length=128)
-    releasability: str | None = Field(default=None, max_length=128)
+    releasability: str | tuple[str, ...] | None = Field(default=None)
     environment_name: str = Field(default="LOCAL", max_length=128)
     system_name: str = Field(default="nats-sinks", max_length=128)
     foreground_color: str = "#ffffff"
@@ -101,12 +138,22 @@ class ClassificationBannerConfig(BaseModel):
     border_color: str = "#ff7373"
     warning_text: str | None = Field(default=None, max_length=256)
 
-    @field_validator("label", "environment_name", "system_name")
+    @field_validator("environment_name", "system_name")
     @classmethod
     def _required_text(cls, value: str) -> str:
         return _validate_console_text(value, field="classification text", max_length=128)
 
-    @field_validator("short_label", "caveat", "releasability")
+    @field_validator(
+        "framework",
+        "country_code",
+        "generic_level",
+        "local_label",
+        "display_text_override",
+        "label",
+        "short_label",
+        "caveat",
+        "tlp",
+    )
     @classmethod
     def _optional_short_text(cls, value: str | None) -> str | None:
         return _validate_optional_console_text(
@@ -114,6 +161,64 @@ class ClassificationBannerConfig(BaseModel):
             field="classification optional text",
             max_length=128,
         )
+
+    @field_validator("framework")
+    @classmethod
+    def _framework(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = "country" if value.lower() == "country" else value.upper()
+        if normalized not in VALID_CLASSIFICATION_FRAMEWORKS:
+            raise ValueError("classification framework is not supported")
+        return normalized
+
+    @field_validator("country_code")
+    @classmethod
+    def _country_code(cls, value: str | None) -> str | None:
+        return value.upper() if value is not None else None
+
+    @field_validator("generic_level")
+    @classmethod
+    def _generic_level(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.upper()
+        if normalized not in VALID_GENERIC_CLASSIFICATION_LEVELS:
+            raise ValueError("classification generic_level is not supported")
+        return normalized
+
+    @field_validator("tlp")
+    @classmethod
+    def _tlp(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.upper()
+        if normalized not in VALID_TLP_LABELS:
+            raise ValueError("classification tlp is not supported")
+        return normalized
+
+    @field_validator("handling", mode="before")
+    @classmethod
+    def _handling(cls, value: object) -> tuple[str, ...]:
+        return _text_tuple(value, field="classification handling")
+
+    @field_validator("placements", mode="before")
+    @classmethod
+    def _placements(cls, value: object) -> tuple[str, ...]:
+        placements = _text_tuple(value, field="classification placement")
+        if not placements:
+            raise ValueError("classification placements must not be empty")
+        normalized = tuple(item.lower() for item in placements)
+        if any(item not in VALID_CLASSIFICATION_PLACEMENTS for item in normalized):
+            raise ValueError("classification placement is not supported")
+        return normalized
+
+    @field_validator("releasability", mode="before")
+    @classmethod
+    def _releasability(cls, value: object) -> str | tuple[str, ...] | None:
+        if value is None or isinstance(value, str):
+            return value
+        return _text_tuple(value, field="classification releasability")
 
     @field_validator("warning_text")
     @classmethod
@@ -124,10 +229,43 @@ class ClassificationBannerConfig(BaseModel):
             max_length=MAX_CONSOLE_TEXT_LENGTH,
         )
 
-    @field_validator("foreground_color", "background_color", "border_color")
+    @field_validator(
+        "foreground_color",
+        "background_color",
+        "border_color",
+        "foreground_color_override",
+        "background_color_override",
+        "border_color_override",
+    )
     @classmethod
-    def _colors(cls, value: str) -> str:
+    def _colors(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         return _validate_hex_color(value, field="classification color")
+
+    @field_validator("catalog_path")
+    @classmethod
+    def _catalog_path(cls, value: Path | None) -> Path | None:
+        if value is None:
+            return None
+        return _validate_path(value, field="classification catalog_path")
+
+
+ClassificationSelectionConfig = ClassificationBannerConfig
+
+
+def _text_tuple(value: object, *, field: str) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        items = [item.strip() for item in value.split(",") if item.strip()]
+    elif isinstance(value, (list, tuple)):
+        items = [str(item) for item in value]
+    else:
+        raise ValueError(f"{field} must be a string or list")
+    return tuple(
+        _validate_console_text(item, field=field, max_length=128) for item in items if item.strip()
+    )
 
 
 class ConsoleConfig(BaseModel):
@@ -189,14 +327,23 @@ def classification_banner_or_default(config: ConsoleConfig) -> ClassificationBan
 
     if config.classification is not None:
         return config.classification
-    return ClassificationBannerConfig()
+    return ClassificationBannerConfig(
+        label=CLASSIFICATION_NOT_CONFIGURED_LABEL,
+        short_label="CNC",
+        warning_text="Review local console classification configuration",
+    )
 
 
 def console_config_public_dict(config: ConsoleConfig) -> dict[str, Any]:
     """Render safe, bounded console configuration metadata for local API responses."""
 
+    from nats_sinks.console.classification import (  # noqa: PLC0415
+        active_classification_banner,
+        safe_public_banner_dict,
+    )
+
     rendered = config.model_dump(mode="json", by_alias=True)
-    rendered["classification"] = classification_banner_or_default(config).model_dump(mode="json")
+    rendered["classification"] = safe_public_banner_dict(active_classification_banner(config))
     rendered["classification_configured"] = config.classification is not None
     return rendered
 

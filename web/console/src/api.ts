@@ -1,4 +1,4 @@
-import type { BootstrapResponse, LoginResponse, SessionResponse } from "./types";
+import type { BootstrapResponse, ClassificationBanner, LoginResponse, SessionResponse } from "./types";
 
 const API_PREFIX = "/api/v1";
 
@@ -12,6 +12,12 @@ async function parseJson<T>(response: Response): Promise<T> {
 
 export async function fetchBootstrap(): Promise<BootstrapResponse> {
   return parseJson<BootstrapResponse>(await fetch(`${API_PREFIX}/bootstrap`, { credentials: "same-origin" }));
+}
+
+export async function fetchClassificationBanner(): Promise<ClassificationBanner> {
+  return parseJson<ClassificationBanner>(
+    await fetch(`${API_PREFIX}/classification/banner`, { credentials: "same-origin" })
+  );
 }
 
 export async function fetchSession(): Promise<SessionResponse> {

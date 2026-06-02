@@ -13,6 +13,7 @@ import { IconNames } from "@blueprintjs/icons";
 import { useEffect, useMemo, useState } from "react";
 import {
   fetchBootstrap,
+  fetchClassificationBanner,
   fetchEndpoint,
   fetchSession,
   login,
@@ -54,7 +55,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "alerts", label: "Alerts", endpoint: "/alerts" },
   { id: "dlq", label: "DLQ", endpoint: "/dlq/summary" },
   { id: "observability", label: "Observability Policy", endpoint: "/observability/policy" },
-  { id: "security", label: "Security / Classification", endpoint: "/classification" },
+  { id: "security", label: "Security / Classification", endpoint: "/classification/active" },
   { id: "reports", label: "Reports", endpoint: "/reports/operational-snapshot" },
   { id: "audit", label: "Audit Log", endpoint: "/audit" },
   { id: "admin", label: "Admin", endpoint: "/admin/users" },
@@ -81,6 +82,7 @@ type PageState = {
 
 export function App(): JSX.Element {
   const [bootstrap, setBootstrap] = useState<BootstrapResponse | null>(null);
+  const [banner, setBanner] = useState<ClassificationBanner>(DEFAULT_BANNER);
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [selectedPage, setSelectedPage] = useState("overview");
@@ -91,7 +93,6 @@ export function App(): JSX.Element {
     payload: null
   });
 
-  const banner = bootstrap?.classification.banner ?? DEFAULT_BANNER;
   const currentNav = useMemo(
     () => NAV_ITEMS.find((item) => item.id === selectedPage) ?? NAV_ITEMS[0],
     [selectedPage]
@@ -101,9 +102,13 @@ export function App(): JSX.Element {
     let alive = true;
     async function boot(): Promise<void> {
       try {
-        const nextBootstrap = await fetchBootstrap();
-        const nextSession = await fetchSession();
+        const [nextBanner, nextBootstrap, nextSession] = await Promise.all([
+          fetchClassificationBanner().catch(() => DEFAULT_BANNER),
+          fetchBootstrap(),
+          fetchSession()
+        ]);
         if (alive) {
+          setBanner(nextBanner);
           setBootstrap(nextBootstrap);
           setSession(nextSession);
         }
@@ -162,6 +167,11 @@ export function App(): JSX.Element {
     const result = await login(username, password);
     setCsrfToken(result.csrf_token);
     setSession(result.session);
+    try {
+      setBanner(await fetchClassificationBanner());
+    } catch {
+      setBanner(bootstrap?.classification.banner ?? DEFAULT_BANNER);
+    }
   }
 
   async function handleLogout(): Promise<void> {
@@ -211,7 +221,27 @@ function ClassificationBanner({
   banner: ClassificationBanner;
   position: "top" | "bottom";
 }): JSX.Element {
-  const caveat = [banner.caveat, banner.releasability, banner.warning_text].filter(Boolean).join(" | ");
+  const displayText = banner.display_text ?? banner.label;
+  const environment = banner.environment_name;
+  const caveats = [
+    ...stringList(banner.caveats),
+    banner.caveat,
+    ...stringList(banner.handling),
+    ...stringList(banner.releasability),
+    banner.warning_text ?? banner.warning
+  ]
+    .filter(Boolean)
+    .join(" | ");
+  const pillCandidates = [
+    banner.nominal_data && banner.nominal_data_label ? banner.nominal_data_label : null,
+    banner.tlp,
+    ...stringList(banner.dissemination_controls)
+  ];
+  const pills = Array.from(
+    new Set(
+      pillCandidates.filter((pill): pill is string => typeof pill === "string" && pill.length > 0)
+    )
+  );
   return (
     <div
       className={`classification-banner classification-banner-${position}`}
@@ -221,10 +251,20 @@ function ClassificationBanner({
         color: banner.foreground_color
       }}
       data-testid={`classification-${position}`}
+      aria-label={banner.screen_reader_text ?? displayText}
     >
-      <strong>{banner.label}</strong>
-      <span>{banner.environment_name}</span>
-      {caveat ? <span>{caveat}</span> : null}
+      <strong>{displayText}</strong>
+      <span>{environment}</span>
+      <span className="classification-banner-detail">{caveats}</span>
+      {pills.length ? (
+        <span className="classification-banner-pills">
+          {pills.map((pill) => (
+            <span className="classification-banner-pill" key={String(pill)}>
+              {pill}
+            </span>
+          ))}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -572,7 +612,7 @@ function ObservabilityPage({ payload }: { payload: Record<string, unknown> }): J
 }
 
 function SecurityPage({ payload }: { payload: Record<string, unknown> }): JSX.Element {
-  return <JsonCard payload={payload.banner ?? payload} />;
+  return <JsonCard payload={payload} />;
 }
 
 function ReportsPage({
@@ -927,6 +967,16 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function arrayValue(record: Record<string, unknown>, key: string): unknown[] {
   return Array.isArray(record[key]) ? record[key] : [];
+}
+
+function stringList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item)).filter(Boolean);
+  }
+  if (typeof value === "string" && value) {
+    return [value];
+  }
+  return [];
 }
 
 function recordValue(value: unknown, key: string): unknown {

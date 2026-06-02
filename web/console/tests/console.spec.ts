@@ -34,8 +34,10 @@ test("renders login, banners, authenticated shell, and phase-1 navigation", asyn
   await installApiFixtures(page);
   await page.goto("/");
 
-  await expect(page.getByTestId("classification-top")).toContainText("OFFICIAL-SENSITIVE");
-  await expect(page.getByTestId("classification-bottom")).toContainText("OFFICIAL-SENSITIVE");
+  await expect(page.getByTestId("classification-top")).toContainText("STAATSGEHEIM GEHEIM");
+  await expect(page.getByTestId("classification-bottom")).toContainText("STAATSGEHEIM GEHEIM");
+  await expect(page.getByTestId("classification-top")).toContainText("Persoonsgegevens");
+  await expect(page.getByTestId("classification-top")).toContainText("TLP:AMBER");
   await expect(page.getByRole("heading", { name: "nats-sinks Local Admin Console" })).toBeVisible();
 
   await page.getByLabel("Username").fill("admin");
@@ -60,6 +62,10 @@ test("renders login, banners, authenticated shell, and phase-1 navigation", asyn
   ]) {
     await expect(page.getByRole("button", { name: label })).toBeVisible();
   }
+
+  await page.getByRole("button", { name: "Security / Classification" }).click();
+  await expect(page.locator("pre")).toContainText("STAATSGEHEIM GEHEIM");
+  await expect(page.locator("pre")).toContainText("startup_config_env_cli");
 });
 
 test("handles unauthorized state without showing authenticated navigation", async ({ page }) => {
@@ -293,6 +299,9 @@ function responseFor(
   if (path === "/api/v1/bootstrap") {
     return { status: 200, body: bootstrapFixture() };
   }
+  if (path === "/api/v1/classification/banner") {
+    return { status: 200, body: bannerFixture() };
+  }
   if (path === "/api/v1/session") {
     return {
       status: 200,
@@ -338,19 +347,45 @@ function bootstrapFixture(): unknown {
     read_only: true,
     delivery_controls_enabled: false,
     classification: {
-      banner: {
-        label: "OFFICIAL-SENSITIVE",
-        short_label: "OS",
-        caveat: "TRAINING DATA ONLY",
-        releasability: "LOCAL",
-        environment_name: "LOCAL DEV",
-        system_name: "nats-sinks",
-        foreground_color: "#ffffff",
-        background_color: "#5c0000",
-        border_color: "#ff7373",
-        warning_text: "Handle according to local policy"
-      }
+      banner: bannerFixture()
     }
+  };
+}
+
+function bannerFixture(): unknown {
+  return {
+    schema: "nats_sinks.console.classification_banner.v1",
+    generated_at: "2026-01-01T00:00:00Z",
+    jurisdiction: "NL",
+    framework: "country",
+    country_code: "NL",
+    country_name: "Netherlands",
+    generic_level: "SECRET",
+    local_label: "STAATSGEHEIM GEHEIM",
+    local_abbr: "Stg.G / Stg. GEHEIM",
+    english_label: "Secret",
+    display_text: "STAATSGEHEIM GEHEIM",
+    short_text: "Stg.G / Stg. GEHEIM",
+    nominal_data: true,
+    nominal_data_label: "Persoonsgegevens",
+    tlp: "TLP:AMBER",
+    handling: ["NL EYES ONLY"],
+    caveats: ["TRAINING DATA ONLY"],
+    releasability: ["NATO", "EU"],
+    dissemination_controls: ["Persoonsgegevens", "TLP:AMBER"],
+    foreground_color: "#ffffff",
+    background_color: "#c8102e",
+    border_color: "#fb7185",
+    placements: ["top", "bottom"],
+    screen_reader_text: "STAATSGEHEIM GEHEIM. LOCAL DEV. Persoonsgegevens. TLP:AMBER",
+    source: "config",
+    warning: null,
+    label: "STAATSGEHEIM GEHEIM",
+    short_label: "Stg.G / Stg. GEHEIM",
+    caveat: "TRAINING DATA ONLY",
+    environment_name: "LOCAL DEV",
+    system_name: "nats-sinks",
+    warning_text: "Handle according to local policy"
   };
 }
 
@@ -371,6 +406,28 @@ function endpointFixture(path: string): unknown {
         payload_preview: "SECRET_SENTINEL_PAYLOAD"
       },
       raw_subjects_visible: false
+    };
+  }
+  if (path === "/api/v1/classification/active") {
+    return {
+      schema: "nats_sinks.console.classification_active.v1",
+      configured: true,
+      banner: bannerFixture(),
+      catalog_review_endpoint: "/classification/catalog",
+      active_change_model: "startup_config_env_cli"
+    };
+  }
+  if (path === "/api/v1/classification/catalog") {
+    return {
+      schema: "nats_sinks.console.classification_catalog.v1",
+      catalog: {
+        schema: "nats_sinks.console.classification_profiles.v1",
+        countries: {
+          NL: {
+            country: "Netherlands"
+          }
+        }
+      }
     };
   }
   return endpointFixtureForPath(path);

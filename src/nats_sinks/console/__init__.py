@@ -20,10 +20,16 @@ from nats_sinks.console.auth import (
     ConsoleSession,
     ConsoleUser,
 )
+from nats_sinks.console.classification import (
+    ClassificationBannerResponse,
+    active_classification_banner,
+    load_classification_catalog,
+)
 from nats_sinks.console.config import (
     CLASSIFICATION_NOT_CONFIGURED_LABEL,
     CONSOLE_CONFIG_SCHEMA,
     ClassificationBannerConfig,
+    ClassificationSelectionConfig,
     ConsoleConfig,
     classification_banner_or_default,
     load_console_config,
@@ -37,11 +43,15 @@ __all__ = [
     "ROLE_VIEWER",
     "SESSION_COOKIE_NAME",
     "ClassificationBannerConfig",
+    "ClassificationBannerResponse",
+    "ClassificationSelectionConfig",
     "ConsoleAuthError",
     "ConsoleAuthStore",
     "ConsoleConfig",
     "ConsoleSession",
     "ConsoleUser",
+    "active_classification_banner",
     "classification_banner_or_default",
+    "load_classification_catalog",
     "load_console_config",
 ]

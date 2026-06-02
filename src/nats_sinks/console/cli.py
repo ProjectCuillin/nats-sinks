@@ -14,7 +14,12 @@ import typer
 from nats_sinks import __version__
 from nats_sinks.console.api import serve_console_api
 from nats_sinks.console.auth import ConsoleAuthError, ConsoleAuthStore
-from nats_sinks.console.config import ConsoleConfig, load_console_config
+from nats_sinks.console.classification import apply_classification_cli_overrides
+from nats_sinks.console.config import (
+    ClassificationSelectionConfig,
+    ConsoleConfig,
+    load_console_config,
+)
 from nats_sinks.core.errors import ConfigurationError
 
 app = typer.Typer(help="Run the optional local nats-sinks admin console.")
@@ -95,10 +100,99 @@ def serve(
             help="Console JSON configuration file.",
         ),
     ],
+    classification_framework: Annotated[
+        str | None,
+        typer.Option(
+            "--classification-framework",
+            help="Classification framework: country, NATO, EU, or CUSTOM.",
+        ),
+    ] = None,
+    classification_country: Annotated[
+        str | None,
+        typer.Option("--classification-country", help="Country code for country framework."),
+    ] = None,
+    classification_generic: Annotated[
+        str | None,
+        typer.Option("--classification-generic", help="Normalized generic classification level."),
+    ] = None,
+    classification_local_label: Annotated[
+        str | None,
+        typer.Option("--classification-local-label", help="Local classification label override."),
+    ] = None,
+    classification_display_text: Annotated[
+        str | None,
+        typer.Option("--classification-display-text", help="Banner display text override."),
+    ] = None,
+    classification_nominal_data: Annotated[
+        bool | None,
+        typer.Option(
+            "--classification-nominal-data/--no-classification-nominal-data",
+            help="Show or hide the nominal/personal-data overlay.",
+        ),
+    ] = None,
+    classification_tlp: Annotated[
+        str | None,
+        typer.Option("--classification-tlp", help="TLP overlay label."),
+    ] = None,
+    classification_handling: Annotated[
+        list[str] | None,
+        typer.Option("--classification-handling", help="Handling or caveat text to display."),
+    ] = None,
+    classification_rel_to: Annotated[
+        str | None,
+        typer.Option("--classification-rel-to", help="Comma-separated releasability values."),
+    ] = None,
+    classification_placement: Annotated[
+        list[str] | None,
+        typer.Option("--classification-placement", help="Banner placement, repeatable."),
+    ] = None,
+    classification_bg: Annotated[
+        str | None,
+        typer.Option("--classification-bg", help="Approved banner background color override."),
+    ] = None,
+    classification_fg: Annotated[
+        str | None,
+        typer.Option("--classification-fg", help="Approved banner foreground color override."),
+    ] = None,
+    classification_border: Annotated[
+        str | None,
+        typer.Option("--classification-border", help="Approved banner border color override."),
+    ] = None,
+    classification_catalog_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--classification-catalog-path",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Override packaged classification catalog JSON path.",
+        ),
+    ] = None,
 ) -> None:
     """Serve the read-only local admin console API."""
 
     loaded = _load_or_exit(config)
+    loaded = apply_classification_cli_overrides(
+        loaded,
+        _classification_overrides_from_cli(
+            framework=classification_framework,
+            country=classification_country,
+            generic=classification_generic,
+            local_label=classification_local_label,
+            display_text=classification_display_text,
+            nominal_data=classification_nominal_data,
+            tlp=classification_tlp,
+            handling=classification_handling,
+            rel_to=classification_rel_to,
+            placements=classification_placement,
+            bg=classification_bg,
+            fg=classification_fg,
+            border=classification_border,
+            catalog_path=classification_catalog_path,
+        ),
+    )
     if not loaded.enabled:
         typer.echo("Console config error: console is disabled in configuration.", err=True)
         raise typer.Exit(2)
@@ -154,3 +248,43 @@ def _password_from_env_or_prompt(password_env: str | None) -> str:
         return value
     password = typer.prompt("Password", hide_input=True, confirmation_prompt=True)
     return str(password)
+
+
+def _classification_overrides_from_cli(
+    *,
+    framework: str | None,
+    country: str | None,
+    generic: str | None,
+    local_label: str | None,
+    display_text: str | None,
+    nominal_data: bool | None,
+    tlp: str | None,
+    handling: list[str] | None,
+    rel_to: str | None,
+    placements: list[str] | None,
+    bg: str | None,
+    fg: str | None,
+    border: str | None,
+    catalog_path: Path | None,
+) -> ClassificationSelectionConfig | None:
+    raw: dict[str, object] = {
+        "framework": framework,
+        "country_code": country,
+        "generic_level": generic,
+        "local_label": local_label,
+        "display_text_override": display_text,
+        "tlp": tlp,
+        "handling": tuple(handling or ()),
+        "releasability": rel_to,
+        "placements": tuple(placements or ()),
+        "background_color_override": bg,
+        "foreground_color_override": fg,
+        "border_color_override": border,
+        "catalog_path": catalog_path,
+    }
+    if nominal_data is not None:
+        raw["nominal_data"] = nominal_data
+    compact = {key: value for key, value in raw.items() if value not in (None, (), "")}
+    if not compact:
+        return None
+    return ClassificationSelectionConfig.model_validate(compact)

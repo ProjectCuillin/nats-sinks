@@ -12,6 +12,13 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Added
 
+- Added configurable Local Admin Console classification banners for issue #485.
+  The console now ships a local classification catalog seed, derives the active
+  banner from CLI flags, environment variables, or console config, exposes a
+  pre-login safe `/api/v1/classification/banner` endpoint plus authenticated
+  active/catalog review endpoints, renders country/local-language labels with
+  NOMINAL DATA and TLP overlays in the React shell, and keeps invalid or missing
+  selections fail-closed to `CLASSIFICATION NOT CONFIGURED`.
 - Added the interactive Local Admin Console Flow graph for issue #477. The
   Flows page now uses React Flow and ELK layout to render a dark left-to-right
   operational graph with NATS inflow, JetStream, consumers, runner stages,

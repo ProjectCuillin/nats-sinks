@@ -183,23 +183,59 @@ runtime sink configuration. A representative shape is:
   "metrics_stale_after_seconds": 60,
   "session_timeout_minutes": 30,
   "classification": {
-    "label": "OFFICIAL-SENSITIVE",
-    "short_label": "OS",
-    "caveat": "TRAINING DATA ONLY",
-    "releasability": "LOCAL",
+    "framework": "country",
+    "country_code": "NL",
+    "generic_level": "SECRET",
+    "display_text_override": null,
+    "nominal_data": true,
+    "tlp": "TLP:AMBER",
+    "handling": ["NL EYES ONLY"],
+    "releasability": ["NATO", "EU"],
+    "placements": ["top", "bottom"],
     "environment_name": "LOCAL DEV",
     "system_name": "nats-sinks",
-    "foreground_color": "#ffffff",
-    "background_color": "#5c0000",
-    "border_color": "#ff7373",
-    "warning_text": "Handle according to local policy"
+    "foreground_color_override": null,
+    "background_color_override": null,
+    "border_color_override": null,
+    "catalog_path": null,
+    "fail_closed_on_invalid": true
   }
 }
 ```
 
-Invalid configuration must fail closed. Invalid or missing classification
-configuration should render a conservative banner such as
-`CLASSIFICATION NOT CONFIGURED` with high-visibility styling.
+The active console banner is selected at startup with this precedence:
+
+1. `nats-sink-console serve` CLI flags,
+2. `NATS_SINKS_CONSOLE_CLASSIFICATION_*` environment variables,
+3. the console config file,
+4. the fail-closed fallback banner.
+
+The legacy direct banner fields (`label`, `short_label`, and explicit colors)
+remain accepted for local demo compatibility, but production deployments should
+prefer the catalog-backed `framework`, `country_code`, and `generic_level`
+fields. Invalid configuration must fail closed. Invalid or missing
+classification configuration renders `CLASSIFICATION NOT CONFIGURED` with
+high-visibility styling.
+
+Useful startup overrides include:
+
+```bash
+nats-sink-console serve \
+  --config console.json \
+  --classification-framework country \
+  --classification-country NL \
+  --classification-generic SECRET \
+  --classification-nominal-data \
+  --classification-tlp TLP:AMBER \
+  --classification-handling "NL EYES ONLY" \
+  --classification-rel-to NATO,EU
+```
+
+The equivalent environment variables are prefixed with
+`NATS_SINKS_CONSOLE_CLASSIFICATION_`, for example
+`NATS_SINKS_CONSOLE_CLASSIFICATION_COUNTRY=NL`,
+`NATS_SINKS_CONSOLE_CLASSIFICATION_GENERIC=SECRET`, and
+`NATS_SINKS_CONSOLE_CLASSIFICATION_TLP=TLP:AMBER`.
 
 ## Current Phase-1 Backend Slice
 
@@ -235,7 +271,10 @@ The initial local API is served under `/api/v1` and includes:
 | --- | --- |
 | `GET /api/v1/healthz` | Minimal local health response with read-only and delivery-control flags. |
 | `GET /api/v1/bootstrap` | UI bootstrap metadata, classification banner details, and phase status. |
-| `GET /api/v1/classification` | Safe display banner metadata for pre-login and app-shell rendering. |
+| `GET /api/v1/classification/banner` | Safe active banner metadata for pre-login, error pages, and app-shell rendering. |
+| `GET /api/v1/classification` | Backward-compatible wrapper around the safe active banner metadata. |
+| `GET /api/v1/classification/active` | Authenticated active banner profile and startup-change model. |
+| `GET /api/v1/classification/catalog` | Security/Admin catalog review endpoint. |
 | `GET /api/v1/config/public` | Bounded console configuration metadata for local diagnostics. |
 | `POST /api/v1/auth/login` | Local username/password login with HttpOnly session cookie and CSRF token. |
 | `POST /api/v1/auth/logout` | Local logout and session-cookie clearing. |
@@ -324,6 +363,20 @@ reports, audit entries, logs, or rendered UI output.
 The console display classification banner is separate from message-level
 classification or security labels in nats-sinks metadata.
 
+The console ships a local JSON classification catalog seed as packaged data.
+The seed normalizes local and framework labels to generic levels such as
+`PUBLIC_OR_UNCLASSIFIED`, `CONTROLLED_UNCLASSIFIED`, `RESTRICTED`,
+`CONFIDENTIAL`, `SECRET`, `TOP_SECRET`, and `TOP_SECRET_SPECIAL`. The catalog
+also contains `NOMINAL_DATA` and `TLP` overlays. `NOMINAL_DATA` is a
+personal/identifiable-person data overlay, not a national-security
+classification. TLP is a sharing-control overlay, not a formal security
+classification.
+
+The catalog colors are UI defaults. Deployment authorities may override colors
+at startup after validating local policy and contrast. Runtime API responses do
+not include `sourceRefs`, raw payloads, raw subjects, secrets, or internal
+catalog file paths.
+
 Top and bottom banners must render on:
 
 - login,
@@ -337,6 +390,21 @@ Top and bottom banners must render on:
 Banner content and colors are deployment policy. The console must not hard-code
 classification color conventions.
 
+Examples:
+
+| Selection | Derived display text |
+| --- | --- |
+| `country` + `US` + `SECRET` | `SECRET` |
+| `country` + `GB` + `CONTROLLED_UNCLASSIFIED` | `OFFICIAL-SENSITIVE` |
+| `country` + `NL` + `SECRET` | `STAATSGEHEIM GEHEIM` |
+| `country` + `UA` + `SECRET` | `ЦІЛКОМ ТАЄМНО` |
+| `NATO` + `SECRET` | `NATO SECRET` |
+| `EU` + `SECRET` | `SECRET UE / EU SECRET` |
+
+If `nominal_data` is true, the UI shows the local personal-data badge, such as
+`Persoonsgegevens` for Netherlands profiles. If `tlp` is configured, the UI
+shows a secondary TLP badge such as `TLP:AMBER`.
+
 ## API Model
 
 The local API should use a versioned prefix such as `/api/v1`. Suggested
@@ -346,13 +414,16 @@ endpoints:
 | --- | --- |
 | `GET /api/v1/healthz` | Minimal health, no sensitive data. |
 | `GET /api/v1/bootstrap` | Safe first-run and UI bootstrap state. |
+| `GET /api/v1/classification/banner` | Public safe active banner response for pre-login rendering. |
+| `GET /api/v1/classification/active` | Authenticated active banner profile. |
+| `GET /api/v1/classification/catalog` | Security/Admin catalog review. |
 | `POST /api/v1/auth/login` | Login with local credentials. |
 | `POST /api/v1/auth/logout` | Logout current session. |
 | `POST /api/v1/auth/lock` | Lock current session. |
 | `POST /api/v1/auth/unlock` | Unlock current session. |
 | `GET /api/v1/session` | Current user, role, and session state. |
 | `GET /api/v1/status` | Console status and safe runtime-status summary. |
-| `GET /api/v1/classification` | Banner configuration. |
+| `GET /api/v1/classification` | Backward-compatible classification banner wrapper. |
 | `GET /api/v1/config/active` | Structured and redacted active config. |
 | `GET /api/v1/config/drift` | Disk versus active fingerprint status where known. |
 | `GET /api/v1/metrics/current` | Current validated metrics snapshot summary. |
