@@ -128,6 +128,10 @@ Named contributor: Johan Louwers, [louwersj@gmail.com](mailto:louwersj@gmail.com
 
 ### Changed
 
+- Reduced local admin console Flows page memory pressure for issue #481. The
+  graph now avoids expensive ELK relayout work during polling refreshes when
+  topology has not changed, preserves manual node positions through cheaper
+  position overlays, and keeps existing read-only graph interactions intact.
 - Fixed local admin console flow graph incident #479. The Flows page now starts
   with a clean canvas and closed Tools panel, de-emphasizes policy nodes by
   default in Runtime Health, treats status selection as visual focus instead
