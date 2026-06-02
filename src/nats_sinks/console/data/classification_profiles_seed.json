@@ -1,0 +1,517 @@
+{
+  "schema": "nats_sinks.console.classification_profiles.v1",
+  "caveat": "UI seed data. Verify with national security authority and originator before production. Except FIRST TLP colors, colors are recommended UI defaults, not official national standards.",
+  "levelFields": [
+    "generic",
+    "local",
+    "abbr",
+    "english",
+    "natoEquivalent",
+    "euEquivalent",
+    "bg",
+    "fg"
+  ],
+  "handlingFields": [
+    "nationalOnly",
+    "releasableTo",
+    "needToKnow",
+    "originatorControlled",
+    "personalDataLocal"
+  ],
+  "genericLevels": {
+    "PUBLIC_OR_UNCLASSIFIED": {
+      "rank": 0,
+      "bg": "#007A33",
+      "fg": "#FFFFFF",
+      "border": "#62D18F"
+    },
+    "NOMINAL_DATA": {
+      "rank": 1,
+      "bg": "#0F766E",
+      "fg": "#FFFFFF",
+      "border": "#5EEAD4",
+      "note": "personal/identifiable-person overlay, not national-security classification"
+    },
+    "CONTROLLED_UNCLASSIFIED": {
+      "rank": 2,
+      "bg": "#502B85",
+      "fg": "#FFFFFF",
+      "border": "#A78BFA"
+    },
+    "RESTRICTED": {
+      "rank": 3,
+      "bg": "#7A4D00",
+      "fg": "#FFFFFF",
+      "border": "#F59E0B"
+    },
+    "CONFIDENTIAL": {
+      "rank": 4,
+      "bg": "#0033A0",
+      "fg": "#FFFFFF",
+      "border": "#60A5FA"
+    },
+    "SECRET": {
+      "rank": 5,
+      "bg": "#C8102E",
+      "fg": "#FFFFFF",
+      "border": "#FB7185"
+    },
+    "TOP_SECRET": {
+      "rank": 6,
+      "bg": "#FF8C00",
+      "fg": "#000000",
+      "border": "#FDBA74"
+    },
+    "TOP_SECRET_SPECIAL": {
+      "rank": 7,
+      "bg": "#FCE83A",
+      "fg": "#000000",
+      "border": "#FACC15"
+    },
+    "UNKNOWN": {
+      "rank": 99,
+      "bg": "#4B5563",
+      "fg": "#FFFFFF",
+      "border": "#9CA3AF"
+    }
+  },
+  "frameworks": {
+    "NATO": {
+      "levelFields": [
+        "generic",
+        "local",
+        "abbr",
+        "bg",
+        "fg"
+      ],
+      "levels": [
+        [
+          "TOP_SECRET_SPECIAL",
+          "COSMIC TOP SECRET ATOMAL",
+          "CTSA",
+          "#FCE83A",
+          "#000000"
+        ],
+        [
+          "TOP_SECRET",
+          "COSMIC TOP SECRET",
+          "CTS",
+          "#FF8C00",
+          "#000000"
+        ],
+        [
+          "SECRET",
+          "NATO SECRET",
+          "NS",
+          "#C8102E",
+          "#FFFFFF"
+        ],
+        [
+          "CONFIDENTIAL",
+          "NATO CONFIDENTIAL",
+          "NC",
+          "#0033A0",
+          "#FFFFFF"
+        ],
+        [
+          "RESTRICTED",
+          "NATO RESTRICTED",
+          "NR",
+          "#7A4D00",
+          "#FFFFFF"
+        ],
+        [
+          "PUBLIC_OR_UNCLASSIFIED",
+          "NATO UNCLASSIFIED",
+          "NU",
+          "#007A33",
+          "#FFFFFF"
+        ]
+      ],
+      "handling": [
+        "ATOMAL",
+        "REL TO NATO",
+        "ORIGINATOR CONSENT REQUIRED",
+        "Need-to-know"
+      ]
+    },
+    "EU": {
+      "levelFields": [
+        "generic",
+        "local",
+        "abbr",
+        "bg",
+        "fg"
+      ],
+      "levels": [
+        [
+          "TOP_SECRET",
+          "TRÈS SECRET UE / EU TOP SECRET",
+          "TS-UE/EU-TS",
+          "#FF8C00",
+          "#000000"
+        ],
+        [
+          "SECRET",
+          "SECRET UE / EU SECRET",
+          "S-UE/EU-S",
+          "#C8102E",
+          "#FFFFFF"
+        ],
+        [
+          "CONFIDENTIAL",
+          "CONFIDENTIEL UE / EU CONFIDENTIAL",
+          "C-UE/EU-C",
+          "#0033A0",
+          "#FFFFFF"
+        ],
+        [
+          "RESTRICTED",
+          "RESTREINT UE / EU RESTRICTED",
+          "R-UE/EU-R",
+          "#7A4D00",
+          "#FFFFFF"
+        ]
+      ],
+      "handling": [
+        "LIMITE (distribution marking, not EUCI level)",
+        "Originator control / originator consent",
+        "REL TO EU / REL TO <third state or organisation>",
+        "Need-to-know"
+      ]
+    },
+    "TLP": {
+      "levelFields": [
+        "control",
+        "local",
+        "fg",
+        "bg"
+      ],
+      "levels": [
+        [
+          "TLP",
+          "TLP:RED",
+          "#FF2B2B",
+          "#000000"
+        ],
+        [
+          "TLP",
+          "TLP:AMBER",
+          "#FFC000",
+          "#000000"
+        ],
+        [
+          "TLP",
+          "TLP:GREEN",
+          "#33FF00",
+          "#000000"
+        ],
+        [
+          "TLP",
+          "TLP:CLEAR",
+          "#FFFFFF",
+          "#000000"
+        ]
+      ],
+      "notes": "TLP is a sharing-control overlay, not a formal classification scheme."
+    }
+  },
+  "countries": {
+    "GB": {
+      "country": "United Kingdom",
+      "nato": true,
+      "eu": false,
+      "languages": [
+        "en"
+      ],
+      "levels": [
+        [
+          "PUBLIC_OR_UNCLASSIFIED",
+          "OFFICIAL",
+          "",
+          "Official",
+          "",
+          "",
+          "#007A33",
+          "#FFFFFF"
+        ],
+        [
+          "CONTROLLED_UNCLASSIFIED",
+          "OFFICIAL-SENSITIVE",
+          "",
+          "Official-Sensitive",
+          "",
+          "",
+          "#502B85",
+          "#FFFFFF"
+        ],
+        [
+          "SECRET",
+          "SECRET",
+          "",
+          "Secret",
+          "NATO SECRET",
+          "SECRET UE/EU SECRET",
+          "#C8102E",
+          "#FFFFFF"
+        ],
+        [
+          "TOP_SECRET",
+          "TOP SECRET",
+          "",
+          "Top Secret",
+          "COSMIC TOP SECRET",
+          "TRÈS SECRET UE/EU TOP SECRET",
+          "#FF8C00",
+          "#000000"
+        ],
+        [
+          "CONFIDENTIAL",
+          "CONFIDENTIAL",
+          "",
+          "Confidential",
+          "NATO CONFIDENTIAL",
+          "CONFIDENTIEL UE/EU CONFIDENTIAL",
+          "#0033A0",
+          "#FFFFFF"
+        ],
+        [
+          "RESTRICTED",
+          "RESTRICTED",
+          "",
+          "Restricted",
+          "NATO RESTRICTED",
+          "RESTREINT UE/EU RESTRICTED",
+          "#7A4D00",
+          "#FFFFFF"
+        ]
+      ],
+      "nominalData": [
+        "NOMINAL_DATA",
+        "Personal data",
+        "#0F766E",
+        "#FFFFFF",
+        "overlay; not national-security classification"
+      ],
+      "handling": [
+        "UK EYES ONLY",
+        "REL TO UK, NATO, EU / UK/US EYES ONLY / FIVE EYES ONLY",
+        "Need-to-know",
+        "ORIGINATOR CONTROLLED / RELEASE WITH ORIGINATOR CONSENT",
+        "Personal data"
+      ]
+    },
+    "NL": {
+      "country": "Netherlands",
+      "nato": true,
+      "eu": true,
+      "languages": [
+        "nl"
+      ],
+      "levels": [
+        [
+          "TOP_SECRET",
+          "STAATSGEHEIM ZEER GEHEIM",
+          "Stg.ZG / Stg. ZEER GEHEIM",
+          "Top Secret",
+          "COSMIC TOP SECRET",
+          "TRÈS SECRET UE/EU TOP SECRET",
+          "#FF8C00",
+          "#000000"
+        ],
+        [
+          "SECRET",
+          "STAATSGEHEIM GEHEIM",
+          "Stg.G / Stg. GEHEIM",
+          "Secret",
+          "NATO SECRET",
+          "SECRET UE/EU SECRET",
+          "#C8102E",
+          "#FFFFFF"
+        ],
+        [
+          "CONFIDENTIAL",
+          "STAATSGEHEIM CONFIDENTIEEL",
+          "Stg.C / Stg. CONFIDENTIEEL",
+          "Confidential",
+          "NATO CONFIDENTIAL",
+          "CONFIDENTIEL UE/EU CONFIDENTIAL",
+          "#0033A0",
+          "#FFFFFF"
+        ],
+        [
+          "RESTRICTED",
+          "DEPARTEMENTAAL VERTROUWELIJK",
+          "Dep.V / Dep. VERTROUWELIJK",
+          "Departmental confidential / Restricted",
+          "NATO RESTRICTED",
+          "RESTREINT UE/EU RESTRICTED",
+          "#7A4D00",
+          "#FFFFFF"
+        ]
+      ],
+      "nominalData": [
+        "NOMINAL_DATA",
+        "Persoonsgegevens",
+        "#0F766E",
+        "#FFFFFF",
+        "overlay; not national-security classification"
+      ],
+      "handling": [
+        "NEDERLANDS OGEN ALLEEN / NL EYES ONLY",
+        "REL TO NL, NATO, EU",
+        "Need-to-know / kennisneming op basis van noodzaak",
+        "ORIGINATOR CONTROLLED / RELEASE WITH ORIGINATOR CONSENT",
+        "Persoonsgegevens"
+      ]
+    },
+    "UA": {
+      "country": "Ukraine",
+      "nato": false,
+      "eu": false,
+      "languages": [
+        "uk"
+      ],
+      "levels": [
+        [
+          "TOP_SECRET",
+          "ОСОБЛИВОЇ ВАЖЛИВОСТІ",
+          "",
+          "Of special importance / Top Secret",
+          "COSMIC TOP SECRET",
+          "TRÈS SECRET UE/EU TOP SECRET",
+          "#FF8C00",
+          "#000000"
+        ],
+        [
+          "SECRET",
+          "ЦІЛКОМ ТАЄМНО",
+          "",
+          "Completely secret / Secret",
+          "NATO SECRET",
+          "SECRET UE/EU SECRET",
+          "#C8102E",
+          "#FFFFFF"
+        ],
+        [
+          "CONFIDENTIAL",
+          "ТАЄМНО",
+          "",
+          "Secret / Confidential",
+          "NATO CONFIDENTIAL",
+          "CONFIDENTIEL UE/EU CONFIDENTIAL",
+          "#0033A0",
+          "#FFFFFF"
+        ],
+        [
+          "RESTRICTED",
+          "ДЛЯ СЛУЖБОВОГО КОРИСТУВАННЯ",
+          "ДСК",
+          "For official use / Restricted",
+          "NATO RESTRICTED",
+          "RESTREINT UE/EU RESTRICTED",
+          "#7A4D00",
+          "#FFFFFF"
+        ]
+      ],
+      "nominalData": [
+        "NOMINAL_DATA",
+        "Персональні дані",
+        "#0F766E",
+        "#FFFFFF",
+        "overlay; not national-security classification"
+      ],
+      "handling": [
+        "ЛИШЕ ДЛЯ УКРАЇНИ / UA EYES ONLY",
+        "REL TO UA, NATO, EU",
+        "Необхідність знати",
+        "ORIGINATOR CONTROLLED / RELEASE WITH ORIGINATOR CONSENT",
+        "Персональні дані"
+      ]
+    },
+    "US": {
+      "country": "United States",
+      "nato": true,
+      "eu": false,
+      "languages": [
+        "en"
+      ],
+      "levels": [
+        [
+          "PUBLIC_OR_UNCLASSIFIED",
+          "UNCLASSIFIED",
+          "U",
+          "Unclassified",
+          "",
+          "",
+          "#007A33",
+          "#FFFFFF"
+        ],
+        [
+          "CONTROLLED_UNCLASSIFIED",
+          "CUI",
+          "",
+          "Controlled Unclassified Information",
+          "",
+          "",
+          "#502B85",
+          "#FFFFFF"
+        ],
+        [
+          "CONFIDENTIAL",
+          "CONFIDENTIAL",
+          "C",
+          "Confidential",
+          "NATO CONFIDENTIAL",
+          "CONFIDENTIEL UE/EU CONFIDENTIAL",
+          "#0033A0",
+          "#FFFFFF"
+        ],
+        [
+          "SECRET",
+          "SECRET",
+          "S",
+          "Secret",
+          "NATO SECRET",
+          "SECRET UE/EU SECRET",
+          "#C8102E",
+          "#FFFFFF"
+        ],
+        [
+          "TOP_SECRET",
+          "TOP SECRET",
+          "TS",
+          "Top Secret",
+          "COSMIC TOP SECRET",
+          "TRÈS SECRET UE/EU TOP SECRET",
+          "#FF8C00",
+          "#000000"
+        ],
+        [
+          "TOP_SECRET_SPECIAL",
+          "TOP SECRET//SCI",
+          "TS//SCI",
+          "Top Secret / Sensitive Compartmented Information",
+          "",
+          "",
+          "#FCE83A",
+          "#000000"
+        ]
+      ],
+      "nominalData": [
+        "NOMINAL_DATA",
+        "PII / Personal Information",
+        "#0F766E",
+        "#FFFFFF",
+        "overlay; not national-security classification"
+      ],
+      "handling": [
+        "NOFORN / US EYES ONLY",
+        "REL TO USA, NATO, FVEY, or listed countries",
+        "Need-to-know",
+        "ORIGINATOR CONTROLLED / RELEASE WITH ORIGINATOR CONSENT",
+        "PII / Personal Information"
+      ]
+    }
+  }
+}

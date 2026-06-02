@@ -43,9 +43,15 @@ from nats_sinks.console.auth import (
     session_public_dict,
     user_public_dict,
 )
+from nats_sinks.console.classification import (
+    CLASSIFICATION_ACTIVE_SCHEMA,
+    CLASSIFICATION_CATALOG_RESPONSE_SCHEMA,
+    active_classification_banner,
+    classification_catalog_public_dict,
+    safe_public_banner_dict,
+)
 from nats_sinks.console.config import (
     ConsoleConfig,
-    classification_banner_or_default,
     console_config_public_dict,
 )
 
@@ -115,11 +121,11 @@ def security_headers() -> dict[str, str]:
 
 
 def _classification_payload(config: ConsoleConfig) -> dict[str, Any]:
-    banner = classification_banner_or_default(config)
+    banner = active_classification_banner(config)
     return {
         "schema": CLASSIFICATION_SCHEMA,
         "configured": config.classification is not None,
-        "banner": banner.model_dump(mode="json"),
+        "banner": safe_public_banner_dict(banner),
     }
 
 
@@ -176,7 +182,7 @@ def api_response_for_path(
     return result.status, result.payload
 
 
-def api_response_for_request(  # noqa: PLR0911
+def api_response_for_request(  # noqa: PLR0911, PLR0912
     state: ConsoleApiState,
     raw_path: str,
     *,
@@ -193,6 +199,7 @@ def api_response_for_request(  # noqa: PLR0911
         f"{API_PREFIX}/healthz",
         f"{API_PREFIX}/bootstrap",
         f"{API_PREFIX}/classification",
+        f"{API_PREFIX}/classification/banner",
         f"{API_PREFIX}/config/public",
     }
 
@@ -209,6 +216,11 @@ def api_response_for_request(  # noqa: PLR0911
         return _result(HTTPStatus.OK, bootstrap_response(state))
     if normalized_method == "GET" and path == f"{API_PREFIX}/classification":
         return _result(HTTPStatus.OK, _classification_payload(state.config))
+    if normalized_method == "GET" and path == f"{API_PREFIX}/classification/banner":
+        return _result(
+            HTTPStatus.OK,
+            safe_public_banner_dict(active_classification_banner(state.config)),
+        )
     if normalized_method == "GET" and path == f"{API_PREFIX}/config/public":
         return _result(
             HTTPStatus.OK,
@@ -220,6 +232,16 @@ def api_response_for_request(  # noqa: PLR0911
 
     if path.startswith(f"{API_PREFIX}/auth/") or path == f"{API_PREFIX}/session":
         return _auth_response(state, path, method=normalized_method, headers=headers, body=body)
+    if path in {
+        f"{API_PREFIX}/classification/active",
+        f"{API_PREFIX}/classification/catalog",
+    }:
+        return _classification_secure_response(
+            state,
+            path,
+            method=normalized_method,
+            headers=headers,
+        )
     if path == f"{API_PREFIX}/audit":
         return _audit_response(state, method=normalized_method, headers=headers)
     if path.startswith(f"{API_PREFIX}/alerts/"):
@@ -486,6 +508,51 @@ def _auth_response(  # noqa: PLR0911, PLR0912
     return _error(HTTPStatus.METHOD_NOT_ALLOWED, "method_not_allowed", "Unsupported auth route.")
 
 
+def _classification_secure_response(
+    state: ConsoleApiState,
+    path: str,
+    *,
+    method: str,
+    headers: dict[str, str] | None,
+) -> ConsoleApiResult:
+    """Return authenticated classification profile and catalog responses."""
+
+    if method != "GET":
+        return _error(
+            HTTPStatus.METHOD_NOT_ALLOWED,
+            "method_not_allowed",
+            "Unsupported classification route.",
+        )
+    session = _require_session(state, headers)
+    if isinstance(session, ConsoleApiResult):
+        return session
+    if path == f"{API_PREFIX}/classification/active":
+        return _result(
+            HTTPStatus.OK,
+            {
+                "schema": CLASSIFICATION_ACTIVE_SCHEMA,
+                "configured": state.config.classification is not None,
+                "banner": safe_public_banner_dict(active_classification_banner(state.config)),
+                "catalog_review_endpoint": "/classification/catalog",
+                "active_change_model": "startup_config_env_cli",
+            },
+        )
+    role_error = _require_role(session, ROLE_SECURITY_ADMIN)
+    if role_error is not None:
+        return role_error
+    return _result(
+        HTTPStatus.OK,
+        {
+            "schema": CLASSIFICATION_CATALOG_RESPONSE_SCHEMA,
+            "catalog": classification_catalog_public_dict(
+                state.config.classification.catalog_path
+                if state.config.classification is not None
+                else None
+            ),
+        },
+    )
+
+
 def _audit_response(
     state: ConsoleApiState,
     *,
@@ -717,7 +784,7 @@ def _report_payload(
     user: str | None = None,
     content: dict[str, Any],
 ) -> dict[str, Any]:
-    banner = classification_banner_or_default(config).model_dump(mode="json")
+    banner = safe_public_banner_dict(active_classification_banner(config))
     return {
         "schema": "nats_sinks.console.report.v1",
         "report": report_name,
