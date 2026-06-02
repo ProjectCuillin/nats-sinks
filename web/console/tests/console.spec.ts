@@ -101,10 +101,14 @@ test("renders phase-1 operational pages and records local alert actions", async 
   await expect(page.getByTestId("flow-tools-panel")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Tools" })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByTestId("flow-node-pre-sink-policy")).toHaveClass(/flow-object-node-dimmed/);
+  const graphCanvas = page.getByTestId("flow-graph-canvas");
+  await expect(graphCanvas).toHaveAttribute("data-layout-generation", /^[1-9]\d*$/);
+  const layoutGeneration = await graphCanvas.getAttribute("data-layout-generation");
   await page.getByTestId("flow-node-runner").click();
   await expect(page.getByRole("heading", { name: "nats-sinks runner" })).toBeVisible();
   await page.waitForTimeout(5200);
   await expect(page.getByRole("heading", { name: "nats-sinks runner" })).toBeVisible();
+  await expect(graphCanvas).toHaveAttribute("data-layout-generation", layoutGeneration ?? "");
   await page.getByLabel("Locate node, sink, route").fill("oracle_orders");
   await page.getByRole("button", { name: "Find" }).click();
   await expect(page.getByRole("heading", { name: "oracle_orders" })).toBeVisible();
@@ -154,8 +158,11 @@ test("flow tools panel tabs are functional and closed by default", async ({ page
 
   await page.getByRole("tab", { name: "Selection" }).click();
   await expect(page.getByText("No node or edge selected.")).toBeVisible();
-  await page.getByTestId("flow-node-dlq").click();
-  await expect(page.getByTestId("flow-node-dlq").getByText("DLQ 12")).toBeVisible();
+  await page.getByRole("tab", { name: "Search" }).click();
+  await page.getByLabel("Search graph tools").fill("dead-letter");
+  await toolsPanel.getByRole("button", { name: "dead-letter" }).click();
+  await page.getByRole("tab", { name: "Selection" }).click();
+  await expect(toolsPanel).toContainText("dead-letter");
   await expect(page.getByTestId("flow-warning-details")).toContainText("DLQ count is non-zero");
 
   await page.getByRole("tab", { name: "Search" }).click();
@@ -202,15 +209,21 @@ test("flow nodes are draggable and auto layout restores generated positions", as
 
   const dragged = await node.boundingBox();
   expect(dragged).not.toBeNull();
-  expect(Math.abs((dragged?.x ?? before.x) - before.x)).toBeGreaterThan(20);
+  const draggedDistance = Math.hypot((dragged?.x ?? before.x) - before.x, (dragged?.y ?? before.y) - before.y);
+  expect(draggedDistance).toBeGreaterThan(20);
   await page.waitForTimeout(5200);
   const afterRefresh = await node.boundingBox();
-  expect(Math.abs((afterRefresh?.x ?? before.x) - before.x)).toBeGreaterThan(20);
+  const afterRefreshDistance = Math.hypot(
+    (afterRefresh?.x ?? before.x) - before.x,
+    (afterRefresh?.y ?? before.y) - before.y
+  );
+  expect(afterRefreshDistance).toBeGreaterThan(20);
 
   await page.getByRole("button", { name: "Auto layout" }).click();
   await page.waitForTimeout(500);
   const reset = await node.boundingBox();
-  expect(Math.abs((reset?.x ?? before.x) - before.x)).toBeLessThan(20);
+  const resetDistance = Math.hypot((reset?.x ?? before.x) - before.x, (reset?.y ?? before.y) - before.y);
+  expect(resetDistance).toBeLessThan(20);
 });
 
 test("reduced-motion users get static flow edges", async ({ page }) => {

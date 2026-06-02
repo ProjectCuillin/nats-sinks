@@ -123,12 +123,17 @@ function FlowWorkspace({
   const [focusedIds, setFocusedIds] = useState<Set<string>>(new Set());
   const [selectedElement, setSelectedElement] = useState<SelectedElement | null>(null);
   const [layoutNodes, setLayoutNodes] = useState<OperationalFlowNode[]>([]);
+  const [autoPositions, setAutoPositions] = useState<Record<string, NodePosition>>({});
   const [manualPositions, setManualPositions] = useState<Record<string, NodePosition>>({});
   const [layoutRun, setLayoutRun] = useState(0);
+  const [layoutGeneration, setLayoutGeneration] = useState(0);
+  const isDraggingNode = useRef(false);
   const didFitInitialLayout = useRef(false);
+  const pendingFit = useRef(false);
   const reactFlow = useReactFlow();
   const reducedMotion = usePrefersReducedMotion();
   const selectedId = selectedElement?.id ?? null;
+  const layoutSignature = useMemo(() => layoutSignatureFor(graph, compactNodes), [compactNodes, graph]);
   const effectiveHiddenLayers = useMemo(() => {
     const next = new Set(hiddenLayers);
     if (mode === "Security / Custody Path") {
@@ -166,28 +171,46 @@ function FlowWorkspace({
   );
 
   useEffect(() => {
+    if (!isDraggingNode.current) {
+      setLayoutNodes(applyKnownPositions(baseNodes, autoPositions, manualPositions));
+    }
+  }, [autoPositions, baseNodes, manualPositions]);
+
+  useEffect(() => {
     let alive = true;
-    setLayoutNodes(applyManualPositions(baseNodes, manualPositions));
     void layoutWithElk(baseNodes, baseEdges).then((nextNodes) => {
-      if (alive) {
-        setLayoutNodes(applyManualPositions(nextNodes, manualPositions));
-        if (!didFitInitialLayout.current || layoutRun > 0) {
-          didFitInitialLayout.current = true;
-          window.requestAnimationFrame(() => {
-            void reactFlow.fitView({ padding: 0.3, duration: 0 }).then(() => {
-              const viewport = reactFlow.getViewport();
-              if (viewport.x < 72) {
-                void reactFlow.setViewport({ ...viewport, x: 72 }, { duration: 0 });
-              }
-            });
-          });
-        }
+      if (!alive) {
+        return;
+      }
+      setAutoPositions(positionsFromNodes(nextNodes));
+      setLayoutGeneration((value) => value + 1);
+      if (!didFitInitialLayout.current || layoutRun > 0) {
+        didFitInitialLayout.current = true;
+        pendingFit.current = true;
       }
     });
     return () => {
       alive = false;
     };
-  }, [baseEdges, baseNodes, layoutRun, manualPositions, reactFlow]);
+  }, [layoutRun, layoutSignature, reactFlow]);
+
+  useEffect(() => {
+    if (!pendingFit.current || layoutNodes.length === 0) {
+      return;
+    }
+    pendingFit.current = false;
+    const timer = window.setTimeout(() => {
+      window.requestAnimationFrame(() => {
+        void reactFlow.fitView({ padding: 0.35, duration: 0 }).then(() => {
+          const viewport = reactFlow.getViewport();
+          if (viewport.x < 72) {
+            void reactFlow.setViewport({ ...viewport, x: 72 }, { duration: 0 });
+          }
+        });
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [layoutGeneration, layoutNodes.length, reactFlow]);
 
   useEffect(() => {
     if (!selectedElement) {
@@ -267,7 +290,12 @@ function FlowWorkspace({
     setLayoutNodes((nodes) => applyNodeChanges(changes, nodes) as OperationalFlowNode[]);
   }, []);
 
+  function onNodeDragStart(): void {
+    isDraggingNode.current = true;
+  }
+
   function onNodeDragStop(_: MouseEvent | TouchEvent, node: OperationalFlowNode): void {
+    isDraggingNode.current = false;
     setManualPositions((positions) => ({
       ...positions,
       [node.id]: node.position
@@ -298,7 +326,11 @@ function FlowWorkspace({
         onShowUtilities={() => setShowUtilities((value) => !value)}
         onTrafficAnimation={setTrafficAnimation}
       />
-      <div className="flow-canvas-shell" data-testid="flow-graph-canvas">
+      <div
+        className="flow-canvas-shell"
+        data-layout-generation={layoutGeneration}
+        data-testid="flow-graph-canvas"
+      >
         <ReactFlow
           nodes={layoutNodes}
           edges={baseEdges}
@@ -315,6 +347,7 @@ function FlowWorkspace({
           panOnDrag={[2]}
           proOptions={{ hideAttribution: true }}
           onNodesChange={onNodesChange}
+          onNodeDragStart={onNodeDragStart}
           onNodeDragStop={onNodeDragStop}
           onNodeClick={(_, node) => inspectNode(node.data)}
           onEdgeClick={(_, edge) => {
@@ -869,11 +902,13 @@ function buildNodes(
   const allNodes = graph.nodes ?? [];
   const query = options.search.trim().toLowerCase();
   const hasFocus = options.focusedIds.size > 0;
+  const nextLayerOrdinal = new Map<string, number>();
   return allNodes.map((node, index) => {
     const layer = node.layer ?? layerForNode(node);
     const layerIndex = Math.max(0, LAYER_ORDER.indexOf(layer));
     const status = normalizeStatus(node.status);
-    const layerOrdinal = allNodes.filter((candidate) => (candidate.layer ?? layerForNode(candidate)) === layer).indexOf(node);
+    const layerOrdinal = nextLayerOrdinal.get(layer) ?? 0;
+    nextLayerOrdinal.set(layer, layerOrdinal + 1);
     const highlighted =
       node.id === options.selectedId ||
       options.focusedIds.has(node.id) ||
@@ -1003,6 +1038,25 @@ async function layoutWithElk(nodes: OperationalFlowNode[], edges: OperationalFlo
   }
 }
 
+function layoutSignatureFor(graph: FlowGraphPayload, compactNodes: boolean): string {
+  const nodeSignature = (graph.nodes ?? [])
+    .map((node) =>
+      [
+        node.id,
+        node.type ?? node.kind ?? "stage",
+        node.layer ?? layerForNode(node),
+        compactNodes ? "compact" : "expanded"
+      ].join(":")
+    )
+    .sort()
+    .join("|");
+  const edgeSignature = (graph.edges ?? [])
+    .map((edge) => [edge.id ?? `${edge.source}->${edge.target}`, edge.source, edge.target, edgeType(edge)].join(":"))
+    .sort()
+    .join("|");
+  return `${graph.schema ?? "flow_graph"}::nodes=${nodeSignature}::edges=${edgeSignature}`;
+}
+
 function normalizeGraph(payload: Record<string, unknown>): FlowGraphPayload {
   const nodes = Array.isArray(payload.nodes) ? (payload.nodes as FlowNodePayload[]) : [];
   const edges = Array.isArray(payload.edges) ? (payload.edges as FlowEdgePayload[]) : [];
@@ -1054,14 +1108,19 @@ function findEdge(graph: FlowGraphPayload, id: string): FlowEdgePayload | undefi
   return (graph.edges ?? []).find((edge) => (edge.id ?? `${edge.source}->${edge.target}`) === id);
 }
 
-function applyManualPositions(
+function applyKnownPositions(
   nodes: OperationalFlowNode[],
+  autoPositions: Record<string, NodePosition>,
   manualPositions: Record<string, NodePosition>
 ): OperationalFlowNode[] {
   return nodes.map((node) => {
-    const manualPosition = manualPositions[node.id];
-    return manualPosition ? { ...node, position: manualPosition } : node;
+    const position = manualPositions[node.id] ?? autoPositions[node.id];
+    return position ? { ...node, position } : node;
   });
+}
+
+function positionsFromNodes(nodes: OperationalFlowNode[]): Record<string, NodePosition> {
+  return Object.fromEntries(nodes.map((node) => [node.id, node.position]));
 }
 
 function pathAroundNode(nodeId: string, graph: FlowGraphPayload): Set<string> {
