@@ -25,7 +25,7 @@ jobs:
             echo "Create a release branch, open a pull request, merge it into main, then tag main." >&2
             exit 1
           fi
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install release dependencies
@@ -121,7 +121,7 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Close released backlog issues
