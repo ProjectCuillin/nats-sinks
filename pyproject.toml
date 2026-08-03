@@ -43,7 +43,7 @@ oracle = [
   "oracledb>=2.3,<5",
 ]
 mysql = [
-  "mysql-connector-python>=9,<10",
+  "mysql-connector-python>=9,<27",
 ]
 coherence = [
   "coherence-client>=2,<3",
